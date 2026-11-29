@@ -4348,3 +4348,5 @@ table.bk-tbl tr{display:table-row !important;} table.bk-tbl th, table.bk-tbl td{
 .am-none,.am-ref{color:var(--ds-ink-3);} .am-ref{margin-top:6px;}
 .tg.ds{font-weight:700;} .tg.ds-cancel{color:#B3261E;} .tg.ds-moved,.tg.ds-amended{color:#9A6A00;}
 .ev-hero .tg.ds{color:#fff;} .ev-hero .tg.ds-moved,.ev-hero .tg.ds-amended{color:#FFE3A3;} .ev-hero .tg.ds-cancel{color:#FFC9C4;}
+#f_venue.v-host{background:#E5F6EC !important;color:#1E7A46 !important;border-color:#7CC79A !important;font-weight:700;}
+#f_venue option{background:#fff;color:#231A1E;font-weight:400;}

@@ -1901,6 +1901,13 @@ function wizardizeOrderForm(sub, editing){
       if(!v){ const sc = state.schools.find(x=>x.id===val0('f_school')); if(sc && typeof placeTypeLabel==='function') v = placeTypeLabel(sc.level); }
       if(v && Array.from(ptTop.options).some(o=>o.value===v)){ ptTop.value = v; if(ptBot) ptBot.value = v; }
     }
+    /* طلب جديد: نوع الجهة «مدرسة» افتراضيًا */
+    if(!ptTop.value && !editingOrderId){
+      const opt = Array.from(ptTop.options).find(o=>o.value==='مدرسة') || Array.from(ptTop.options).find(o=>/مدرس/.test(o.value));
+      if(opt){ ptTop.value = opt.value; ptTop.dispatchEvent(new Event('change',{bubbles:true})); }
+    }
+    /* مكان التنفيذ الفعلي: «في مقر الجهة الطالبة» تلقائيًا ويظهر باللون الأخضر */
+    { const ve = $('f_venue'); if(ve){ const paint = ()=>ve.classList.toggle('v-host', !ve.value); paint(); ve.addEventListener('change', paint); } }
     const ptTd = tdOf('f_placeTypeTop'); ptTd.querySelector('label') && (ptTd.querySelector('label').innerHTML = `${icon('building',13)} نوع الجهة <b class="wz-req">*</b>`);
     const cTd = tdOf('f_count'); cTd.querySelector('label') && (cTd.querySelector('label').innerHTML = `${icon('users',13)} العدد المتوقع للمستفيدين <b class="wz-req">*</b>`);
     put(g0, ptTd, cTd, tdOf('f_venue')); { const rs = tdOf('resChecks'); if(rs){ rs.classList.add('wz-full'); put(g0, rs); } }
@@ -3333,8 +3340,9 @@ function orderFileName(o){
   const sc = state.schools.find(x=>x.id===o.schoolId);
   const clean = s => String(s||'').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();
   const t = clean(o.title) || ('أمر تكليف ' + o.serial);
-  const s = sc ? clean(sc.name) : '';
-  return s ? `${t} - ${s}` : t;
+  const s = clean(o.venue || (sc ? sc.name : ''));
+  const d = o.date ? o.date.split('-').reverse().join('-') : '';
+  return [t, s, d].filter(Boolean).join(' - ');
 }
 async function printOrderSchoolCopy(id){
   const o=state.orders.find(x=>x.id===id); if(!o) return;
