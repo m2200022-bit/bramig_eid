@@ -1674,9 +1674,25 @@ function renderOrderForm(sub){
       requesterNote: document.getElementById('f_reqNote').value, adminNote: document.getElementById('f_adminNote').value,
       adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
     };
-    if(editing){ if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||''; Object.assign(editing, orderData); logAudit('edit', editing); }
+    if(editing){
+      if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||'';
+      /* أمر التكليف: كل تعديل = إصدار جديد بسبب إلزامي، والنسخة السابقة تُحفظ كما هي */
+      let amendReason = null, amendBefore = null;
+      if(typeof amendDiff==='function'){
+        const ch = amendDiff(editing, Object.assign({}, editing, orderData));
+        if(ch.length){
+          const moved = ch.some(c=>c.key==='date');
+          amendReason = askAmendReason(`${moved?'ترحيل':'تعديل'} أمر التكليف رقم ${editing.serial} — سيصدر الإصدار ${(editing.version||1)+1} بنفس الرقم وتاريخ الإصدار الأصلي.\n\nالتغييرات:\n${ch.map(c=>`• ${c.label}: ${c.old} ← ${c.new}`).join('\n')}`);
+          if(amendReason===null){ toast('أُلغي الحفظ — سبب التعديل إلزامي'); return; }
+          amendBefore = JSON.parse(JSON.stringify(editing));
+        }
+      }
+      Object.assign(editing, orderData); logAudit('edit', editing);
+      if(amendBefore) amendRecord(editing, amendBefore, null, amendReason);
+    }
     else {
-      orderData.id = uid(); orderData.createdAt = Date.now();
+      orderData.id = uid(); orderData.createdAt = Date.now(); orderData.issuedAt = Date.now(); orderData.version = 1;
+      if(window.__replaceRef){ orderData.refSerial = window.__replaceRef.serial; orderData.refId = window.__replaceRef.id; window.__replaceRef = null; }
       if(window.__catProgId) orderData.programId = window.__catProgId;
       const maxSerialThisYear = nextOrderSerial() - 1;
       orderData.serial = maxSerialThisYear + 1;
@@ -2208,6 +2224,7 @@ function viewOrderReadOnly(id){
       <div class="top">
         <span class="sn">${icon('hash',13)} ${o.serial}</span>
         <span class="st st-${st.k}">${escapeHtml(st.l)}</span>
+        ${typeof orderDocStatus==='function'?(()=>{ const ds=orderDocStatus(o); return `<span class="tg ds ds-${ds.k}" title="حالة أمر التكليف">${icon('fileText',12)} أمر التكليف: ${ds.l} · الإصدار ${o.version||1}</span>`; })():''}
         ${o.seriesId?`<span class="tg">${icon('refresh',12)} سلسلة ${o.seriesIndex||'?'}/${o.seriesTotal||'?'}</span>`:''}
       </div>
       <h2>${escapeHtml(o.title||'بلا عنوان')}</h2>
@@ -2237,11 +2254,13 @@ function viewOrderReadOnly(id){
         ${!benef.length && o.gender?kv('الفئة', escapeHtml(o.gender)):''}`)}
       ${res.length?card('truck','الموارد المحجوزة', `<div class="ev-tags">${res.map(r=>`<span>${escapeHtml(r)}</span>`).join('')}</div>`):''}
       ${(o.requesterNote||o.adminNote)?card('fileText','الملاحظات', `${o.requesterNote?kv('الجهة الطالبة', escapeHtml(o.requesterNote)):''}${o.adminNote?kv('الإدارة', escapeHtml(o.adminNote)):''}`,'wide'):''}
+      ${typeof amendHistoryHtml==='function'?card('layers','الإصدارات والتعديلات', amendHistoryHtml(o)+(o.refSerial?`<div class="am-ref">${icon('forward',12)} بديل عن أمر التكليف رقم <b>${escapeHtml(String(o.refSerial))}</b></div>`:''),'wide'):''}
       ${hist.length?card('history','سجل الفعالية', `<div class="ev-hist">${hist.slice(0,12).map(a=>`<div><span class="t">${fmtAt(a.at)}</span><b>${escapeHtml((typeof AUDIT_LABEL!=='undefined'&&AUDIT_LABEL[a.action])||a.action)}</b><span>${escapeHtml(a.user||'—')}</span>${a.note?`<small>${escapeHtml(a.note)}</small>`:''}</div>`).join('')}</div>`,'wide'):''}
     </div>
     ${canEdit ? `<div class="ev-acts">
       <button type="button" class="pk-btn pri" id="roEdit">${icon('edit',15)} تعديل الطلب</button>
-      ${cancelled ? `<button type="button" class="pk-btn" id="roCancel">${icon('refresh',15)} تراجع عن الإلغاء</button>`
+      ${cancelled ? `<button type="button" class="pk-btn" id="roCancel">${icon('refresh',15)} تراجع عن الإلغاء</button>
+           <button type="button" class="pk-btn" id="roReplace" title="فعالية مستقلة برقم جديد تشير إلى هذا الأمر">${icon('copyPlus',15)} إنشاء فعالية بديلة</button>`
         : `<button type="button" class="pk-btn warn" id="roPost">${icon('calendar',15)} تأجيل / تاريخ جديد</button>
            <button type="button" class="pk-btn dang" id="roCancel">${icon('ban',15)} إلغاء الفعالية</button>`}
       <span class="sp">
@@ -2264,6 +2283,11 @@ function viewOrderReadOnly(id){
     if($b('#roCancel')) $b('#roCancel').onclick = go(()=>toggleCancelOrder(o.id));
     if($b('#roWa')) $b('#roWa').onclick = go(()=>shareOrderWhatsApp(o.id));
     if($b('#roDup')) $b('#roDup').onclick = go(()=>duplicateOrder(o.id));
+    if($b('#roReplace')) $b('#roReplace').onclick = ()=>createReplacementOrder(o.id);
+    box.querySelectorAll('[data-av]').forEach(b=>b.onclick = e=>pkMenu(e.currentTarget, [
+      {hd:'طباعة الإصدار السابق'},
+      {ic:'school', l:'نسخة الجهة الطالبة', run:()=>{ closeModal(); printOrderVersion(o.id, +b.dataset.av, false); }},
+      {ic:'clipboard', l:'نسخة الإدارة', run:()=>{ closeModal(); printOrderVersion(o.id, +b.dataset.av, true); }} ]));
     if($b('#roSeriesList')) $b('#roSeriesList').onclick = go(()=>showSeries(o.seriesId));
     if($b('#roSeriesCancel')) $b('#roSeriesCancel').onclick = ()=>{ closeModal(); cancelSeriesFrom(o.id); };
     if($b('#roPrint')) $b('#roPrint').onclick = e=>pkMenu(e.currentTarget, [
@@ -2341,8 +2365,10 @@ function openPostponeModal(id){
     {name:'date', label:'التاريخ الجديد', type:'date', required:true},
     {name:'timeFrom', label:'من الساعة', type:'time'},
     {name:'timeTo', label:'إلى الساعة', type:'time'},
-    {name:'reason', label:'سبب التأجيل (يُطبع في سند التأجيل)', type:'text', placeholder:'اختياري'},
+    {name:'reason', label:'سبب الترحيل (إلزامي — يُطبع في أمر التكليف وسند التأجيل)', type:'text', required:true, placeholder:'اكتب سبب الترحيل'},
   ], async v=>{
+    if(!v.reason || v.reason.trim().length < 3){ toast('سبب الترحيل إلزامي'); return false; }
+    const amendBefore = JSON.parse(JSON.stringify(o));
     const oldDate = o.date, oldDateTo = orderEnd(o);
     const oldFrom = o.timeFrom, oldTo = o.timeTo;
 
@@ -2379,6 +2405,7 @@ function openPostponeModal(id){
     o.postponedStamp    = nowStamp(); o.postponedBy = curUserName();
     o.postponeReason    = (v.reason||'').trim();
     o.postponedHadClash = cf.length ? cf.length : 0;
+    if(typeof amendRecord==='function') amendRecord(o, amendBefore, 'ترحيل', o.postponeReason);
     o.adminNote = (o.adminNote?o.adminNote+' | ':'')
       + `تم ترحيلها من ${fmtDateRaw(oldDate)}${oldDateTo&&oldDateTo!==oldDate?` — ${fmtDateRaw(oldDateTo)}`:''}`
       + ` (${oldFrom||''}-${oldTo||''}) إلى ${fmtDateRaw(o.date)}${o.dateTo&&o.dateTo!==o.date?` — ${fmtDateRaw(o.dateTo)}`:''}`
@@ -2388,7 +2415,8 @@ function openPostponeModal(id){
     render();
     setTimeout(()=>{ if(confirm(`تم تأجيل الطلب رقم ${o.serial}.\nهل تريد طباعة سند التأجيل الآن؟`)) printOrderVoucher(o.id); }, 80);
   });
-  setTimeout(()=>{ const f=document.getElementById('mf_date'); if(f) f.value=o.date; const tf=document.getElementById('mf_timeFrom'); if(tf) tf.value=o.timeFrom||''; const tt=document.getElementById('mf_timeTo'); if(tt) tt.value=o.timeTo||''; },0);
+  setTimeout(()=>{ const f=document.getElementById('mf_date'); if(f) f.value=o.date; const tf=document.getElementById('mf_timeFrom'); if(tf) tf.value=o.timeFrom||''; const tt=document.getElementById('mf_timeTo'); if(tt) tt.value=o.timeTo||'';
+    try{ injectPostponeAvail(o); }catch(e){ console.warn('pp avail', e); } },0);
 }
 
 /* تاريخ نصّي بلا محارف عزل — للملاحظات والنصوص المجمّعة */
@@ -3216,7 +3244,8 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
       <div class="ao-logo">${state.logo?`<img src="${state.logo}" alt="">`:`${BRAND_MARK_SVG}<b style="font-size:11pt;">${escapeHtml(ph.line2||'')}</b>`}</div>
     </div>
     <div class="ao-bd">
-      <table class="ao-t"><tbody>${rows.map(r=>`<tr><td class="ic">${icon(r[0],16)}</td><td class="k">${escapeHtml(r[1])} :</td><td class="v">${r[2]}</td></tr>`).join('')}</tbody></table>
+      <div class="ao-main"><table class="ao-t"><tbody>${rows.map(r=>`<tr><td class="ic">${icon(r[0],16)}</td><td class="k">${escapeHtml(r[1])} :</td><td class="v">${r[2]}</td></tr>`).join('')}</tbody></table>
+      ${typeof amendPrintHtml==='function' ? amendPrintHtml(o) : ''}</div>
       <aside class="ao-side">
         ${slogan?`<div class="ao-slogan">${sloganHtml}</div>`:'<div></div>'}
         <div class="ao-art">${ORDER_ART_SVG}</div>
@@ -3231,6 +3260,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
       if(h > avail){ document.body.style.zoom = (avail/h).toFixed(3); } }
     if(document.readyState==='complete') fit(); else window.addEventListener('load', fit); setTimeout(fit, 300); })();<\/script>`;
 
+  if(typeof AMEND_PRINT_CSS==='string') html = html.replace('</head>', AMEND_PRINT_CSS + '</head>');
   if(isCancelledOrder(o)) html += `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50;"><div style="transform:rotate(-18deg);border:2mm solid rgba(179,38,30,.55);color:rgba(179,38,30,.55);border-radius:4mm;padding:3mm 14mm;font:900 54pt Tajawal,sans-serif;letter-spacing:2mm;">ملغي</div></div>`;
   html += printDocClose();
   return html;

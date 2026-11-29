@@ -904,8 +904,12 @@ function markCancelled(o, reason){
   if(reason!=null) o.cancelReason = String(reason||'').trim();
 }
 function askCancelReason(n){
-  const r = prompt(`سبب إلغاء ${n>1?`${n} طلبات`:'الطلب'} (يُطبع في سند الإلغاء — يمكن تركه فارغًا):\nملاحظة: الطلب لا يُحذف، يبقى في النظام برقمه بحالة «ملغي».`, '');
-  return r; /* null = تراجع */
+  for(;;){
+    const r = prompt(`سبب إلغاء ${n>1?`${n} طلبات`:'الطلب'} (إلزامي — يُحفظ في سجل أمر التكليف ويُطبع في سند الإلغاء):\nملاحظة: الطلب لا يُحذف، يبقى في النظام برقمه بحالة «ملغى».`, '');
+    if(r===null) return null; /* تراجع */
+    if(r.trim().length >= 3) return r.trim();
+    alert('سبب الإلغاء إلزامي (3 أحرف على الأقل).');
+  }
 }
 function printOrderVoucher(id){
   const o = state.orders.find(x=>x.id===id); if(!o) return;
