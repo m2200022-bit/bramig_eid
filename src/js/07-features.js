@@ -236,15 +236,25 @@ function renderSettingsHub(c){
   let grp = SET_GROUPS.find(g=>g.subs.some(x=>x[0]===settingsTab));
   if(!grp){ grp = SET_GROUPS[0]; settingsTab = grp.subs[0][0]; }
   const badge = id => id==='approvals' && pending ? `<em>${pending}</em>` : '';
-  const gBadge = g => g.id==='people' && pending ? `<em>${pending}</em>` : '';
-  c.innerHTML = `<div class="hub-tabs" role="tablist">
-      ${SET_GROUPS.map(g=>`<button type="button" role="tab" class="hub-tab${g===grp?' on':''}" data-grp="${g.id}" aria-selected="${g===grp}">${icon(g.ic,16)}<span>${escapeHtml(g.l)}</span>${gBadge(g)}</button>`).join('')}
-    </div>
-    <div class="set-subs">${grp.subs.map(x=>`<button type="button" class="set-sub${x[0]===settingsTab?' on':''}${x[0]==='danger'?' warn':''}" data-hub="${x[0]}">${icon(x[2],14)}<span>${escapeHtml(x[1])}</span>${badge(x[0])}</button>`).join('')}</div>
-    <div id="hubBody"></div>`;
+  const cur = grp.subs.find(x=>x[0]===settingsTab);
+  c.innerHTML = `<div class="set-wrap">
+      <aside class="set-nav" aria-label="أقسام الإعدادات">
+        <div class="set-nav-hd">${icon('settings',16)} الإعدادات</div>
+        <input class="set-find" id="setFind" placeholder="ابحث عن قسم…" autocomplete="off">
+        ${SET_GROUPS.map(g=>`<div class="set-g" data-g="${g.id}"><div class="set-gh">${escapeHtml(g.l)}</div>
+          ${g.subs.map(x=>`<button type="button" class="set-it${x[0]===settingsTab?' on':''}${x[0]==='danger'?' warn':''}" data-hub="${x[0]}">${icon(x[2],15)}<span>${escapeHtml(x[1])}</span>${badge(x[0])}</button>`).join('')}</div>`).join('')}
+      </aside>
+      <section class="set-main">
+        <div class="set-crumb"><span>${escapeHtml(grp.l)}</span>${icon('chevronLeft',13)}<b>${escapeHtml(cur?cur[1]:'')}</b></div>
+        <div id="hubBody"></div>
+      </section></div>`;
   setRenderSub(c.querySelector('#hubBody'), settingsTab);
-  c.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{ const g=SET_GROUPS.find(x=>x.id===b.dataset.grp); settingsTab=g.subs[0][0]; render(); });
   c.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; render(); });
+  const f = c.querySelector('#setFind');
+  f.oninput = ()=>{ const v=f.value.trim();
+    c.querySelectorAll('.set-it').forEach(b=>b.style.display = !v || b.textContent.includes(v) ? '' : 'none');
+    c.querySelectorAll('.set-g').forEach(g=>g.style.display = Array.from(g.querySelectorAll('.set-it')).some(b=>b.style.display!=='none') ? '' : 'none'); };
+  f.onkeydown = e=>{ if(e.key==='Enter'){ const b=Array.from(c.querySelectorAll('.set-it')).find(x=>x.style.display!=='none'); if(b) b.click(); } };
 }
 function setRenderSub(body, id){
   if(id==='approvals') return renderApprovalsPage(body);
