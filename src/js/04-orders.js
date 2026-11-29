@@ -3161,7 +3161,8 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     const rn = o.resourceIds.map(id=>{ const r=(state.resources||[]).find(x=>x.id===id); return r?r.name:''; }).filter(Boolean);
     if(rn.length) rows.push(['truck','الموارد المحجوزة', escapeHtml(rn.join('، '))]);
   }
-  if(o.postponedFrom){
+  if(opts.ppVoucher){ for(let i=rows.length-1;i>=0;i--) if(['تاريخ المبادرة','وقت المبادرة'].includes(rows[i][1])) rows.splice(i,1); }
+  if(o.postponedFrom && !opts.ppVoucher){
     rows.push(['forward','بيان الترحيل', `<b>مُرحَّلة</b> من ${dayNameOf(o.postponedFrom)} ${N(fmtDateRaw(o.postponedFrom))}${o.postponedFromTime?` (${escapeHtml(o.postponedFromTime)})`:''} &nbsp;←&nbsp; إلى ${dayNameOf(o.date)} ${N(fmtDateRaw(o.date))}`]);
   }
   if(opts.showRequesterNote!==false) rows.push(['fileText','ملاحظة الجهة الطالبة', o.requesterNote ? escapeHtml(o.requesterNote) : '—']);
@@ -3235,17 +3236,34 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     .ao-ft svg{width:4.6mm;height:4.6mm;stroke:${M};}
     .ao-ft .ltr{direction:ltr;unicode-bidi:isolate;font-family:Arial,sans-serif;}
     .ao-printed{text-align:center;font-size:7.5pt;color:#9A8B90;margin-top:1.5mm;}
+    .ao-ttl .t{white-space:nowrap;}
+    .ppc{margin-top:3mm;display:grid;grid-template-columns:30mm 1fr 1fr;gap:2.5mm;border:1px solid ${G};border-radius:4mm;background:#FBF6EE;padding:2.5mm;}
+    .ppc .col{border:1px solid ${G};border-radius:3mm;background:#fff;overflow:hidden;display:flex;flex-direction:column;}
+    .ppc .col.lb{background:#FBF6EE;}
+    .ppc .hd{position:relative;height:10mm;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5pt;color:#fff;background:${M};
+      border-bottom:1.4px dashed ${G};}
+    .ppc .col.lb .hd{background:transparent;border-bottom:1px solid ${G};}
+    .ppc .col:not(.lb) .hd::before,.ppc .col:not(.lb) .hd::after{content:'';position:absolute;bottom:-2.2mm;width:4.2mm;height:4.2mm;border-radius:50%;background:#FBF6EE;border:1px solid ${G};}
+    .ppc .col:not(.lb) .hd::before{right:-2.2mm;} .ppc .col:not(.lb) .hd::after{left:-2.2mm;}
+    .ppc .cl{min-height:11mm;display:flex;align-items:center;justify-content:center;text-align:center;padding:1.5mm 3mm;font-size:11.5pt;color:#2E1A21;line-height:1.45;}
+    .ppc .cl + .cl{border-top:1px solid ${G};}
+    .ppc .col.lb .cl{font-weight:700;color:${M};font-size:12.5pt;}
+    .ppc .col.old .cl{color:#6E6166;}
+    .ppc .cl .n{font-weight:700;}
+    .ppc-why{margin-top:2.5mm;border:1px solid #F2D79B;background:#FFF8E6;border-radius:2.5mm;padding:2mm 4mm;font-size:10.5pt;line-height:1.7;color:#4A3A10;}
+    .ppc-why b{color:${M};}
+    @media print{ .ppc,.ppc .hd,.ppc-why{-webkit-print-color-adjust:exact;print-color-adjust:exact;} }
     @media print{ body{background:#fff !important;} }
   </style></head>`);
   html += `<div class="ao" id="aoCard">
     <div class="ao-hd">
       <div class="ao-org"><div class="l1">${escapeHtml(ph.line1||'')}</div><div class="l2">${escapeHtml(ph.line2||'')}</div><div class="l3">${escapeHtml(ph.line3||'')}</div></div>
-      <div class="ao-ttl">${orn}<div><div class="t">أمر تكليف</div><div class="s">ASSIGNMENT ORDER</div></div>${orn}</div>
+      <div class="ao-ttl">${orn}<div><div class="t">${opts.ppVoucher?'سند تأجيل أمر تكليف':'أمر تكليف'}</div><div class="s">${opts.ppVoucher?'POSTPONEMENT NOTICE':'ASSIGNMENT ORDER'}</div></div>${orn}</div>
       <div class="ao-logo">${state.logo?`<img src="${state.logo}" alt="">`:`${BRAND_MARK_SVG}<b style="font-size:11pt;">${escapeHtml(ph.line2||'')}</b>`}</div>
     </div>
     <div class="ao-bd">
       <div class="ao-main"><table class="ao-t"><tbody>${rows.map(r=>`<tr><td class="ic">${icon(r[0],16)}</td><td class="k">${escapeHtml(r[1])} :</td><td class="v">${r[2]}</td></tr>`).join('')}</tbody></table>
-      ${typeof amendPrintHtml==='function' ? amendPrintHtml(o) : ''}</div>
+      ${opts.ppVoucher ? ppCompareHtml(o) : (typeof amendPrintHtml==='function' ? amendPrintHtml(o) : '')}</div>
       <aside class="ao-side">
         ${slogan?`<div class="ao-slogan">${sloganHtml}</div>`:'<div></div>'}
         <div class="ao-art">${ORDER_ART_SVG}</div>
@@ -3254,7 +3272,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     </div>
     ${contacts.length?`<div class="ao-ft">${contacts.map(c=>`<span>${icon(c[0],16)}<span class="${c[0]==='mapPin'?'':'ltr'}">${escapeHtml(c[1])}</span></span>`).join('')}</div>`:''}
   </div>
-  <div class="ao-printed">${escapeHtml(isAdminCopy?'نسخة الإدارة':'نسخة الجهة الطالبة')} — تمت الطباعة بتاريخ ${fmtDateRaw(todayStr())} الساعة ${timeStr}</div>
+  <div class="ao-printed">${opts.ppVoucher?'سند تأجيل — ':''}${escapeHtml(isAdminCopy?'نسخة الإدارة':'نسخة الجهة الطالبة')} — تمت الطباعة بتاريخ ${fmtDateRaw(todayStr())} الساعة ${timeStr}</div>
   <script>(function(){ function fit(){ var c=document.getElementById('aoCard'); if(!c) return;
       var avail = 196*96/25.4, h = c.offsetHeight + 20;
       if(h > avail){ document.body.style.zoom = (avail/h).toFixed(3); } }
@@ -3264,6 +3282,31 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
   if(isCancelledOrder(o)) html += `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50;"><div style="transform:rotate(-18deg);border:2mm solid rgba(179,38,30,.55);color:rgba(179,38,30,.55);border-radius:4mm;padding:3mm 14mm;font:900 54pt Tajawal,sans-serif;letter-spacing:2mm;">ملغي</div></div>`;
   html += printDocClose();
   return html;
+}
+/* جدول الموعد السابق / الموعد الجديد — لسند التأجيل */
+function ppCompareHtml(o){
+  const N = v=>`<b class="n">${escapeHtml(String(v))}</b>`;
+  const dTxt = (a,b)=> !a ? '—' : (b && b!==a ? `${dayNameOf(a)} ${N(fmtDateRaw(a))}<br>إلى ${dayNameOf(b)} ${N(fmtDateRaw(b))}` : `${dayNameOf(a)}، ${N(fmtDateRaw(a))}`);
+  const tTxt = (f,t)=> (f||t) ? `من الساعة ${N(f||'—')} إلى الساعة ${N(t||'—')}` : '—';
+  let oldF='', oldT='';
+  const pt = String(o.postponedFromTime||'').split(/\s*-\s*/);
+  if(pt.length===2){ oldF = pt[0]==='—'?'':pt[0]; oldT = pt[1]==='—'?'':pt[1]; }
+  const la = (o.changeLog||[]).slice().reverse().find(e=>e.type==='ترحيل');
+  if(la && !(oldF||oldT)){ const g=k=>{ const c=(la.changes||[]).find(x=>x.key===k); return c?c.old:''; }; oldF=g('timeFrom'); oldT=g('timeTo'); }
+  const oldD = o.postponedFrom || (la && la.fromDate) || '';
+  const oldDTo = o.postponedFromTo || '';
+  const why = o.postponeReason || (la && la.reason) || '';
+  return `<div class="ppc">
+      <div class="col lb"><div class="hd"></div><div class="cl">التاريخ</div><div class="cl">الوقت</div></div>
+      <div class="col old"><div class="hd">الموعد السابق</div><div class="cl"><span>${dTxt(oldD, oldDTo)}</span></div><div class="cl"><span>${(oldF||oldT)?tTxt(oldF,oldT):'—'}</span></div></div>
+      <div class="col new"><div class="hd">الموعد الجديد</div><div class="cl"><span>${dTxt(o.date, o.dateTo)}</span></div><div class="cl"><span>${tTxt(o.timeFrom,o.timeTo)}</span></div></div>
+    </div>
+    <div class="ppc-why">${why?`<b>سبب التأجيل:</b> ${escapeHtml(why)}<br>`:''}يبقى رقم أمر التكليف (<b>${escapeHtml(String(o.serial))}</b>) وبقية بياناته دون تغيير${o.postponedStamp?(()=>{ const [d,t]=String(o.postponedStamp).split(' '); return ` — تاريخ التأجيل: ${fmtDateRaw(d)}${t?` الساعة ${escapeHtml(t)}`:''}`; })():''}.</div>`;
+}
+async function printPostponeVoucher(id){
+  const o = state.orders.find(x=>x.id===id); if(!o) return;
+  const html = await buildOrderPrintDoc(o, {showAdminNote:false, ppVoucher:true}, 'نسخة الجهة الطالبة');
+  doPrintDoc(html, true, 'A4', `سند تأجيل - ${orderFileName(o)}`);
 }
 /* رسم خطي: كتاب مفتوح تعلوه قبة ومئذنتان */
 const ORDER_ART_SVG = `<svg viewBox="0 0 200 160" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
