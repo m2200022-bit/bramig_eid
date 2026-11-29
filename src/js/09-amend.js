@@ -198,3 +198,31 @@ function createReplacementOrder(id){
     return r;
   };
 })();
+/* ══ شريط سفلي للجوال (تطبيق الآيفون): أيقونات الصفحات الرئيسية دائمًا ظاهرة ══ */
+const MOB_TABS = [['home','الرئيسية','home'],['ordersList','الطلبات','clipboard'],['newOrder','طلب جديد','plus'],['schedule','المقدّمون','calendar'],['trainerPortal','بوابتي','user'],['settings','الإعدادات','settings']];
+function mobTabsSync(){
+  const app = document.getElementById('app'); if(!app || !document.getElementById('sideNav')) { const o=document.getElementById('mobTabs'); if(o) o.remove(); return; }
+  let bar = document.getElementById('mobTabs');
+  const avail = MOB_TABS.filter(t=>document.querySelector(`#sideNav [data-page="${t[0]}"]`)).slice(0,4);
+  const key = avail.map(t=>t[0]).join(',');
+  if(!bar || bar.dataset.k !== key){
+    if(bar) bar.remove();
+    bar = document.createElement('nav'); bar.id = 'mobTabs'; bar.dataset.k = key; bar.setAttribute('aria-label','التنقل السريع');
+    bar.innerHTML = avail.map(t=>`<button type="button" data-mt="${t[0]}" class="${t[0]==='newOrder'?'mt-new':''}">${icon(t[2],20)}<span>${t[1]}</span></button>`).join('')
+      + `<button type="button" data-mt="__more">${icon('menu',20)}<span>المزيد</span></button>`;
+    document.body.appendChild(bar);
+    bar.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{
+      const id = b.dataset.mt, sn = document.getElementById('sideNav');
+      if(id==='__more'){ sn.classList.toggle('open'); return; }
+      sn.classList.remove('open');
+      const it = document.querySelector(`#sideNav [data-page="${id}"]`); if(it) it.click(); else { currentPage = id; render(); }
+      window.scrollTo(0,0);
+    });
+  }
+  bar.querySelectorAll('[data-mt]').forEach(b=>b.classList.toggle('on', b.dataset.mt===currentPage));
+}
+(function(){
+  if(typeof render!=='function') return;
+  const _r = render;
+  render = function(){ const r = _r.apply(this, arguments); try{ mobTabsSync(); }catch(e){} return r; };
+})();

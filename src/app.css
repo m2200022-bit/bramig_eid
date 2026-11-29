@@ -4403,3 +4403,20 @@ table.bk-tbl tr{display:table-row !important;} table.bk-tbl th, table.bk-tbl td{
   .wz-bar.fx{bottom:calc(12px + env(safe-area-inset-bottom));}
   body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;}
 }
+/* شريط التنقل السفلي على الجوال */
+#mobTabs{display:none;}
+@media (max-width:760px){
+  #mobTabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:80;background:#5E1530;border-top:2px solid #B08D57;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:2px;}
+  #mobTabs button{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border-radius:10px;
+    font-size:11px;font-weight:700;color:#F3E6EA;-webkit-tap-highlight-color:transparent;}
+  #mobTabs button svg{stroke:#E9CF9C;}
+  #mobTabs button.on{background:rgba(176,141,87,.25);color:#fff;} #mobTabs button.on svg{stroke:#fff;}
+  #mobTabs button.mt-new svg{background:#B08D57;stroke:#2E1A21;border-radius:999px;padding:4px;box-sizing:content-box;width:18px;height:18px;margin-top:-2px;}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom)) !important;}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom)) !important;}
+  .wz-bar.fx{bottom:calc(74px + env(safe-area-inset-bottom)) !important;}
+}
+@media (display-mode: standalone){
+  #topHeader{padding-top:calc(10px + env(safe-area-inset-top)) !important;}
+}
