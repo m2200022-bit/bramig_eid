@@ -19,7 +19,7 @@ function renderOrderPage(c){
     <button class="tab-btn page-tabs-moved" id="tabNew">فعاليات ومبادرات جديدة</button>
     <button class="tab-btn page-tabs-moved" id="tabList">كل الطلبات</button>
     <button class="tab-btn page-tabs-moved" id="tabAdminDaily">الإداريات اليومية</button>
-    <button class="tab-btn page-tabs-moved" id="tabSheet">تعديل سريع (جدول)</button>
+    <button class="tab-btn page-tabs-moved" id="tabSheet" hidden>تعديل سريع (جدول)</button>
     <span id="ordPageTitle" style="font-size:16px;font-weight:700;color:var(--maroon-800);white-space:nowrap;"></span>
     <span id="ordNoteBar" style="display:none;align-items:center;min-width:0;"></span>
     <div style="position:relative; margin-inline-start:auto;">
@@ -145,7 +145,6 @@ function renderOrderPage(c){
       <div class="pk-head">
         <h2 class="pk-title">${icon('clipboard',18)} كل طلبات الفعاليات والمبادرات <span class="n" id="ord_count">0</span></h2>
         <span class="sp">
-          <button class="pk-btn" type="button" onclick="currentPage='quickSheet';render();" title="تعديل الفعاليات في جدول">${icon('sheet',15)} تعديل سريع</button>
           <button class="pk-btn pri" type="button" id="ord_newBtn">${icon('plus',16)} طلب فعالية جديد</button>
         </span>
       </div>
@@ -3308,7 +3307,7 @@ function ppCompareHtml(o){
       <div class="col old"><div class="hd">الموعد السابق</div><div class="cl"><span>${dTxt(oldD, oldDTo)}</span></div><div class="cl"><span>${(oldF||oldT)?tTxt(oldF,oldT):'—'}</span></div></div>
       <div class="col new"><div class="hd">الموعد الجديد</div><div class="cl"><span>${dTxt(o.date, o.dateTo)}</span></div><div class="cl"><span>${tTxt(o.timeFrom,o.timeTo)}</span></div></div>
     </div>
-    <div class="ppc-why">${why?`<b>سبب التأجيل:</b> ${escapeHtml(why)}<br>`:''}يبقى رقم أمر التكليف (<b>${escapeHtml(String(o.serial))}</b>) وبقية بياناته دون تغيير${o.postponedStamp?(()=>{ const [d,t]=String(o.postponedStamp).split(' '); return ` — تاريخ التأجيل: ${fmtDateRaw(d)}${t?` الساعة ${escapeHtml(t)}`:''}`; })():''}.</div>`;
+    ${why?`<div class="ppc-why"><b>سبب التأجيل:</b> ${escapeHtml(why)}</div>`:''}`;
 }
 async function printPostponeVoucher(id){
   const o = state.orders.find(x=>x.id===id); if(!o) return;
