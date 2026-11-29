@@ -2457,7 +2457,7 @@ function bkIdb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('bramig
 async function bkGetDir(){ try{ const db=await bkIdb(); return await new Promise(res=>{ const q=db.transaction('h').objectStore('h').get('dir'); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }catch(e){ return null; } }
 async function bkSetDir(h){ const db=await bkIdb(); await new Promise(res=>{ const t=db.transaction('h','readwrite'); t.objectStore('h').put(h,'dir'); t.oncomplete=res; t.onerror=res; }); }
 function bkSupported(){ return typeof window.showDirectoryPicker==='function'; }
-/* يكتب: الملف الأحدث (نفس الاسم دائمًا) + السابقة + نسخة يومية بالتاريخ، ويحتفظ بآخر 30 نسخة يومية */
+/* يكتب: الملف الأحدث (نفس الاسم دائمًا) + السابقة + نسخة يومية بالتاريخ، ويحتفظ بآخر 3 نسخ يومية */
 async function bkWriteAll(dir){
   try{ const old = await dir.getFileHandle(BK_FILE); const txt = await (await old.getFile()).text();
        if(txt){ const pv = await dir.getFileHandle(BK_PREV, {create:true}); const w = await pv.createWritable(); await w.write(txt); await w.close(); } }catch(e){}
@@ -2466,7 +2466,7 @@ async function bkWriteAll(dir){
     const fh = await dir.getFileHandle(name, {create:true}); const w = await fh.createWritable(); await w.write(data); await w.close();
   }
   try{ const L=[]; for await (const [n,hd] of dir.entries()) if(hd.kind==='file' && /^نسخة-احتياطية-طلبات-الفعاليات-\d{4}-\d{2}-\d{2}\.json$/.test(n)) L.push(n);
-       L.sort().reverse().slice(30).forEach(n=>dir.removeEntry(n).catch(()=>{})); }catch(e){}
+       L.sort().reverse().slice(3).forEach(n=>dir.removeEntry(n).catch(()=>{})); }catch(e){}
   try{ localStorage.setItem('backup_dl_at', new Date().toISOString()); localStorage.setItem('backup_dir_name', dir.name); }catch(e){}
 }
 function bkStampMsg(dirName){
