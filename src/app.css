@@ -4353,3 +4353,18 @@ table.bk-tbl tr{display:table-row !important;} table.bk-tbl th, table.bk-tbl td{
 #f_schoolSearch,#f_placeTypeTop{background:#E5F6EC !important;color:#1E7A46 !important;border-color:#7CC79A !important;font-weight:700;}
 #f_schoolSearch::placeholder{color:#4F9A6C;font-weight:400;}
 #f_placeTypeTop option{background:#fff;color:#231A1E;font-weight:400;}
+/* الإعدادات: الأقسام الفرعية */
+.set-subs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;}
+.set-sub{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;font-size:13px;font-weight:700;
+  background:var(--ds-surface,#fff);border:1px solid var(--ds-line);color:var(--ds-ink-2,#5B4F55);}
+.set-sub:hover{border-color:var(--maroon,#7A1E3E);color:var(--maroon,#7A1E3E);}
+.set-sub.on{background:var(--maroon,#7A1E3E);border-color:var(--maroon,#7A1E3E);color:#fff;}
+.set-sub em{font-style:normal;background:#CF443A;color:#fff;border-radius:999px;padding:0 6px;font-size:11px;}
+.set-sub.warn{color:#B3261E;border-color:#F1B8B3;} .set-sub.warn.on{background:#B3261E;border-color:#B3261E;color:#fff;}
+.set-danger{border:2px solid #CF443A !important;} .set-danger h2{background:#CF443A !important;}
+.set-dz{display:flex;flex-wrap:wrap;gap:10px;}
+.set-n{display:inline-block;margin-inline-start:6px;font-size:12px;font-weight:800;background:#F3E6EA;color:#7A1E3E;border-radius:999px;padding:0 8px;vertical-align:middle;}
+.set-tt{display:inline-flex;align-items:center;}
+.set-q{width:100%;max-width:320px;min-height:32px;font-size:13px;margin-bottom:8px;}
+.set-danger h2{color:#fff !important;} .set-danger h2 svg{stroke:#fff;}
+.set-dz #dm_dedupe{width:auto !important;height:auto !important;min-height:44px;white-space:nowrap;padding:0 16px;border:1px solid #CF443A;border-radius:10px;color:#B3261E;background:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;}

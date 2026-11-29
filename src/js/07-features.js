@@ -210,27 +210,88 @@ document.addEventListener('keydown', e=>{
 /* ══════════════════════════════════════════════════════════════════
    مركز الإعدادات — القوائم، الموافقات، بوابة المقدّم، سجل التعديلات
    ══════════════════════════════════════════════════════════════════ */
+/* الإعدادات: 5 مجموعات، لكل مجموعة أقسام فرعية — إعادة ترتيب للشاشة فقط دون حذف أي قائمة أو صلاحية */
+const SET_GROUPS = [
+  {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['approvals','الموافقات','checkCircle'],['portal','بوابة مقدّم الفعالية','users'],['users','المستخدمون وحسابات الدخول','shield']]},
+  {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
+  {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
+  {id:'plan', l:'التخطيط', ic:'flag', subs:[['targets','المستهدفات السنوية','flag'],['occasions','تقويم المناسبات','calendar']]},
+  {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان','shield'],['danger','العمليات الحساسة','alert']]},
+];
+/* الأقسام المأخوذة من صفحة «القوائم والبيانات» — تُعرف ببداية عنوان البطاقة */
+const SET_CARD = { schools:'المدارس والمشرفون', trainers:'مقدمو الفعاليات', users:'المستخدمون وحسابات الدخول', fields:'مجالات المبادرة',
+  paths:'مسارات المبادرة', admreq:'الطلبات الإدارية', venues:'أماكن التنفيذ الفعلية', resources:'الموارد التي تُحجز',
+  org:'بيانات الجهة والشعار', data:'إدارة البيانات', danger:'النسخ الاحتياطي والاسترجاع' };
 function renderSettingsHub(c){
   const pending = state.trainerRequests.filter(r=>r.status==='pending').length;
-  const tabs = currentRole==='admin'
-    ? [['lists','القوائم والبيانات','settings',0],['approvals','الموافقات','checkCircle',pending],
-       ['targets','المستهدفات السنوية','flag',0],['occasions','تقويم المناسبات','calendar',0],['portal','بوابة مقدّم الفعالية','users',0],['catalog','كتالوج البرامج والمواعيد','layers',0],['audit','سجل التعديلات','history',0],['security','الأمان','shield',0]]
-    : [['portal','بوابة مقدّم الفعالية','users',0],['occasions','تقويم المناسبات','calendar',0]];
-  if(!tabs.find(t=>t[0]===settingsTab)) settingsTab = tabs[0][0];
+  if(currentRole!=='admin'){
+    const tabs = [['portal','بوابة مقدّم الفعالية','users'],['occasions','تقويم المناسبات','calendar']];
+    if(!tabs.find(t=>t[0]===settingsTab)) settingsTab = tabs[0][0];
+    c.innerHTML = `<div class="hub-tabs" role="tablist">${tabs.map(t=>`<button type="button" role="tab" class="hub-tab${t[0]===settingsTab?' on':''}" data-hub="${t[0]}">${icon(t[2],16)}<span>${escapeHtml(t[1])}</span></button>`).join('')}</div><div id="hubBody"></div>`;
+    setRenderSub(c.querySelector('#hubBody'), settingsTab);
+    c.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; render(); });
+    return;
+  }
+  if(settingsTab==='lists') settingsTab = 'schools';
+  let grp = SET_GROUPS.find(g=>g.subs.some(x=>x[0]===settingsTab));
+  if(!grp){ grp = SET_GROUPS[0]; settingsTab = grp.subs[0][0]; }
+  const badge = id => id==='approvals' && pending ? `<em>${pending}</em>` : '';
+  const gBadge = g => g.id==='people' && pending ? `<em>${pending}</em>` : '';
   c.innerHTML = `<div class="hub-tabs" role="tablist">
-      ${tabs.map(t=>`<button type="button" role="tab" class="hub-tab${t[0]===settingsTab?' on':''}" data-hub="${t[0]}" aria-selected="${t[0]===settingsTab}">
-        ${icon(t[2],16)}<span>${escapeHtml(t[1])}</span>${t[3]?`<em>${t[3]}</em>`:''}</button>`).join('')}
-    </div><div id="hubBody"></div>`;
-  const body = c.querySelector('#hubBody');
-  if(settingsTab==='lists') renderSettingsPage(body);
-  else if(settingsTab==='approvals') renderApprovalsPage(body);
-  else if(settingsTab==='portal') renderTrainerPortalPage(body);
-  else if(settingsTab==='audit') body.innerHTML = auditCardHtml();
-  else if(settingsTab==='targets') renderTargetsEditor(body);
-  else if(settingsTab==='security') renderSecurityTab(body);
-  else if(settingsTab==='catalog') renderCatalogTab(body);
-  else if(settingsTab==='occasions') renderOccasionsTab(body);
+      ${SET_GROUPS.map(g=>`<button type="button" role="tab" class="hub-tab${g===grp?' on':''}" data-grp="${g.id}" aria-selected="${g===grp}">${icon(g.ic,16)}<span>${escapeHtml(g.l)}</span>${gBadge(g)}</button>`).join('')}
+    </div>
+    <div class="set-subs">${grp.subs.map(x=>`<button type="button" class="set-sub${x[0]===settingsTab?' on':''}${x[0]==='danger'?' warn':''}" data-hub="${x[0]}">${icon(x[2],14)}<span>${escapeHtml(x[1])}</span>${badge(x[0])}</button>`).join('')}</div>
+    <div id="hubBody"></div>`;
+  setRenderSub(c.querySelector('#hubBody'), settingsTab);
+  c.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{ const g=SET_GROUPS.find(x=>x.id===b.dataset.grp); settingsTab=g.subs[0][0]; render(); });
   c.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; render(); });
+}
+function setRenderSub(body, id){
+  if(id==='approvals') return renderApprovalsPage(body);
+  if(id==='portal') return renderTrainerPortalPage(body);
+  if(id==='audit'){ body.innerHTML = auditCardHtml(); return; }
+  if(id==='targets') return renderTargetsEditor(body);
+  if(id==='security') return renderSecurityTab(body);
+  if(id==='catalog') return renderCatalogTab(body);
+  if(id==='occasions') return renderOccasionsTab(body);
+  /* أقسام صفحة القوائم: تُرسم الصفحة كاملة (لتبقى كل الوظائف مربوطة) ويُعرض القسم المطلوب فقط */
+  renderSettingsPage(body);
+  const cards = Array.from(body.querySelectorAll(':scope > .card'));
+  const title = el => { const h = el.querySelector('h2'); return h ? h.textContent.replace(/\s+/g,' ').trim() : ''; };
+  const dataCard = cards.find(x=>title(x).startsWith(SET_CARD.data));
+  if(id==='danger' && dataCard){
+    /* العمليات الحساسة: الاسترجاع والأرشفة وحذف المكرر — تُنقل (بأزرارها وروابطها) إلى بطاقة تحذيرية */
+    const dz = document.createElement('div'); dz.className = 'card set-danger';
+    dz.innerHTML = `<h2>${icon('alert',15)} عمليات تؤثر على البيانات</h2><div class="helper" style="margin-bottom:10px;">تأكّد من أخذ نسخة احتياطية قبل أي عملية هنا.</div><div class="set-dz"></div>`;
+    const dzb = dz.querySelector('.set-dz');
+    Array.from(dataCard.querySelectorAll('button, input[type=file]')).forEach(b=>{
+      const t = (b.textContent||'') + ' ' + (b.getAttribute('onclick')||'') + ' ' + (b.id||'');
+      if(/استيراد نسخة|dm_restoreFile|أرشفة سنة|openArchiveModal|حذف المكرر|dm_dedupe/.test(t)) dzb.appendChild(b);
+    });
+    body.insertBefore(dz, body.firstChild);
+  } else if(id==='data' && dataCard){
+    Array.from(dataCard.querySelectorAll('button, input[type=file]')).forEach(b=>{
+      const t = (b.textContent||'') + ' ' + (b.getAttribute('onclick')||'') + ' ' + (b.id||'');
+      if(/استيراد نسخة|dm_restoreFile|أرشفة سنة|openArchiveModal|حذف المكرر|dm_dedupe/.test(t)) b.style.display='none';
+    });
+    const n = document.createElement('div'); n.className = 'helper'; n.style.marginTop = '8px';
+    n.innerHTML = `الاسترجاع والأرشفة وحذف المكرر في قسم <a href="#" onclick="settingsTab='danger';render();return false;">العمليات الحساسة</a>.`;
+    dataCard.appendChild(n);
+  }
+  const want = SET_CARD[id];
+  cards.forEach(x=>{ if(!(want && title(x).startsWith(want)) && !(id==='danger' && title(x).startsWith(SET_CARD.danger))) x.style.display='none'; });
+  /* عدّاد وبحث للقوائم الطويلة */
+  cards.filter(x=>x.style.display!=='none').forEach(x=>{
+    const rows = x.querySelectorAll('table tbody tr'); const h = x.querySelector('h2');
+    const real = Array.from(rows).filter(r=>!r.querySelector('.empty-state'));
+    if(h && real.length && !h.querySelector('.set-n')){ const e=document.createElement('span'); e.className='set-n'; e.textContent=real.length; const tn = Array.from(h.childNodes).find(n=>n.nodeType===3 && n.textContent.trim());
+      if(tn){ const w=document.createElement('span'); w.className='set-tt'; tn.replaceWith(w); w.append(document.createTextNode(tn.textContent.trim()+' '), e); } else h.appendChild(e); }
+    if(real.length > 8 && !x.querySelector('#schSearch')){
+      const q = document.createElement('input'); q.className = 'set-q'; q.placeholder = 'بحث في القائمة…'; q.autocomplete='off';
+      const tb = x.querySelector('table'); tb.parentNode.insertBefore(q, tb);
+      q.oninput = ()=>{ const v = q.value.trim(); real.forEach(r=>r.style.display = !v || r.textContent.includes(v) ? '' : 'none'); };
+    }
+  });
 }
 
 /* ══════════════════════════════════════════════════════════════════
