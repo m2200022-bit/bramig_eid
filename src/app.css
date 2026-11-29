@@ -4393,3 +4393,13 @@ table.bk-tbl tr{display:table-row !important;} table.bk-tbl th, table.bk-tbl td{
   .set-nav-hd,.set-find,.set-gh{display:none;} .set-g{display:contents;}
   .set-it{width:auto;white-space:nowrap;flex:none;}
 }
+/* تطبيق الآيفون (إضافة إلى الشاشة الرئيسية): مراعاة منطقة الكاميرا والشريط السفلي */
+@media (display-mode: standalone){
+  html{background:#6B1834;}
+  header.topbar{padding-top:calc(10px + env(safe-area-inset-top)) !important;}
+  #sidebar,#sideNav{padding-top:env(safe-area-inset-top) !important;}
+  body{padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);}
+  .toast{bottom:calc(20px + env(safe-area-inset-bottom));}
+  .wz-bar.fx{bottom:calc(12px + env(safe-area-inset-bottom));}
+  body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;}
+}
