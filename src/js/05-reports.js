@@ -1574,7 +1574,7 @@ function renderReportsPage(c){
             return `<div class="mr-kpi"><span>${icon(k[0],15)}</span><b>${d.tot[k[2]]}</b>
               <i>${k[1]}${x?` <em class="${x.c}" dir="ltr" title="${escapeHtml(d.prev.mb.label)}: ${d.prev.tot[k[2]]}">${x.t}</em>`:''}</i></div>`; }).join('')}
         </div>
-        ${trendBlock(d)}` + tableHtml(d) + benefBlock(filterMonth(d.mb));
+        ${trendBlock(d)}` + tableHtml(d) + fieldActivitiesBlock(filterMonth(d.mb)) + benefBlock(filterMonth(d.mb));
       enhanceReportTable(b);
       b.querySelectorAll('.mr-cp').forEach(btn=>btn.onclick = async ()=>{
         const t = btn.dataset.cp;
@@ -1595,7 +1595,7 @@ function renderReportsPage(c){
         headers: prnCols(d.g), colWidths: prnW(d.g),
         rows: withHeaders(null, d, prnCols(d.g), r=>{ const a = asHtml(r,d).slice(0,-1); return r.sub ? a.map(v=>`<b>${v}</b>`) : a; })
               .concat([asHtml(d.tot,d).slice(0,-1).map(v=>`<b>${v}</b>`)]),
-        extraHtml: benefBlock(filterMonth(d.mb), true) + `<div style="display:flex;gap:10mm;justify-content:center;margin-top:5mm;">${trendSvg(d.trend,'events','الفعاليات')}${trendSvg(d.trend,'people','المستفيدون')}</div>`
+        extraHtml: fieldActivitiesBlock(filterMonth(d.mb), true) + benefBlock(filterMonth(d.mb), true) + `<div style="display:flex;gap:10mm;justify-content:center;margin-top:5mm;">${trendSvg(d.trend,'events','الفعاليات')}${trendSvg(d.trend,'people','المستفيدون')}</div>`
       }), true, 'A4');
     }
     document.getElementById('mr_go').onclick = show;

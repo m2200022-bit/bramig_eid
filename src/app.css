@@ -4433,3 +4433,24 @@ tr.mr-hrow th{background:#7A1E3E !important;color:#fff !important;font-size:12px
 tr.mr-hrow th svg{stroke:#F3D9B0;}
 .mr-cp{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid #E6D7C0;background:#FBF6EE;color:#7A1E3E;}
 .mr-cp:hover{border-color:#7A1E3E;} .mr-cp.ok{background:#E5F6EC;border-color:#7CC79A;color:#1E7A46;}
+/* المجالات: الربط بالمسارات والأنشطة */
+.fm-list{display:flex;flex-direction:column;gap:6px;}
+.fm-row{display:grid;grid-template-columns:minmax(140px,1.1fr) 1.4fr 2fr auto;gap:8px 12px;align-items:start;border:1px solid #EFE3E6;border-radius:10px;padding:8px 10px;background:#fff;}
+.fm-n{font-weight:800;color:#5E1530;font-size:13.5px;}
+.fm-c{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;}
+.fm-lb{font-size:11px;color:#8A7A7E;margin-inline-end:2px;}
+.fm-chip{border:1px solid #E6D7C0;background:#FBF6EE;color:#4A3A10;border-radius:999px;padding:1px 9px;}
+.fm-chip.p{background:#F3E6EA;border-color:#E2C4CE;color:#7A1E3E;font-weight:700;}
+.fm-none{color:#A89A9E;font-size:12px;}
+.fm-a{display:flex;gap:4px;}
+@media (max-width:760px){ .fm-row{grid-template-columns:1fr auto;} .fm-c{grid-column:1/-1;} }
+.fm-ed{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+.fm-ed label{font-weight:700;font-size:13px;} .fm-ed small{font-weight:400;color:#8A7A7E;}
+.fm-checks{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto;border:1px solid var(--ds-line);border-radius:10px;padding:8px;}
+.fm-ck{display:inline-flex;align-items:center;gap:5px;border:1px solid #EFE3E6;border-radius:999px;padding:3px 10px;font-weight:400 !important;cursor:pointer;}
+.fm-ck:has(input:checked){background:#F3E6EA;border-color:#7A1E3E;color:#7A1E3E;font-weight:700 !important;}
+.fm-ed textarea{width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--ds-line);}
+.fm-act{margin-top:8px;} .fm-act label{display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;}
+.fm-act select{width:100%;}
+select.fm-linked{border-color:#B08D57 !important;}
+.fm-ck{white-space:nowrap;} .fm-ck input{width:16px !important;height:16px !important;min-height:0 !important;margin:0 !important;flex:none;accent-color:#7A1E3E;}

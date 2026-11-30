@@ -1038,7 +1038,8 @@ function renderSettingsPage(c){
     <div class="helper" style="margin-top:8px;">${state.authMode==='firebase'?'🛡 كلمات المرور محفوظة مشفّرة في Firebase ولا تُخزَّن في النظام.':'⚠️ كلمات المرور ما زالت مخزّنة كنص — أكمل خطوات «الأمان» في الإعدادات.'}</div>
   </div>
 
-  <div class="card"><h2>مجالات المبادرة <button class="plus-btn" onclick="quickAddField()">+</button></h2>${simpleListTable(state.fields, 'fields')}</div>
+  <div class="card"><h2>مجالات المبادرة <button class="plus-btn" title="إضافة مجال وربطه بالمسارات" onclick="openFieldEditor(null)">+</button></h2>
+    <div class="helper" style="margin-bottom:8px;">لكل مجال: المسارات المرتبطة به (تظهر وحدها عند اختياره في طلب جديد) والأنشطة التي تُقدَّم فيه (تظهر في التقارير).</div>${fieldsMetaTable()}</div>
   <div class="card"><h2>مسارات المبادرة <span style="display:inline-flex;gap:6px;align-items:center;"><button class="btn btn-outline btn-sm" onclick="openPathFixer()">${icon('sparkles',14)} تصحيح المسارات من العناوين</button><button class="plus-btn" onclick="quickAddPType()">+</button></span></h2>${simpleListTable(state.programTypes, 'programTypes')}</div>
   <div class="card"><h2>أماكن التنفيذ الفعلية <button class="plus-btn" onclick="quickAddVenue()">+</button></h2>${simpleListTable(state.venues||[], 'venues')}</div>
   <div class="card"><h2>${icon('truck',15)} الموارد التي تُحجز <button class="plus-btn" onclick="quickAddResource()" title="إضافة مورد">+</button></h2>
