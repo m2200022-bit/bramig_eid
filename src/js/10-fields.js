@@ -80,67 +80,60 @@ function openFieldEditor(id, fromForm){
 /* زر + في نموذج الطلب يفتح المحرّر نفسه */
 quickAddField = function(){ openFieldEditor(null, true); };
 
-/* ══ نموذج الطلب: المسار حسب المجال + اختيار النشاط ══ */
+/* ══ نموذج الطلب: المجال والمسار مترابطان بلا خلط ══
+   • اختيار المجال ← تظهر مساراته فقط (ويُختار تلقائيًا إن كان واحدًا)
+   • اختيار المسار ← يُختار مجاله تلقائيًا
+   • مجال بلا مسارات مرتبطة ← تظهر المسارات غير المرتبطة بأي مجال فقط
+   • النشاط لا يُطلب في النموذج — يظهر في التقرير الشهري ضمن محتوى المجال */
 function fieldFormEnhance(){
   const fEl = document.getElementById('f_field'), pEl = document.getElementById('f_ptype');
   if(!fEl || !pEl || fEl.dataset.fm) return; fEl.dataset.fm = '1';
-  const editing = (typeof editingOrderId!=='undefined' && editingOrderId) ? state.orders.find(o=>o.id===editingOrderId) : null;
-  /* النشاط */
-  const host = pEl.parentNode;
-  const wrap = document.createElement('div'); wrap.className = 'fm-act'; wrap.id = 'f_activityWrap';
-  wrap.innerHTML = `<label for="f_activity">النشاط</label><select id="f_activity"></select>`;
-  host.appendChild(wrap);
-  const aEl = wrap.querySelector('#f_activity');
   const allP = Array.from(pEl.options).map(o=>({v:o.value, t:o.textContent}));
-  const sync = (keepPath)=>{
-    const f = fieldOf(fEl.value);
-    /* المسارات: المرتبطة بالمجال أولًا (أو كلها إن لم يُربط) */
-    const linked = f && (f.paths||[]).length ? f.paths : null;
-    const curP = pEl.value;
-    const opt = o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`;
-    if(linked){
-      const inL = linked.map(id=>allP.find(o=>o.v===id)).filter(Boolean), rest = allP.filter(o=>!linked.includes(o.v));
-      pEl.innerHTML = `<optgroup label="مسارات ${escapeHtml(f.name)}">${inL.map(opt).join('')}</optgroup>`
-        + (rest.length ? `<optgroup label="مسارات أخرى">${rest.map(opt).join('')}</optgroup>` : '');
-      pEl.value = (keepPath && curP) || (linked.includes(curP) ? curP : (inL[0]||{}).v || curP);
-    } else { pEl.innerHTML = allP.map(opt).join(''); pEl.value = curP; }
-    pEl.classList.toggle('fm-linked', !!linked);
-    /* الأنشطة */
-    const acts = (f && f.activities) || [];
-    const curA = aEl.value || (editing && editing.activity) || '';
-    aEl.innerHTML = `<option value="">— اختر النشاط —</option>` + acts.map(a=>`<option>${escapeHtml(a)}</option>`).join('')
-      + (curA && !acts.includes(curA) ? `<option>${escapeHtml(curA)}</option>` : '');
-    aEl.value = curA;
-    wrap.style.display = acts.length || curA ? '' : 'none';
+  const ed = (typeof editingOrderId!=='undefined' && editingOrderId) ? (state.orders||[]).find(o=>o.id===editingOrderId) : null;
+  const orig = ed ? ed.programTypeId : '';     /* مسار الطلب المحفوظ (عند التعديل) لا يضيع */
+  const linkedAny = new Set((state.fields||[]).flatMap(f=>f.paths||[]));
+  const pathsOf = f => (f && (f.paths||[]).length) ? f.paths : allP.map(o=>o.v).filter(v=>!linkedAny.has(v));
+  const sync = ()=>{
+    const f = fieldOf(fEl.value), ids = pathsOf(f), cur = pEl.value;
+    const list = allP.filter(o=>ids.includes(o.v) || (o.v===orig && o.v===cur));
+    pEl.innerHTML = list.map(o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`).join('');
+    pEl.value = list.some(o=>o.v===cur) ? cur : (list[0]||{}).v || '';
+    pEl.classList.toggle('fm-linked', !!(f && (f.paths||[]).length));
   };
   let mute = false;
-  fEl.addEventListener('change', ()=>{ aEl.value=''; sync(false); mute = true; pEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; });
-  pEl.addEventListener('change', ()=>{
+  fEl.addEventListener('change', ()=>{ sync(); mute = true; pEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; });
+  /* المسار يحدّد مجاله — يعمل أيضًا عند تعبئة المسار تلقائيًا من العنوان */
+  const fromPath = ()=>{
     if(mute) return;
-    const f = fieldOf(fEl.value);
-    if(f && (f.paths||[]).includes(pEl.value)) return;
     const fs = fieldsForPath(pEl.value);
-    if(fs.length===1 && fs[0].id!==fEl.value){ fEl.value = fs[0].id; sync(true); }
-  });
-  sync(true);
+    if(fs.length && !fs.some(f=>f.id===fEl.value)){ fEl.value = fs[0].id; mute = true; fEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; }
+  };
+  pEl.addEventListener('change', fromPath);
+  /* لو غُيّرت قيمة المسار برمجيًا (اقتراح من العنوان/الكتالوج) نعيد إظهار كل المسارات لحظة الاختيار */
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(pEl, 'value', { configurable:true, get(){ return desc.get.call(this); },
+    set(v){ if(v && !Array.from(this.options).some(o=>o.value===v)){ const fs = fieldsForPath(v); if(fs.length){ fEl.value = fs[0].id; } const keep = fEl.value; sync(); if(!Array.from(this.options).some(o=>o.value===v)){ const o = allP.find(x=>x.v===v); if(o) this.insertAdjacentHTML('beforeend', `<option value="${o.v}">${escapeHtml(o.t)}</option>`); } }
+      desc.set.call(this, v); } });
+  sync();
 }
 
 /* ══ التقارير: أنشطة كل مجال وعدد البرامج ══ */
 function fieldActivitiesBlock(list, forPrint){
-  const fs = (state.fields||[]).filter(f=>(f.activities||[]).length || list.some(o=>o.fieldId===f.id));
+  const fs = (state.fields||[]).filter(f=>(f.activities||[]).length || (f.paths||[]).length || list.some(o=>o.fieldId===f.id));
   if(!fs.length) return '';
+  const chip = (t, n, pth) => `<span style="display:inline-block;border:1px solid ${pth?'#E2C4CE':'#E6D7C0'};background:${pth?'#F3E6EA':'#FBF6EE'};color:${pth?'#7A1E3E':'#4A3A10'};border-radius:6px;padding:0 7px;margin:1px;white-space:nowrap;">${escapeHtml(t)}${n!=null?` <b>(${n})</b>`:''}</span>`;
   const rows = fs.map(f=>{
     const ev = list.filter(o=>o.fieldId===f.id);
-    const by = {}; ev.forEach(o=>{ if(o.activity) by[o.activity] = (by[o.activity]||0)+1; });
-    const acts = (f.activities||[]).slice(); Object.keys(by).forEach(a=>{ if(!acts.includes(a)) acts.push(a); });
-    const chips = acts.map(a=>`<span style="display:inline-block;border:1px solid #E6D7C0;background:#FBF6EE;border-radius:6px;padding:0 7px;margin:1px;white-space:nowrap;">${escapeHtml(a)}${by[a]?` <b style="color:#7A1E3E;">(${by[a]})</b>`:''}</span>`).join(' ') || '—';
-    const paths = (f.paths||[]).map(pathName).filter(Boolean).join('، ') || '—';
-    return `<tr><td style="text-align:right;font-weight:700;">${escapeHtml(f.name)}</td><td style="text-align:right;">${escapeHtml(paths)}</td>
-      <td style="text-align:center;font-weight:700;">${acts.length}</td><td style="text-align:right;">${chips}</td><td style="text-align:center;font-weight:800;color:#7A1E3E;">${ev.length}</td></tr>`;
+    const byP = {}; ev.forEach(o=>{ byP[o.programTypeId] = (byP[o.programTypeId]||0)+1; });
+    const pids = (f.paths||[]).slice(); Object.keys(byP).forEach(id=>{ if(!pids.includes(id)) pids.push(id); });
+    const paths = pids.map(id=>pathName(id) ? chip(pathName(id), byP[id]||0, true) : '').join(' ') || '—';
+    const acts = (f.activities||[]).map(a=>chip(a)).join(' ') || '—';
+    return `<tr><td style="text-align:right;font-weight:700;">${escapeHtml(f.name)}</td><td style="text-align:right;">${paths}</td>
+      <td style="text-align:right;">${acts}</td><td style="text-align:center;font-weight:800;color:#7A1E3E;">${ev.length}</td></tr>`;
   }).join('');
   return `<div class="fm-rep" style="margin-top:${forPrint?'5mm':'16px'};">
-    <div style="font-weight:800;color:#7A1E3E;margin-bottom:6px;font-size:${forPrint?'11pt':'14px'};">أنشطة المجالات وعدد البرامج</div>
-    <table class="rep-tbl" style="width:100%;"><thead><tr><th style="width:${forPrint?'38mm':'18%'}">المجال</th><th style="width:${forPrint?'40mm':'20%'}">المسارات</th><th style="width:${forPrint?'16mm':'8%'}">عدد الأنشطة</th><th>الأنشطة المقدَّمة (عدد البرامج)</th><th style="width:${forPrint?'18mm':'9%'}">عدد البرامج</th></tr></thead>
+    <div style="font-weight:800;color:#7A1E3E;margin-bottom:6px;font-size:${forPrint?'11pt':'14px'};">محتوى المجالات: المسارات والأنشطة وعدد البرامج</div>
+    <table class="rep-tbl" style="width:100%;"><thead><tr><th style="width:${forPrint?'38mm':'18%'}">المجال</th><th style="width:${forPrint?'62mm':'30%'}">المسارات (عدد البرامج)</th><th>الأنشطة التي تُقدَّم</th><th style="width:${forPrint?'18mm':'9%'}">عدد البرامج</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }
 

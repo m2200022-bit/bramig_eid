@@ -1666,7 +1666,7 @@ function renderOrderForm(sub){
       }
     }
     const orderData = {
-      title, fieldId, participantsCount, activity: (document.getElementById('f_activity')||{}).value||'',
+      title, fieldId, participantsCount,
       date, dateTo: dateTo||'', timeFrom, timeTo, programTypeId: ptypeId,
       schoolId, supervisorId, trainerIds,
       venue: ((document.getElementById('f_venue')||{}).value || '').trim(),
