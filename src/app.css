@@ -4454,3 +4454,5 @@ tr.mr-hrow th svg{stroke:#F3D9B0;}
 .fm-act select{width:100%;}
 select.fm-linked{border-color:#B08D57 !important;}
 .fm-ck{white-space:nowrap;} .fm-ck input{width:16px !important;height:16px !important;min-height:0 !important;margin:0 !important;flex:none;accent-color:#7A1E3E;}
+.fm-mg{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#7A1E3E;border:1px solid #E2C4CE;background:#F3E6EA;border-radius:999px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle;}
+.fm-mg:hover{background:#7A1E3E;color:#fff;} .fm-mg:hover svg{stroke:#fff;}

@@ -16,7 +16,7 @@ const FIELD_SEED = [
 function findByNorm(list, name){ const n = fNorm(name); return (list||[]).find(x=>fNorm(x.name)===n); }
 function fieldMetaMigrate(){
   if(!state || !Array.isArray(state.fields) || state.fieldMetaV >= 1) return false;
-  if(typeof currentRole==='undefined' || currentRole!=='admin') return false;
+  if(typeof currentRole==='undefined' || !['admin','user'].includes(currentRole)) return false;
   if(!(state.orders||[]).length) return false;           /* لا يُطبَّق قبل تحميل البيانات الحقيقية */
   if(typeof __readFailed!=='undefined' && __readFailed) return false;
   state.programTypes = state.programTypes || [];
@@ -34,8 +34,20 @@ function fieldMetaMigrate(){
   return true;
 }
 const fieldOf = id => (state.fields||[]).find(x=>x.id===id);
+/* المسارات الفعلية للمجال — إن لم تُحفظ بعد نستعمل الربط المعتمد بالاسم (بلا إنشاء) */
+function fPaths(f){
+  if(!f) return [];
+  if(Array.isArray(f.paths)) return f.paths;
+  const sd = FIELD_SEED.find(x=>fNorm(x[0])===fNorm(f.name)); if(!sd) return [];
+  return sd[1].map(n=>findByNorm(state.programTypes,n)).filter(Boolean).map(p=>p.id);
+}
+function fActs(f){
+  if(!f) return [];
+  if(Array.isArray(f.activities)) return f.activities;
+  const sd = FIELD_SEED.find(x=>fNorm(x[0])===fNorm(f.name)); return sd ? sd[2].slice() : [];
+}
 const pathName = id => { const p=(state.programTypes||[]).find(x=>x.id===id); return p?p.name:''; };
-const fieldsForPath = pid => (state.fields||[]).filter(f=>(f.paths||[]).includes(pid));
+const fieldsForPath = pid => (state.fields||[]).filter(f=>fPaths(f).includes(pid));
 
 /* ══ الإعدادات: جدول المجالات مع المسارات المرتبطة والأنشطة ══ */
 function fieldsMetaTable(){
@@ -43,10 +55,10 @@ function fieldsMetaTable(){
   if(!L.length) return `<div class="empty-state">لا توجد مجالات</div>`;
   return `<div class="fm-list">${L.map(f=>`<div class="fm-row">
       <div class="fm-n">${escapeHtml(f.name)}</div>
-      <div class="fm-c"><span class="fm-lb">المسارات</span>${(f.paths||[]).map(pathName).filter(Boolean).map(n=>`<span class="fm-chip p">${escapeHtml(n)}</span>`).join('') || '<span class="fm-none">غير مرتبط</span>'}</div>
-      <div class="fm-c"><span class="fm-lb">الأنشطة</span>${(f.activities||[]).map(a=>`<span class="fm-chip">${escapeHtml(a)}</span>`).join('') || '<span class="fm-none">—</span>'}</div>
-      <div class="fm-a"><button class="icon-btn" title="تعديل المجال وربطه" aria-label="تعديل" onclick="openFieldEditor('${f.id}')">${icon('edit',12)}</button>
-        <button class="icon-btn danger" title="حذف" aria-label="حذف" onclick="deleteFromList('fields','${f.id}')">${icon('trash',12)}</button></div>
+      <div class="fm-c"><span class="fm-lb">المسارات</span>${fPaths(f).map(pathName).filter(Boolean).map(n=>`<span class="fm-chip p">${escapeHtml(n)}</span>`).join('') || '<span class="fm-none">غير مرتبط</span>'}</div>
+      <div class="fm-c"><span class="fm-lb">الأنشطة</span>${fActs(f).map(a=>`<span class="fm-chip">${escapeHtml(a)}</span>`).join('') || '<span class="fm-none">—</span>'}</div>
+      <div class="fm-a"><button class="icon-btn" title="تعديل المجال وربطه" aria-label="تعديل" onclick="openFieldEditor('${f.id}', window.__fmMgr?'mgr':false)">${icon('edit',12)}</button>
+        <button class="icon-btn danger" title="حذف" aria-label="حذف" onclick="deleteField('${f.id}')">${icon('trash',12)}</button></div>
     </div>`).join('')}</div>`;
 }
 function openFieldEditor(id, fromForm){
@@ -61,20 +73,45 @@ function openFieldEditor(id, fromForm){
     item.name = v.name.trim(); item.paths = paths; item.activities = [...new Set(acts)];
     if(!f) state.fields.push(item);
     await saveState(); toast('تم حفظ المجال');
+    if(fromForm==='mgr'){ openFieldsManager(); return; }
     if(fromForm && typeof renderKeepForm==='function'){ renderKeepForm(); setTimeout(()=>{ const s=document.getElementById('f_field'); if(s){ s.value=item.id; s.dispatchEvent(new Event('change',{bubbles:true})); } },0); }
     else render();
   });
   setTimeout(()=>{
     const n = document.getElementById('mf_name'); if(n && f) n.value = f.name;
     const fc = document.getElementById('modalFields'); if(!fc) return;
-    const cur = new Set((f&&f.paths)||[]);
+    const cur = new Set(fPaths(f));
     const box = document.createElement('div'); box.id = 'fmEd'; box.className = 'fm-ed';
     box.innerHTML = `<label>المسارات المرتبطة بهذا المجال</label>
       <div class="fm-checks">${(state.programTypes||[]).map(p=>`<label class="fm-ck"><input type="checkbox" data-p="${p.id}" ${cur.has(p.id)?'checked':''}> ${escapeHtml(p.name)}</label>`).join('')}</div>
       <input id="fmNewP" placeholder="مسار جديد (اختياري) — يُضاف ويُربط تلقائيًا">
       <label style="margin-top:10px;">الأنشطة التي تُقدَّم في هذا المجال <small>(كل نشاط في سطر)</small></label>
-      <textarea id="fmActs" rows="5" placeholder="ورش تدريبية&#10;محاضرات معرفية">${escapeHtml(((f&&f.activities)||[]).join('\n'))}</textarea>`;
+      <textarea id="fmActs" rows="5" placeholder="ورش تدريبية&#10;محاضرات معرفية">${escapeHtml(fActs(f).join('\n'))}</textarea>`;
     fc.parentNode.insertBefore(box, fc.nextSibling);
+  }, 0);
+}
+async function deleteField(id){
+  const f = fieldOf(id); if(!f) return;
+  const n = (state.orders||[]).filter(o=>o.fieldId===id).length;
+  if(n){ alert(`لا يمكن حذف المجال «${f.name}» لأنه مستخدم في ${n} فعالية.\nيمكنك تعديل اسمه أو ربطه بدل الحذف، حتى لا تفقد الفعاليات مجالها.`); return; }
+  if(!confirm(`حذف المجال «${f.name}»؟`)) return;
+  state.fields = state.fields.filter(x=>x.id!==id);
+  await saveState(); toast('تم حذف المجال');
+  if(window.__fmMgr) openFieldsManager(); else if(typeof renderKeepForm==='function') renderKeepForm(); else render();
+}
+/* إدارة المجالات من أي مكان (نموذج الطلب) — إضافة وتعديل وحذف */
+function openFieldsManager(){
+  window.__fmMgr = true;
+  openModal('إدارة مجالات المبادرة', [], ()=>{ window.__fmMgr = false; if(typeof renderKeepForm==='function') renderKeepForm(); });
+  setTimeout(()=>{
+    const fc = document.getElementById('modalFields'); if(!fc) return;
+    const mb = document.getElementById('modalBox'); if(mb) mb.style.maxWidth = '980px';
+    fc.style.display = 'block';
+    fc.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <span class="helper">لكل مجال مساراته وأنشطته. المجال المستخدم في فعاليات لا يُحذف (عدّل اسمه بدلًا من ذلك).</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openFieldEditor(null,'mgr')">${icon('plus',14)} إضافة مجال</button></div>
+      <div style="max-height:60vh;overflow:auto;">${fieldsMetaTable()}</div>`;
+    const sv = document.getElementById('modalSave'); if(sv) sv.textContent = 'تم';
   }, 0);
 }
 /* زر + في نموذج الطلب يفتح المحرّر نفسه */
@@ -91,14 +128,18 @@ function fieldFormEnhance(){
   const allP = Array.from(pEl.options).map(o=>({v:o.value, t:o.textContent}));
   const ed = (typeof editingOrderId!=='undefined' && editingOrderId) ? (state.orders||[]).find(o=>o.id===editingOrderId) : null;
   const orig = ed ? ed.programTypeId : '';     /* مسار الطلب المحفوظ (عند التعديل) لا يضيع */
-  const linkedAny = new Set((state.fields||[]).flatMap(f=>f.paths||[]));
-  const pathsOf = f => (f && (f.paths||[]).length) ? f.paths : allP.map(o=>o.v).filter(v=>!linkedAny.has(v));
+  const linkedAny = new Set((state.fields||[]).flatMap(fPaths));
+  const pathsOf = f => (f && fPaths(f).length) ? fPaths(f) : allP.map(o=>o.v).filter(v=>!linkedAny.has(v));
+  if(['admin','user'].includes(currentRole)){
+    const lb = fEl.parentNode.querySelector('label');
+    if(lb && !lb.querySelector('.fm-mg')) lb.insertAdjacentHTML('beforeend', ` <button type="button" class="fm-mg" title="إضافة أو تعديل أو حذف مجالات المبادرة" onclick="openFieldsManager()">${icon('settings',12)} إدارة</button>`);
+  }
   const sync = ()=>{
     const f = fieldOf(fEl.value), ids = pathsOf(f), cur = pEl.value;
     const list = allP.filter(o=>ids.includes(o.v) || (o.v===orig && o.v===cur));
     pEl.innerHTML = list.map(o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`).join('');
     pEl.value = list.some(o=>o.v===cur) ? cur : (list[0]||{}).v || '';
-    pEl.classList.toggle('fm-linked', !!(f && (f.paths||[]).length));
+    pEl.classList.toggle('fm-linked', !!(f && fPaths(f).length));
   };
   let mute = false;
   fEl.addEventListener('change', ()=>{ sync(); mute = true; pEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; });
@@ -119,15 +160,15 @@ function fieldFormEnhance(){
 
 /* ══ التقارير: أنشطة كل مجال وعدد البرامج ══ */
 function fieldActivitiesBlock(list, forPrint){
-  const fs = (state.fields||[]).filter(f=>(f.activities||[]).length || (f.paths||[]).length || list.some(o=>o.fieldId===f.id));
+  const fs = (state.fields||[]).filter(f=>fActs(f).length || fPaths(f).length || list.some(o=>o.fieldId===f.id));
   if(!fs.length) return '';
   const chip = (t, n, pth) => `<span style="display:inline-block;border:1px solid ${pth?'#E2C4CE':'#E6D7C0'};background:${pth?'#F3E6EA':'#FBF6EE'};color:${pth?'#7A1E3E':'#4A3A10'};border-radius:6px;padding:0 7px;margin:1px;white-space:nowrap;">${escapeHtml(t)}${n!=null?` <b>(${n})</b>`:''}</span>`;
   const rows = fs.map(f=>{
     const ev = list.filter(o=>o.fieldId===f.id);
     const byP = {}; ev.forEach(o=>{ byP[o.programTypeId] = (byP[o.programTypeId]||0)+1; });
-    const pids = (f.paths||[]).slice(); Object.keys(byP).forEach(id=>{ if(!pids.includes(id)) pids.push(id); });
+    const pids = fPaths(f).slice(); Object.keys(byP).forEach(id=>{ if(!pids.includes(id)) pids.push(id); });
     const paths = pids.map(id=>pathName(id) ? chip(pathName(id), byP[id]||0, true) : '').join(' ') || '—';
-    const acts = (f.activities||[]).map(a=>chip(a)).join(' ') || '—';
+    const acts = fActs(f).map(a=>chip(a)).join(' ') || '—';
     return `<tr><td style="text-align:right;font-weight:700;">${escapeHtml(f.name)}</td><td style="text-align:right;">${paths}</td>
       <td style="text-align:right;">${acts}</td><td style="text-align:center;font-weight:800;color:#7A1E3E;">${ev.length}</td></tr>`;
   }).join('');
