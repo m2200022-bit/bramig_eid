@@ -562,7 +562,7 @@ function renderQuranEntryForm(sub){
       <div class="qa2-body">
         <div class="qa2-prog" role="tablist" aria-label="البرنامج">
           ${['روح','الرحيق'].map(p=>`<button type="button" data-prog="${p}" class="${_prog===p?'on':''}">
-            <span class="ic">${icon(p==='روح'?'sparkles':'bookOpen',20)}</span><span><b>برنامج ${p}</b><i>${p==='روح'?'8 أيام · المستهدف 450':'4 أيام · المستهدف 5'}</i></span></button>`).join('')}
+            <span class="ic">${icon(p==='روح'?'sparkles':'bookOpen',20)}</span><span><b>برنامج ${p}</b><i>${p==='روح'?'8 أيام':'4 أيام'} · الإنجاز من 100</i></span></button>`).join('')}
           <select id="qa_program" hidden><option value="روح" ${_prog==='روح'?'selected':''}>روح</option><option value="الرحيق" ${_prog==='الرحيق'?'selected':''}>الرحيق</option></select>
         </div>
 
@@ -605,7 +605,14 @@ function renderQuranEntryForm(sub){
       <div class="qa2-kv"><span>الأجزاء المحفوظة</span><input id="qa_memParts" type="number" lang="en" value="${_v('memParts',0)}" readonly tabindex="-1"></div>
       <div class="qa2-kv"><span>الأجزاء المراجعة</span><input id="qa_revParts" type="number" lang="en" value="${_v('revParts',0)}" readonly tabindex="-1"></div>
       <div class="qa2-kv tot"><span>المنجز (أجزاء)</span><input id="qa_achieved" type="number" lang="en" value="${editing?((editing.memParts||0)+(editing.revParts||0)):0}" readonly tabindex="-1"></div>
-      <label class="qa2-kv tgt"><span>${icon('activity',13)} المستهدف الشهري</span><input id="qa_target" type="number" lang="en" min="0" step="0.25" value="${editing?editing.monthlyTarget||'':''}"></label>
+      <div class="qa2-sc">
+        <div class="qa2-sct">${icon('activity',13)} مستهدف الطالب في الشهر (أجزاء)</div>
+        <label class="qa2-kv tgt"><span>حفظ لكل طالب</span><input id="qa_tMem" type="number" lang="en" min="0" step="0.25" value="${editing&&editing.memPerStudent!=null?editing.memPerStudent:''}"></label>
+        <label class="qa2-kv tgt"><span>مراجعة لكل طالب</span><input id="qa_tRev" type="number" lang="en" min="0" step="0.25" value="${editing&&editing.revPerStudent!=null?editing.revPerStudent:''}"></label>
+        <label class="qa2-kv tgt"><span>وزن الحفظ من 100</span><input id="qa_wMem" type="number" lang="en" min="0" max="100" step="5" value="${editing&&editing.wMem!=null?editing.wMem:''}"></label>
+        <div class="qa2-brk" id="qa_brk"></div>
+      </div>
+      <input id="qa_target" type="number" lang="en" value="${editing?editing.monthlyTarget||'':''}" hidden>
       <input id="qa_pct" type="number" lang="en" value="${_v('completionPct',0)}" readonly hidden>
     </aside>
   </div>`;
@@ -642,17 +649,15 @@ function renderQuranEntryForm(sub){
   }
   if(!editing) applyProgramDays();          // عند الإدخال الجديد فقط
 
-  const defaultTargets = {'الرحيق':5, 'روح':450};
-  document.getElementById('qa_program').addEventListener('change', (e)=>{
-    applyProgramDays();
-    const t = document.getElementById('qa_target');
-    if(!t.value || Object.values(defaultTargets).map(String).includes(String(t.value))) t.value = defaultTargets[e.target.value] || '';
-    recalc();
-  });
-  if(!editing){
-    const t = document.getElementById('qa_target');
-    if(!t.value) t.value = defaultTargets[document.getElementById('qa_program').value] || '';
+  /* إعدادات الحساب لكل برنامج تُحفظ وتُستعمل افتراضيًا في الأشهر التالية */
+  state.quranScoring = state.quranScoring || {};
+  const scDef = p => Object.assign({mem:1, rev:1, wMem:60}, state.quranScoring[p]||{});
+  function applyScoring(force){
+    const d = scDef(document.getElementById('qa_program').value);
+    [['qa_tMem','mem'],['qa_tRev','rev'],['qa_wMem','wMem']].forEach(([id,k])=>{ const e=document.getElementById(id); if(force || e.value==='') e.value = d[k]; });
   }
+  applyScoring(false);
+  document.getElementById('qa_program').addEventListener('change', ()=>{ applyProgramDays(); if(!editing) applyScoring(true); recalc(); });
 
   function partsFromPages(pages){
     // كل 20 صفحة = جزء، مع احتساب حتى الربع والنصف جزء (تقريب لأقرب 0.25)
@@ -661,14 +666,28 @@ function renderQuranEntryForm(sub){
   function recalc(){
     const memPages = Number(document.getElementById('qa_memPages').value)||0;
     const revPages = Number(document.getElementById('qa_revPages').value)||0;
-    const target = Number(document.getElementById('qa_target').value)||0;
     const memParts = partsFromPages(memPages);
     const revParts = partsFromPages(revPages);
     document.getElementById('qa_memParts').value = String(memParts);
     document.getElementById('qa_revParts').value = String(revParts);
     const achieved = memParts + revParts;
     document.getElementById('qa_achieved').value = String(achieved);
-    const pct = target>0 ? Math.round((achieved/target)*1000)/10 : 0;
+    /* الإنجاز من 100 = (نسبة الحفظ × وزنه) + (نسبة المراجعة × وزنها)، وكل نسبة حدّها الأعلى 100% */
+    const stu = Number(document.getElementById('qa_students').value)||0;
+    const tM = Number(document.getElementById('qa_tMem').value)||0, tR = Number(document.getElementById('qa_tRev').value)||0;
+    let wM = Number(document.getElementById('qa_wMem').value); if(!(wM>=0)) wM = 60; wM = Math.min(100, wM); const wR = 100 - wM;
+    const goalM = stu*tM, goalR = stu*tR;
+    const rM = goalM>0 ? Math.min(1, memParts/goalM) : (wM ? 0 : 1);
+    const rR = goalR>0 ? Math.min(1, revParts/goalR) : (wR ? 0 : 1);
+    const pct = stu>0 ? Math.round((rM*wM + rR*wR)*10)/10 : 0;
+    document.getElementById('qa_target').value = String(goalM + goalR);
+    const r1 = x=>Math.round(x*10)/10;
+    const brk = document.getElementById('qa_brk');
+    if(brk) brk.innerHTML = stu>0 ? `<div><span>الحفظ: ${memParts} من ${goalM} = ${r1(rM*100)}% × ${wM}</span><b>${r1(rM*wM)}</b></div>
+        <div><span>المراجعة: ${revParts} من ${goalR} = ${r1(rR*100)}% × ${wR}</span><b>${r1(rR*wR)}</b></div>
+        <div class="t"><span>الإنجاز من 100</span><b>${pct}</b></div>
+        ${Number(document.getElementById('qa_teachers').value)>0?`<div class="m"><span>لكل معلم: ${r1(achieved/Number(document.getElementById('qa_teachers').value))} جزء · ${r1(stu/Number(document.getElementById('qa_teachers').value))} طالب</span></div>`:''}`
+      : `<div class="m"><span>أدخل عدد الطلاب ليُحسب الإنجاز.</span></div>`;
     document.getElementById('qa_pct').value = String(pct);
     const tx = (id,v)=>{ const e = document.getElementById(id); if(e) e.textContent = v; };
     tx('qa_memPartsTx', memParts); tx('qa_revPartsTx', revParts); tx('qa_pctTx', pct+'%');
@@ -676,7 +695,7 @@ function renderQuranEntryForm(sub){
     if(fg){ const C = 2*Math.PI*42; fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C*(1-Math.min(pct,100)/100);
       fg.style.stroke = pct>=100 ? 'var(--ds-ok)' : pct>=60 ? 'var(--ds-teal)' : 'var(--ds-gold)'; }
   }
-  ['qa_memPages','qa_revPages','qa_target'].forEach(id=>document.getElementById(id).addEventListener('input', recalc));
+  ['qa_memPages','qa_revPages','qa_students','qa_teachers','qa_tMem','qa_tRev','qa_wMem'].forEach(id=>document.getElementById(id).addEventListener('input', recalc));
   recalc();
 
   if(editing) document.getElementById('qa_cancelEdit').onclick=()=>{editingQuranId=null; render();};
@@ -700,7 +719,13 @@ function renderQuranEntryForm(sub){
       revParts:Number(document.getElementById('qa_revParts').value)||0,
       monthlyTarget:Number(document.getElementById('qa_target').value)||0,
       completionPct:Number(document.getElementById('qa_pct').value)||0,
+      memPerStudent:Number(document.getElementById('qa_tMem').value)||0,
+      revPerStudent:Number(document.getElementById('qa_tRev').value)||0,
+      wMem:Math.min(100, Number(document.getElementById('qa_wMem').value)||0),
+      scoreMode:'weighted',
     };
+    state.quranScoring = state.quranScoring || {};
+    state.quranScoring[programName] = {mem:data.memPerStudent, rev:data.revPerStudent, wMem:data.wMem};
     if(editing){
       Object.assign(editing, data);
       await saveState(); toast('تم حفظ التعديلات'); editingQuranId=null; render();
