@@ -933,6 +933,7 @@ async function deleteQuranRecord(id){
 const REPORT_GROUPS = [
   { t:'تقارير دورية', icon:'calendar', items:[
     ['monthly','التقرير الشهري','calendar','المسار والمجال والأيام والمدربون والمستفيدون والأماكن', true],
+    ['pptMonthly','التقرير الشهري — عرض PowerPoint','layers','شريحة لكل مسار بالمجال والتفاصيل، قابلة للتعديل والإضافة', true],
     ['periodSum','الفعاليات حسب الفترة','activity','تجميع يومي وأسبوعي وشهري وسنوي'],
     ['targets','المستهدفات السنوية','flag','المنجز مقابل المستهدف لكل مجال'],
     ['stats','الإحصائيات','barChart','مؤشرات عامة ورسوم بيانية'] ]},
@@ -1186,6 +1187,7 @@ function renderReportsPage(c){
       else if(type==='venue'){ mode='venue'; drawVenues(); setActive(); if(from) document.getElementById('vn_from').value=from; if(to) document.getElementById('vn_to').value=to; document.getElementById('vn_go').click(); }
       else if(type==='bypath'){ mode='bypath'; drawByPath(); setActive(); if(from) document.getElementById('bp_from').value=from; if(to) document.getElementById('bp_to').value=to; }
       else if(type==='fieldSum'){ mode='fieldSum'; drawFieldSummary(); setActive(); if(from) document.getElementById('fs_from').value=from; if(to) document.getElementById('fs_to').value=to; document.getElementById('fs_go').click(); }
+      else if(type==='pptMonthly'){ mode='pptMonthly'; setActive(); drawPptMonthly(document.getElementById('reportContent'), ()=>{ mode='start'; drawStart(); setActive(); }); }
       else if(type==='quran'){ currentPage='quranActivities'; quranSubTab='report'; render(); }
       else if(type==='periodSum'){ mode='periodSum'; drawPeriodSum(); setActive(); if(from) document.getElementById('ps_from').value=from; if(to) document.getElementById('ps_to').value=to; document.getElementById('ps_go').click(); }
       else if(type==='topPrograms'){ mode='topPrograms'; drawTopPrograms(); setActive(); if(from) document.getElementById('tp_from').value=from; if(to) document.getElementById('tp_to').value=to; document.getElementById('tp_go').click(); }
