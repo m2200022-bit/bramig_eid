@@ -20,24 +20,37 @@ function pptBuild(m){
   Array.from(byPath.entries()).sort((a,b)=>b[1].length-a[1].length).forEach(([pid,L])=>{
     const days = L.reduce((s,o)=>s+clip(o),0);
     const hrs = Math.round(L.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.date)*clip(o),0)*10)/10;
-    const progs = [...new Set(L.map(o=>(o.title||'').trim()).filter(Boolean))];
+    /* البرامج = الأنشطة المعرّفة للمجال في «إدارة مجالات المبادرة» */
+    const fieldObjs = (()=>{ const lk = typeof fieldsForPath==='function' ? fieldsForPath(pid) : [];
+      return lk.length ? lk : [...new Set(L.map(o=>o.fieldId))].map(id=>(state.fields||[]).find(f=>f.id===id)).filter(Boolean); })();
+    const progs = [...new Set(fieldObjs.flatMap(f=>typeof fActs==='function' ? fActs(f) : (f.activities||[])))];
     const fields = [...new Set(L.map(o=>nm(state.fields,o.fieldId)).filter(Boolean))];
     const linked = (typeof fieldsForPath==='function' ? fieldsForPath(pid) : []).map(f=>f.name);
     const section = (linked.length ? linked : fields).join(' / ') || 'البرامج';
     slides.push({kind:'data', section, title: nm(state.programTypes,pid) || 'غير محدد', rows:[
       [ppt2(days),'أيام'], [ppt2(hrs),'ساعات'],
-      [ppt2(progs.length), `برامج ((${progs.slice(0,6).join('، ')}${progs.length>6?'، …':''}))`],
+      [ppt2(progs.length), progs.length ? `برامج ((${progs.join('، ')}))` : 'برامج'],
       [ppt2(new Set(L.flatMap(o=>o.trainerIds||[])).size),'مدربين'],
       [String(L.reduce((s,o)=>s+(Number(o.participantsCount)||0),0)),'مستفيد'],
       [ppt2(new Set(L.map(placeOf).filter(Boolean)).size),'عدد أماكن التنفيذ'] ]});
   });
-  (state.quranActivities||[]).filter(q=>q.month===m).forEach(q=>{
-    const rows = [[ppt2(q.execDays||0),'اللقاءات'], ['','الفئة المستهدفة'], [String(q.studentsCount||0),'المستفيدين'],
-      [ppt2(q.teachersCount||0),'مدرسين'], [String(q.memPages||0),'صفحات الحفظ'], [String(q.revPages||0),'صفحات المراجعة'],
-      [String((q.memParts||0)+(q.revParts||0)),'الأجزاء المنجزة']];
-    if(q.completionPct) rows.push([q.completionPct+'%','نسبة الإنجاز']);
-    rows.push(['01',`آلية التنفيذ ((${q.method||'حضوري'}))`]);
-    slides.push({kind:'data', section:'الأنشطة النوعية', title:q.programName||'', rows});
+  /* روح والرحيق: من تقرير الأنشطة القرآنية للشهر نفسه (بنفس بنوده وطريقة جمعه) */
+  const qByP = {};
+  (state.quranActivities||[]).filter(q=>q.month===m).forEach(q=>{ (qByP[q.programName||''] = qByP[q.programName||''] || []).push(q); });
+  Object.entries(qByP).forEach(([pn, Q])=>{
+    const sum = k=>Q.reduce((s,x)=>s+(Number(x[k])||0),0), mx = k=>Math.max(0,...Q.map(x=>Number(x[k])||0));
+    const froms = Q.map(x=>x.dateFrom).filter(Boolean).sort(), tos = Q.map(x=>x.dateTo).filter(Boolean).sort();
+    const dm = d=>{ const [yy,mm,dd]=d.split('-'); return `${+dd}/${+mm}`; };
+    const period = froms.length&&tos.length ? `من ${dm(froms[0])} إلى ${dm(tos[tos.length-1])}` : '';
+    const pct = Q.length ? Math.round(sum('completionPct')/Q.length*10)/10 : 0;
+    const rows = [];
+    if(period) rows.push([period,'الفترة']);
+    rows.push([ppt2(sum('execDays')),'أيام التنفيذ'], [[...new Set(Q.map(x=>x.method).filter(Boolean))].join('، ')||'—','آلية التسميع'],
+      [ppt2(mx('teachersCount')),'المعلمين'], [String(mx('studentsCount')),'الطلاب'],
+      [String(sum('memPages')),'صفحات الحفظ'], [String(sum('memParts')),'الأجزاء المحفوظة'],
+      [String(sum('revPages')),'صفحات المراجعة'], [String(sum('revParts')),'الأجزاء المراجعة'],
+      [pct+'%','نسبة الإنجاز']);
+    slides.push({kind:'data', section:'الأنشطة النوعية', title:pn, rows});
   });
   slides.push({kind:'end', title:'معًا نبني', sub:'جيل المستقبل'});
   return slides;
@@ -60,7 +73,8 @@ function pptSlideHtml(s, i, m, edit){
       <div class="ps-ttl"${ce} data-k="title">${escapeHtml(s.title||'')}</div>
       <table class="ps-tbl">${(s.rows||[]).map((r,ri)=>`<tr><td class="v"${ce} data-r="${ri}" data-c="0">${escapeHtml(r[0])}</td><td class="l"${ce} data-r="${ri}" data-c="1">${escapeHtml(r[1])}</td>${edit?`<td class="x"><button type="button" data-delrow="${ri}" title="حذف الصف">×</button></td>`:''}</tr>`).join('')}</table>
       ${edit?`<button type="button" class="ps-add" data-addrow="1">${icon('plus',13)} إضافة صف</button>`:''}`;
-  return `<div class="ps${(s.rows||[]).length>7?' many':''}" data-i="${i}">${head}${body}${foot}</div>`;
+  const nr = (s.rows||[]).length;
+  return `<div class="ps${nr>7?' many':''}${nr>9?' xmany':''}" data-i="${i}">${head}${body}${foot}</div>`;
 }
 const PPT_CSS = `
 .ps{position:relative;width:100%;aspect-ratio:7.5/10.83;background:#fff;border:1px solid #E6D7C0;border-radius:6px;overflow:hidden;direction:rtl;font-family:'Tajawal','Cairo',Arial,sans-serif;display:flex;flex-direction:column;container-type:inline-size;}
@@ -72,12 +86,14 @@ const PPT_CSS = `
 .ps-dept{align-self:flex-start;margin:1cqw 5cqw 0;color:${PPT_M};font-weight:800;font-size:3cqw;border-bottom:.5cqw solid ${PPT_G};}
 .ps-sec{margin:7cqw 6cqw 0;text-align:center;font-size:8cqw;font-weight:900;color:${PPT_G}!important;line-height:1.25;}
 .ps-ttl{margin:2cqw 6cqw 6cqw;text-align:center;font-size:6.2cqw;font-weight:900;color:${PPT_M}!important;}
+.ps.xmany .ps-sec{margin-top:2cqw;font-size:6cqw;} .ps.xmany .ps-ttl{font-size:5cqw;margin:1cqw 6cqw 2cqw;} .ps.xmany .ps-tbl{font-size:2.6cqw;border-spacing:0 .5cqw;} .ps.xmany .ps-tbl td{padding:.8cqw 1.6cqw;}
 .ps.many .ps-sec{margin-top:4cqw;font-size:7cqw;} .ps.many .ps-ttl{margin-bottom:3cqw;} .ps.many .ps-tbl{font-size:3cqw;border-spacing:0 .7cqw;} .ps.many .ps-tbl td{padding:1.1cqw 2cqw;}
 .ps-tbl{margin:0 auto;width:82%;border-collapse:separate;border-spacing:0 1.2cqw;font-size:3.4cqw;}
 .ps-tbl td{padding:1.6cqw 2cqw;text-align:center;font-weight:800;}
 .ps-tbl td.v{background:${PPT_G2};color:#fff;width:38%;border-radius:1cqw 0 0 1cqw;}
 .ps-tbl td.l{background:#EFEAE4;color:#2B1A1F;border-radius:0 1cqw 1cqw 0;}
-.ps-tbl td.x{width:0;padding:0;} .ps-tbl td.x button{all:unset;cursor:pointer;color:#B3261E;font-weight:900;padding:0 1.5cqw;font-size:3.6cqw;}
+.ps-tbl td.x{width:0;padding:0;} .ps-tbl td.x button{all:unset;cursor:pointer;color:#B3261E;font-weight:900;padding:0 1.5cqw;font-size:3cqw;line-height:1;}
+.ps-tbl td.v{white-space:nowrap;} .ps-tbl td{line-height:1.35;}
 .ps-add{all:unset;cursor:pointer;margin:1cqw auto 0;font-size:2.8cqw;color:${PPT_M};border:1px dashed ${PPT_G};border-radius:99px;padding:.6cqw 3cqw;display:inline-flex;align-items:center;gap:1cqw;align-self:center;}
 .ps-cover{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;text-align:center;}
 .ps-cover .t{font-size:12cqw;font-weight:900;color:${PPT_M};} .ps-cover .m{font-size:9cqw;font-weight:900;color:${PPT_G};line-height:1.2;}
@@ -85,6 +101,7 @@ const PPT_CSS = `
 .ps-end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;text-align:center;}
 .ps-end img{width:28cqw;} .ps-end b{color:${PPT_M};font-size:5cqw;} .ps-end .t{margin-top:6cqw;font-size:6cqw;color:${PPT_M};} .ps-end .s{font-size:6.5cqw;font-weight:900;color:#2E5E4E;}
 .ps-foot{margin-top:auto;height:6cqw;background:${PPT_M};display:flex;align-items:center;justify-content:space-between;padding:0 4cqw;color:#F3D9B0;font-size:2.4cqw;border-top:.6cqw solid ${PPT_G};}
+.ps.xmany .ps-sec{margin-top:2cqw;font-size:6cqw;} .ps.xmany .ps-ttl{font-size:5cqw;margin:1cqw 6cqw 2cqw;} .ps.xmany .ps-tbl{font-size:2.6cqw;border-spacing:0 .5cqw;} .ps.xmany .ps-tbl td{padding:.8cqw 1.6cqw;}
 .ps [contenteditable]:hover{outline:1px dashed ${PPT_G};} .ps [contenteditable]:focus{outline:2px solid ${PPT_M};background:#FFFDF6;}
 `;
 function drawPptMonthly(box, back){
