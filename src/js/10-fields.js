@@ -134,12 +134,30 @@ function fieldFormEnhance(){
     const lb = fEl.parentNode.querySelector('label');
     if(lb && !lb.querySelector('.fm-mg')) lb.insertAdjacentHTML('beforeend', ` <button type="button" class="fm-mg" title="إضافة أو تعديل أو حذف مجالات المبادرة" onclick="openFieldsManager()">${icon('settings',12)} إدارة</button>`);
   }
+  /* طلب جديد: يبدأ المجال فارغًا، فتظهر كل المسارات مجمّعة حسب مجالاتها — اختيار المسار يحدّد مجاله */
+  if(!ed && !Array.from(fEl.options).some(o=>o.value==='')){
+    fEl.insertAdjacentHTML('afterbegin', '<option value="">— اختر المجال أو المسار —</option>');
+    fEl.value = '';
+  }
+  const opt = o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`;
   const sync = ()=>{
-    const f = fieldOf(fEl.value), ids = pathsOf(f), cur = pEl.value;
+    const f = fieldOf(fEl.value), cur = pEl.value;
+    if(!f){
+      /* بلا مجال: كل المسارات مجمّعة تحت مجالاتها */
+      const groups = (state.fields||[]).map(fx=>({n:fx.name, L:fPaths(fx).map(id=>allP.find(o=>o.v===id)).filter(Boolean)})).filter(g=>g.L.length);
+      const rest = allP.filter(o=>!linkedAny.has(o.v));
+      pEl.innerHTML = '<option value="">— اختر المسار —</option>'
+        + groups.map(g=>`<optgroup label="${escapeHtml(g.n)}">${g.L.map(opt).join('')}</optgroup>`).join('')
+        + (rest.length ? `<optgroup label="مسارات عامة">${rest.map(opt).join('')}</optgroup>` : '');
+      pEl.value = allP.some(o=>o.v===cur) ? cur : '';
+      pEl.classList.remove('fm-linked');
+      return;
+    }
+    const ids = pathsOf(f);
     const list = allP.filter(o=>ids.includes(o.v) || (o.v===orig && o.v===cur));
-    pEl.innerHTML = list.map(o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`).join('');
+    pEl.innerHTML = list.map(opt).join('');
     pEl.value = list.some(o=>o.v===cur) ? cur : (list[0]||{}).v || '';
-    pEl.classList.toggle('fm-linked', !!(f && fPaths(f).length));
+    pEl.classList.toggle('fm-linked', !!fPaths(f).length);
   };
   let mute = false;
   fEl.addEventListener('change', ()=>{ sync(); mute = true; pEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; });
