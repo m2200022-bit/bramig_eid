@@ -2067,13 +2067,40 @@ function wizardizeOrderForm(sub, editing){
       ${miss.length ? `<div class="wz-miss" role="alert">${icon('alert',15)}<span>لا يمكن الإرسال قبل إكمال: ${miss.map(x=>`<a href="#" data-go="${x.i}">${escapeHtml(STEPS[x.i].t)} (${x.m.map(r=>escapeHtml(r[1])).join('، ')})</a>`).join(' · ')}</span></div>`
         : `<div class="wz-okmsg">${icon('checkCircle',16)}<span>البيانات الإلزامية مكتملة — راجع الملخّص ثم أرسل الطلب.</span></div>`}
       ${cf.length ? `<div class="wz-miss warn">${icon('alert',15)}<span>${cf.map(escapeHtml).join(' · ')}</span></div>` : ''}
-      <div class="wz-rv">${WORK.map(i=>`<div class="wz-rv-c${missing(i).length?' bad':''}">
-          <div class="h">${icon(STEPS[i].ic,15)} <b>${escapeHtml(STEPS[i].t)}</b>
-            <button type="button" class="pk-btn sm" data-go="${i}">${icon('edit',13)} تعديل</button></div>
-          ${rows.filter(r=>r.s===i).map(r=>`<div class="r"><i>${escapeHtml(r.k)}</i><b>${r.v?escapeHtml(r.v).replace(/\n/g,'<br>'):'<span class="no">—</span>'}</b></div>`).join('')}
-        </div>`).join('')}</div>
+      <div class="wz-aoedit"><span>${icon('edit',13)} تعديل:</span>${WORK.map(i=>`<button type="button" class="pk-btn sm${missing(i).length?' bad':''}" data-go="${i}">${icon(STEPS[i].ic,13)} ${escapeHtml(STEPS[i].t)}</button>`).join('')}</div>
+      <div class="wz-ao" id="wzAoWrap"><div class="wz-ao-in" id="wzAoIn"><iframe id="wzAoFrame" title="معاينة أمر التكليف" scrolling="no"></iframe></div>
+        <div class="wz-ao-tag">${icon('eye',13)} معاينة أمر التكليف كما سيُطبع — ${editing?`رقم ${escapeHtml(String(editing.serial))}`:'الرقم يُعطى عند الإرسال'}</div></div>
       <div class="wz-final-t">${icon('info',15)} اضغط «${editing?'حفظ التعديلات':'إرسال الطلب'}» أسفل الصفحة واختر: حفظ وطباعة للجهة الطالبة، أو للإدارة، أو حفظ فقط — ويُغلق الطلب بعد الحفظ.</div>`;
     rv.querySelectorAll('[data-go]').forEach(b=>b.onclick = e=>{ e.preventDefault(); go(Number(b.dataset.go)); });
+    drawAoPreview();
+  }
+  /* معاينة أمر التكليف بنفس شكل الطباعة تمامًا (نسخة الجهة الطالبة) */
+  async function drawAoPreview(){
+    const fr = $('wzAoFrame'), wrap = $('wzAoWrap'), inr = $('wzAoIn'); if(!fr) return;
+    const ids = sel=>Array.from(sub.querySelectorAll(sel)).map(c=>c.value);
+    let bf = {benef:'', gender:''}; try{ bf = formBenef(); }catch(e){}
+    const d1 = val('f_date');
+    const draft = Object.assign({}, editing ? JSON.parse(JSON.stringify(editing)) : {}, {
+      title: val('f_title'), fieldId: val('f_field'), programTypeId: val('f_ptype'), participantsCount: val('f_count'),
+      date: d1, dateTo: val('f_dateTo') || d1, timeFrom: val('f_timeFrom'), timeTo: val('f_timeTo'),
+      schoolId: val('f_school'), supervisorId: val('f_supervisor'), trainerIds: ids('#trainerChipList input:checked'),
+      venue: (val('f_venue')||'').trim(), requesterNote: val('f_reqNote')||'', adminNote: val('f_adminNote')||'',
+      adminRequests: ids('#reqHiddenChecks input:checked'), resourceIds: ids('#resChecks input:checked'),
+      benef: bf.benef, gender: bf.gender });
+    if(!editing){ draft.id = '__draft'; draft.serial = nextOrderSerial(); draft.createdAt = Date.now(); draft.status = 'active'; }
+    let html = '';
+    try{ html = await buildOrderPrintDoc(draft, {showAdminNote:false}, 'نسخة الجهة الطالبة'); }
+    catch(e){ console.warn('ao preview', e); inr.innerHTML = `<div class="wz-miss">${icon('alert',15)}<span>تعذّرت معاينة أمر التكليف — أكمل البيانات ثم حاول مجددًا.</span></div>`; return; }
+    if(!document.body.contains(fr)) return;
+    const W = 1123, H = 794;                     /* A4 أفقي بالبكسل */
+    fr.style.width = W+'px'; fr.style.height = H+'px';
+    let hh = H;
+    const fit = ()=>{ if(!document.body.contains(wrap)) return; const k = Math.min(1, (wrap.clientWidth-2)/W);
+      inr.style.width = W+'px'; inr.style.height = hh+'px'; inr.style.transform = `scale(${k})`; wrap.style.height = Math.ceil(hh*k)+'px'; };
+    fr.onload = ()=>{ try{ const d = fr.contentDocument; d.querySelectorAll('.no-print').forEach(x=>x.remove());
+        hh = Math.max(H, d.documentElement.scrollHeight); fr.style.height = hh+'px'; fit(); }catch(e){} };
+    fr.srcdoc = html;
+    fit(); window.addEventListener('resize', fit);
   }
   wz.querySelectorAll('.wz-stepper [data-go]').forEach(b=>b.onclick = ()=>go(Number(b.dataset.go)));
   /* الانتقال التلقائي إلى المرحلة التالية عند اكتمال المرحلة (١–٣) */

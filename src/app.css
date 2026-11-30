@@ -4456,3 +4456,11 @@ select.fm-linked{border-color:#B08D57 !important;}
 .fm-ck{white-space:nowrap;} .fm-ck input{width:16px !important;height:16px !important;min-height:0 !important;margin:0 !important;flex:none;accent-color:#7A1E3E;}
 .fm-mg{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#7A1E3E;border:1px solid #E2C4CE;background:#F3E6EA;border-radius:999px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle;}
 .fm-mg:hover{background:#7A1E3E;color:#fff;} .fm-mg:hover svg{stroke:#fff;}
+/* المراجعة والإرسال: معاينة أمر التكليف كما يُطبع */
+.wz-aoedit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;font-size:12.5px;color:#7A6A70;}
+.wz-aoedit .pk-btn.bad{border-color:#E8A9A3;color:#B3261E;}
+.wz-ao{position:relative;border:1px solid #E6D7C0;border-radius:12px;background:#F4F1EE;padding:0;overflow:hidden;}
+.wz-ao-in{transform-origin:top right;overflow:hidden;}
+.wz-ao-in iframe{border:0;display:block;background:#fff;}
+.wz-ao-tag{position:absolute;top:8px;left:8px;background:rgba(122,30,62,.9);color:#fff;font-size:11.5px;border-radius:999px;padding:3px 10px;display:inline-flex;gap:5px;align-items:center;}
+.wz-ao-tag svg{stroke:#fff;}
