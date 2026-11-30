@@ -1492,6 +1492,17 @@ function renderReportsPage(c){
     const colsFor = g => g==='path' ? ['المسار',...NUMC] : g==='field' ? ['المجال',...NUMC] : ['المسار','المجال',...NUMC];
     const NUMW = ['19mm','19mm','19mm','21mm','22mm','20mm','auto'];
     const widthsFor = g => g==='pathField' ? ['30mm','38mm',...NUMW] : ['46mm',...NUMW];
+    /* الشاشة والطباعة: بلا ذكر الأماكن — في الشاشة أيقونة نسخ بدلها، وفي الطباعة يُحذف العمود */
+    const scrCols = g => colsFor(g).slice(0,-1).concat(['نسخ الأماكن']);
+    const scrW = g => widthsFor(g).slice(0,-1).concat(['16mm']);
+    const prnCols = g => colsFor(g).slice(0,-1);
+    const prnW = g => widthsFor(g).slice(0,-2).concat(['auto']);
+    const copyBtn = r => r.placesN ? `<button type="button" class="mr-cp" data-cp="${escapeHtml(r.placesTxt.split('، ').join('\n'))}" title="نسخ الأماكن (${r.placesN})" aria-label="نسخ الأماكن">${icon('copy',15)}</button>` : '—';
+    /* رأس الجدول يتكرّر فوق كل مسار */
+    const hdrRow = cols => `<tr class="mr-hrow">${cols.map(c=>`<th style="background:#7A1E3E;color:#fff;font-weight:700;text-align:center;">${escapeHtml(c)}</th>`).join('')}</tr>`;
+    const withHeaders = (rows, d, cols, mk) => { const out = []; let last = null;
+      d.rows.forEach((r,i)=>{ if(d.g==='pathField' && r.path!==last){ if(last!==null) out.push(hdrRow(cols)); last = r.path; } out.push(mk(r,i)); });
+      return out; };
     function pct(cur, old){
       if(old===undefined || old===null) return null;
       if(!old && !cur) return {t:'—', c:'flat'};
@@ -1522,11 +1533,12 @@ function renderReportsPage(c){
     }
     function tableHtml(d){
       if(!d.rows.length) return `<div class="empty-state">لا توجد فعاليات في ${escapeHtml(d.mb.label)}</div>`;
-      const body = d.rows.map(r=>({ cells:asHtml(r,d),
+      const scr = r => { const a = asHtml(r,d); a[a.length-1] = copyBtn(r); return a; };
+      const body = withHeaders(null, d, scrCols(d.g), r=>({ cells:scr(r),
         rowAttr: r.sub ? ' class="mr-sub"' : '',
         tdAttr:{0:' style="text-align:right;font-weight:700;"', 1:' style="text-align:right;"'} }));
-      body.push({ cells:asHtml(d.tot,d), rowAttr:' class="mr-tot"', tdAttr:{0:' style="text-align:right;"'} });
-      return repTableHtml(colsFor(d.g), body, {colWidths:widthsFor(d.g)});
+      body.push({ cells:scr(d.tot), rowAttr:' class="mr-tot"', tdAttr:{0:' style="text-align:right;"'} });
+      return repTableHtml(scrCols(d.g), body, {colWidths:scrW(d.g)});
     }
     /* رسمان صغيران منفصلان (لا محور مزدوج): الفعاليات، والمستفيدون — الشهر المختار بلون أغمق */
     function trendSvg(trend, key, title){
@@ -1564,6 +1576,13 @@ function renderReportsPage(c){
         </div>
         ${trendBlock(d)}` + tableHtml(d) + benefBlock(filterMonth(d.mb));
       enhanceReportTable(b);
+      b.querySelectorAll('.mr-cp').forEach(btn=>btn.onclick = async ()=>{
+        const t = btn.dataset.cp;
+        try{ await navigator.clipboard.writeText(t); }
+        catch(e){ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(_){} ta.remove(); }
+        btn.classList.add('ok'); setTimeout(()=>btn.classList.remove('ok'), 1200);
+        toast(`نُسخت ${t.split('\n').length} أماكن — الصقها في أي ملف`);
+      });
     }
     function printIt(){
       const d = gen();
@@ -1573,9 +1592,9 @@ function renderReportsPage(c){
         subtitle: d.mb.label + (d.prev ? ` — مقارنة مع ${d.prev.mb.label}` : ''),
         kpis: [['📋','events'],['🗓️','days'],['⏱️','hours'],['👥','trainers'],['👥','people'],['🏫','placesN']].map((e,i)=>({
           v:d.tot[e[1]], l:`${e[0]} ${KPIS[i][1]}${d.prev?' '+kpiDelta(e[1])(d):''}` })),
-        headers: colsFor(d.g), colWidths: widthsFor(d.g),
-        rows: d.rows.map(r=>{ const a = asHtml(r,d); return r.sub ? a.map((v,i)=>i===a.length-1?v:`<b>${v}</b>`) : a; })
-              .concat([asHtml(d.tot,d).map((v,i,a)=>i===a.length-1?v:`<b>${v}</b>`)]),
+        headers: prnCols(d.g), colWidths: prnW(d.g),
+        rows: withHeaders(null, d, prnCols(d.g), r=>{ const a = asHtml(r,d).slice(0,-1); return r.sub ? a.map(v=>`<b>${v}</b>`) : a; })
+              .concat([asHtml(d.tot,d).slice(0,-1).map(v=>`<b>${v}</b>`)]),
         extraHtml: benefBlock(filterMonth(d.mb), true) + `<div style="display:flex;gap:10mm;justify-content:center;margin-top:5mm;">${trendSvg(d.trend,'events','الفعاليات')}${trendSvg(d.trend,'people','المستفيدون')}</div>`
       }), true, 'A4');
     }
