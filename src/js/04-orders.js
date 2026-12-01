@@ -759,10 +759,10 @@ function renderOrderForm(sub){
     </th></tr></thead><tbody>
       <tr>
         <td style="width:18%;" title="مجال المبادرة"><label>${icon('layers',13)} المجال</label>
-          <select id="f_field" required style="width:100%;">${state.fields.map(f=>`<option value="${f.id}" ${editing&&editing.fieldId===f.id?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select>
+          <select id="f_field" required style="width:100%;">${state.fields.filter(f=>!f.inactive || (editing&&editing.fieldId===f.id)).map(f=>`<option value="${f.id}" ${editing&&editing.fieldId===f.id?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select>
         </td>
         <td style="width:18%;" title="مسار المبادرة"><label>${icon('activity',13)} المسار</label>
-          <select id="f_ptype" required style="width:100%;">${state.programTypes.map(p=>`<option value="${p.id}" ${editing&&editing.programTypeId===p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</select>
+          <select id="f_ptype" required style="width:100%;">${state.programTypes.filter(p=>!p.inactive || (editing&&editing.programTypeId===p.id)).map(p=>`<option value="${p.id}" ${editing&&editing.programTypeId===p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</select>
         </td>
         <td style="width:16%;" title="مكان التنفيذ"><label>${icon('school',13)} المكان</label>
           <select id="f_placeTypeTop" style="width:100%;">
@@ -898,7 +898,7 @@ function renderOrderForm(sub){
             </span></label>
           <select id="f_venue" style="width:100%;max-width:420px;">
             <option value="">— في مقر الجهة الطالبة —</option>
-            ${(state.venues||[]).map(v=>`<option value="${escapeHtml(v.name)}" ${editing&&editing.venue===v.name?'selected':''}>${escapeHtml(v.name)}</option>`).join('')}
+            ${(state.venues||[]).filter(v=>!v.inactive || (editing&&editing.venue===v.name)).map(v=>`<option value="${escapeHtml(v.name)}" ${editing&&editing.venue===v.name?'selected':''}>${escapeHtml(v.name)}</option>`).join('')}
             ${editing&&editing.venue&&!(state.venues||[]).some(v=>v.name===editing.venue)
               ? `<option value="${escapeHtml(editing.venue)}" selected>${escapeHtml(editing.venue)}</option>` : ''}
           </select>
@@ -909,7 +909,7 @@ function renderOrderForm(sub){
         <td colspan="4">
           <label>${icon('truck',13)} الموارد المحجوزة <span class="helper" style="font-weight:400;">(المصلى المتنقل، القاعة، الحافلة… — لا يُحجز المورد لجهتين في اليوم نفسه)</span></label>
           <div class="res-chips" id="resChecks">
-            ${(state.resources||[]).length ? state.resources.map(r=>`<label class="res-chip">
+            ${(state.resources||[]).length ? state.resources.filter(r=>!r.inactive || (editing&&(editing.resourceIds||[]).includes(r.id))).map(r=>`<label class="res-chip">
                 <input type="checkbox" value="${r.id}" ${editing&&(editing.resourceIds||[]).includes(r.id)?'checked':''}>
                 <span>${icon('truck',13)} ${escapeHtml(r.name)}</span></label>`).join('')
               : `<span class="helper">لا توجد موارد بعد — أضفها من الإعدادات ← القوائم والبيانات ← الموارد.</span>`}
@@ -1477,7 +1477,7 @@ function renderOrderForm(sub){
         </div>
         <div class="ms-body">
           ${categories.map(cat=>{
-            const items = state.adminRequestsList.filter(r=>(r.category||'إداري')===cat);
+            const items = state.adminRequestsList.filter(r=>(r.category||'إداري')===cat && (!r.inactive || selectedReqIds.has(r.id)));
             const chosen = items.filter(r=>selectedReqIds.has(r.id)).length;
             return `<section class="acc-card sub open" data-cat="${escapeHtml(cat)}">
               <div class="acc-head static">
