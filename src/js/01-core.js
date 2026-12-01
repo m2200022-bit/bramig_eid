@@ -82,10 +82,10 @@ function defaultState(){
       {id:uid(), name:'مكان عام'},
     ],
     users:[
-      {id:uid(), username:'admin', password:'admin123', role:'admin', trainerId:'', displayName:'مدير النظام', active:true},
-      {id:uid(), username:'user', password:'user123', role:'user', trainerId:'', displayName:'مستخدم النظام', active:true},
-      {id:uid(), username:'trainer1', password:'trainer123', role:'trainer', trainerId:window.__seedTrainerIds[0], displayName:'أ. أحمد النعيمي', active:true},
-      {id:uid(), username:'trainer2', password:'trainer123', role:'trainer', trainerId:window.__seedTrainerIds[1], displayName:'أ. فيصل السليطي', active:true},
+      {id:uid(), username:'admin', role:'admin', trainerId:'', displayName:'مدير النظام', active:true},
+      {id:uid(), username:'user', role:'user', trainerId:'', displayName:'مستخدم النظام', active:true},
+      {id:uid(), username:'trainer1', role:'trainer', trainerId:window.__seedTrainerIds[0], displayName:'أ. أحمد النعيمي', active:true},
+      {id:uid(), username:'trainer2', role:'trainer', trainerId:window.__seedTrainerIds[1], displayName:'أ. فيصل السليطي', active:true},
     ],
     orders:[], trainerRequests:[], notifications:[], adminNotifications:[], reminderFlags:{}, tasks:[], quranActivities:[]
   };
@@ -286,12 +286,8 @@ async function loadState(){
         });
         state.__locationTypesMigrated = true;
       }
-      if(!state.users || !state.users.length){
-        state.users=[
-          {id:uid(), username:'admin', password:'admin123', role:'admin', trainerId:'', displayName:'مدير النظام', active:true},
-          {id:uid(), username:'user', password:'user123', role:'user', trainerId:'', displayName:'مستخدم النظام', active:true},
-        ];
-      }
+      /* أمان: لا حسابات افتراضية بكلمات مرور معروفة */
+      if(!Array.isArray(state.users)) state.users=[];
       // migrate old single trainerId -> trainerIds array
       state.orders.forEach(o=>{ if(!o.trainerIds){ o.trainerIds = o.trainerId ? [o.trainerId] : []; } if(!o.status){ o.status='active'; } if(o.evaluatedBy===undefined){ o.evaluatedBy=''; } });
       state.trainerRequests.forEach(r=>{ if(!r.trainerId && r.trainerIds && r.trainerIds[0]) r.trainerId=r.trainerIds[0]; });
@@ -1032,7 +1028,7 @@ function renderGate(root){
   root.innerHTML = `<div class="lgw">
     <div class="lgcard">
       <div class="lgbrand">
-        <div class="lglogo">${state.logo ? `<img src="${state.logo}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">` : icon('landmark',38)}</div>
+        <div class="lglogo">${state.logo ? `<img src="${safeImgSrc(state.logo)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">` : icon('landmark',38)}</div>
         <h1>${escapeHtml((state.printHeader&&state.printHeader.line2)||state.orgName||'نظام الفعاليات')}</h1>
         <p>برنامج طلبات الفعاليات والمبادرات</p>
       </div>
@@ -1055,7 +1051,7 @@ function renderGate(root){
       </div>
       <div class="lgrow">
         <label><input type="checkbox" id="lg_remember"> تذكّرني</label>
-        <a id="lg_forgot">نسيت كلمة المرور؟</a>
+        <a id="lg_forgot" href="#" role="button">نسيت كلمة المرور؟</a>
       </div>
       <button class="lgbtn" onclick="doLogin()">الدخول إلى النظام</button>
       
@@ -1071,7 +1067,7 @@ function renderGate(root){
     eyeBtn.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
     p.focus();
   };
-  document.getElementById('lg_forgot').onclick = ()=>openForgotPassword();
+  document.getElementById('lg_forgot').onclick = e=>{ e.preventDefault(); openForgotPassword(); };
   /* تذكّرني */
   try{
     const rem = localStorage.getItem('rememberUser');
@@ -1080,6 +1076,8 @@ function renderGate(root){
   setTimeout(()=>{ const u=document.getElementById('lg_user'); if(u && !u.value) u.focus(); }, 60);
   document.getElementById('lg_user').focus();
 }
+/* أمان: لا يُقبل في الشعار إلا صورة مضمّنة صالحة */
+function safeImgSrc(v){ v=String(v||''); return /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/.test(v) ? v : ''; }
 function doLogin(){
   const eBox = document.getElementById('lg_err');
   const fail = msg => { if(eBox){ eBox.textContent=msg; eBox.style.display='block'; } };
@@ -1090,7 +1088,7 @@ function doLogin(){
   const u = clean(uEl.value);
   const p = clean(pEl.value);
   if(!u || !p){ fail('يرجى إدخال اسم المستخدم وكلمة المرور'); return; }
-  const users = (!__locked && state && Array.isArray(state.users)) ? state.users : [];
+  const users = (!__locked && state && state.authMode!=='firebase' && Array.isArray(state.users)) ? state.users : [];
   /* اسم المستخدم غير حسّاس لحالة الأحرف، وكلمة المرور مطابقة تامة (فترة الترحيل فقط) */
   const match = users.find(x =>
     clean(x.username).toLowerCase() === u.toLowerCase() && x.password!=null && clean(x.password) === p) || null;

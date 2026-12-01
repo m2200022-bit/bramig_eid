@@ -59,7 +59,7 @@ function pptBuild(m){
 function pptSlideHtml(s, i, m, edit){
   const ml = pptMonthLabel(m), org = (state.printHeader||{});
   const ce = edit ? ' contenteditable="true" spellcheck="false"' : '';
-  const logo = state.logo ? `<img src="${state.logo}" alt="">` : `<span class="pp-lg">${BRAND_MARK_SVG}</span>`;
+  const logo = state.logo ? `<img src="${safeImgSrc(state.logo)}" alt="">` : `<span class="pp-lg">${BRAND_MARK_SVG}</span>`;
   const head = `<div class="ps-top"><div class="ps-org">${logo}<div><b>${escapeHtml(org.line2||'')}</b><small>${escapeHtml(org.line1||'')}</small></div></div>
       <div class="ps-mon">التقرير الشهري | <b>${escapeHtml(ml.name)}</b> | ${ml.year}</div></div>
     <div class="ps-dept">${escapeHtml(org.line3||'البرامج المجتمعية')}</div>`;
@@ -67,7 +67,7 @@ function pptSlideHtml(s, i, m, edit){
   let body = '';
   if(s.kind==='cover') body = `<div class="ps-cover"><div class="t"${ce} data-k="title">${escapeHtml(s.title)}</div>
       <div class="m">${escapeHtml(ml.name)}<br>${ml.year}</div><div class="s"${ce} data-k="sub">${escapeHtml(s.sub||'')}</div></div>`;
-  else if(s.kind==='end') body = `<div class="ps-end">${state.logo?`<img src="${state.logo}" alt="">`:''}<b>${escapeHtml(org.line2||'')}</b>
+  else if(s.kind==='end') body = `<div class="ps-end">${state.logo?`<img src="${safeImgSrc(state.logo)}" alt="">`:''}<b>${escapeHtml(org.line2||'')}</b>
       <div class="t"${ce} data-k="title">${escapeHtml(s.title||'')}</div><div class="s"${ce} data-k="sub">${escapeHtml(s.sub||'')}</div></div>`;
   else body = `<div class="ps-sec"${ce} data-k="section">${escapeHtml(s.section||'')}</div>
       <div class="ps-ttl"${ce} data-k="title">${escapeHtml(s.title||'')}</div>

@@ -2229,7 +2229,7 @@ function evPhone(p){
   const intl = bare.length<=8 ? '974'+bare : bare;
   return `<span class="ev-ph"><a href="tel:+${intl}" class="n" title="اتصال">${escapeHtml(raw)}</a>
     <a href="tel:+${intl}" class="b call" title="اتصال" aria-label="اتصال">${icon('phone',13)}</a>
-    <a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="b wa" title="واتساب" aria-label="واتساب">${waIcon(13)}</a></span>`;
+    <a href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer" rel="noopener" class="b wa" title="واتساب" aria-label="واتساب">${waIcon(13)}</a></span>`;
 }
 function viewOrderReadOnly(id){
   const o = state.orders.find(x=>x.id===id);
@@ -2881,7 +2881,7 @@ function printDocOpen(theme){
 function printDocHeaderBlock(){
   const ph = state.printHeader || {};
   return `<div class="hdr">
-    ${state.logo?`<img src="${state.logo}" style="height:26mm;max-width:60mm;object-fit:contain;background:transparent">`:`<span class="logo-ph">${BRAND_MARK_SVG}</span>`}
+    ${state.logo?`<img src="${safeImgSrc(state.logo)}" style="height:26mm;max-width:60mm;object-fit:contain;background:transparent">`:`<span class="logo-ph">${BRAND_MARK_SVG}</span>`}
     <div class="org-right"><div class="org-l1">${escapeHtml(ph.line1||'')}</div><div class="org-l2">${escapeHtml(ph.line2||'')}</div><div class="org-l3">${escapeHtml(ph.line3||'')}</div></div>
   </div>`;
 }
@@ -3185,7 +3185,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     const intl = bare.length<=8 ? '974'+bare : bare;
     return `<span class="ph"><a class="ph-n" href="tel:+${intl}" title="اتصال">${escapeHtml(raw)}</a>`
       + `<a class="ph-i call" href="tel:+${intl}" title="اتصال" aria-label="اتصال"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>`
-      + `<a class="ph-i wa" href="https://wa.me/${intl}" target="_blank" title="واتساب" aria-label="واتساب">${waIcon(14)}</a></span>`;
+      + `<a class="ph-i wa" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer" title="واتساب" aria-label="واتساب">${waIcon(14)}</a></span>`;
   };
   const phones = [supervisor&&supervisor.phone].filter(Boolean);
   rows.push(['phone','الجوال', phones.length ? phones.map(PH).join(' <span class="sep">|</span> ') : '—']);
@@ -3292,7 +3292,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     <div class="ao-hd">
       <div class="ao-org"><div class="l1">${escapeHtml(ph.line1||'')}</div><div class="l2">${escapeHtml(ph.line2||'')}</div><div class="l3">${escapeHtml(ph.line3||'')}</div></div>
       <div class="ao-ttl">${orn}<div><div class="t">${opts.ppVoucher?'سند تأجيل أمر تكليف':'أمر تكليف'}</div><div class="s">${opts.ppVoucher?'POSTPONEMENT NOTICE':'ASSIGNMENT ORDER'}</div></div>${orn}</div>
-      <div class="ao-logo">${state.logo?`<img src="${state.logo}" alt="">`:`${BRAND_MARK_SVG}<b style="font-size:11pt;">${escapeHtml(ph.line2||'')}</b>`}</div>
+      <div class="ao-logo">${state.logo?`<img src="${safeImgSrc(state.logo)}" alt="">`:`${BRAND_MARK_SVG}<b style="font-size:11pt;">${escapeHtml(ph.line2||'')}</b>`}</div>
     </div>
     <div class="ao-bd">
       <div class="ao-main"><table class="ao-t"><tbody>${rows.map(r=>`<tr><td class="ic">${icon(r[0],16)}</td><td class="k">${escapeHtml(r[1])} :</td><td class="v">${r[2]}</td></tr>`).join('')}</tbody></table>

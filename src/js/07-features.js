@@ -103,7 +103,7 @@ function shareOrderWhatsApp(id){
         const p = i==='any' ? null : people[Number(i)];
         const txt = encodeURIComponent(orderWhatsAppText(o, p ? p.name : ''));
         const url = p ? `https://wa.me/${waNumber(p.phone)}?text=${txt}` : `https://wa.me/?text=${txt}`;
-        window.open(url, '_blank');
+        window.open(url, '_blank', 'noopener,noreferrer');
         closeModal();
       };
     });
@@ -1165,7 +1165,7 @@ async function doLoginSecure(u, p, match, fail, done){
         return done(match);     /* لا نمنع الدخول أثناء فترة الترحيل */
       }
     }
-    if(match) return done(match);   /* قبل قفل القواعد: نسمح بالطريقة القديمة */
+    if(match && state.authMode!=='firebase') return done(match);   /* قبل الترحيل فقط */
     return fail(__locked ? 'اسم المستخدم أو كلمة المرور غير صحيحة' : (rec ? 'كلمة المرور غير صحيحة' : 'اسم المستخدم غير موجود'));
   }
 }
@@ -1245,7 +1245,8 @@ match /appAccess/{doc} {
   allow write: if isMember();
 }
 match /appLogin/{doc} {
-  allow read: if true;
+  allow get: if true;      // قراءة مستند معروف فقط
+  allow list: if false;    // منع سرد المستندات
   allow write: if isMember();
 }`;
 }
@@ -1593,7 +1594,7 @@ function openTrainerProfile(id){
     <div class="pr-head">
       <div class="pr-av">${icon('user',26)}</div>
       <div style="flex:1;min-width:0;"><b class="pr-name">${escapeHtml(t.name)}</b>
-        <div class="pr-sub">${t.phone?`<a href="tel:${escapeHtml(t.phone)}" dir="ltr">${escapeHtml(t.phone)}</a> · <a href="https://wa.me/${waNumber(t.phone)}" target="_blank">${waIcon(13)} واتساب</a>`:'لا يوجد رقم'}</div></div>
+        <div class="pr-sub">${t.phone?`<a href="tel:${escapeHtml(t.phone)}" dir="ltr">${escapeHtml(t.phone)}</a> · <a href="https://wa.me/${waNumber(t.phone)}" target="_blank" rel="noopener noreferrer">${waIcon(13)} واتساب</a>`:'لا يوجد رقم'}</div></div>
       ${trainerLeaveOn(id, today) ? `<span class="pr-pill warn">${icon('pause',12)} في إجازة اليوم</span>` : ''}
     </div>
     <div class="pr-kpis">

@@ -182,7 +182,7 @@ function render(){
   }
   ensureToTop();
   document.getElementById('orgNameDisplay').textContent = state.orgName || 'إدارة الفعاليات';
-  document.getElementById('logoSlot').innerHTML = state.logo ? `<img src="${state.logo}">` : `<div class="logo-placeholder">${icon('landmark',26)}</div>`;
+  document.getElementById('logoSlot').innerHTML = state.logo ? `<img src="${safeImgSrc(state.logo)}">` : `<div class="logo-placeholder">${icon('landmark',26)}</div>`;
   const _osd=document.getElementById('orgSubDisplay'); if(_osd) _osd.textContent=(state.printHeader&&state.printHeader.line2)||'';
   attachDateHints();
   attachDateDisplays();

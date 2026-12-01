@@ -155,7 +155,7 @@ function repV2Header(titleAr, subtitle){
     <span class="v3-div"></span>
     <div class="v3-ttl"><div class="title-ar">${escapeHtml(titleAr||'')}</div>
       ${subtitle?`<div class="v3-sub"><span>${escapeHtml(subtitle)}</span>${hasDate?`<span class="cal">${icon('calendar',16)}</span>`:''}</div>`:''}</div>
-    <div class="v3-logo"><div class="lg">${state.logo?`<img src="${state.logo}" alt="">`:BRAND_MARK_SVG}</div>
+    <div class="v3-logo"><div class="lg">${state.logo?`<img src="${safeImgSrc(state.logo)}" alt="">`:BRAND_MARK_SVG}</div>
       <div class="tx"><b>${escapeHtml(ph.line2||'')}</b>${en?`<i>${en}</i>`:''}</div></div>
     <svg class="v3-end l" viewBox="0 0 40 60" preserveAspectRatio="none" aria-hidden="true">
       <polygon points="0,0 26,0 0,44" fill="#7A1A3A"/><polygon points="0,0 14,0 0,24" fill="#5E1430"/>
@@ -190,7 +190,7 @@ function repPhIntl(num){ const bare = String(num).replace(/\D/g,''); return bare
 function repPhoneLinks(html){
   return String(html||'').replace(/>([^<]+)</g, (m, txt)=>'>' + txt.replace(REP_PH_RE, (mm, pre, num)=>{
     const intl = repPhIntl(num);
-    return `${pre}<span class="rph"><a class="rph-n" href="tel:+${intl}" title="اتصال">${num}</a><a class="rph-w" href="https://wa.me/${intl}" target="_blank" rel="noopener" title="واتساب">${waIcon(12)}</a></span>`;
+    return `${pre}<span class="rph"><a class="rph-n" href="tel:+${intl}" title="اتصال">${num}</a><a class="rph-w" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer" rel="noopener" title="واتساب">${waIcon(12)}</a></span>`;
   }) + '<');
 }
 function linkifyPhonesIn(root){
@@ -204,7 +204,7 @@ function linkifyPhonesIn(root){
     REP_PH_RE.lastIndex = 0;
     const html = escapeHtml(n.nodeValue).replace(REP_PH_RE, (mm, pre, num)=>{
       const intl = repPhIntl(num);
-      return `${pre}<span class="rph"><a class="rph-n" href="tel:+${intl}" title="اتصال">${num}</a><a class="rph-w" href="https://wa.me/${intl}" target="_blank" rel="noopener" title="واتساب" aria-label="واتساب">${waIcon(13)}</a></span>`;
+      return `${pre}<span class="rph"><a class="rph-n" href="tel:+${intl}" title="اتصال">${num}</a><a class="rph-w" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer" rel="noopener" title="واتساب" aria-label="واتساب">${waIcon(13)}</a></span>`;
     });
     if(html === escapeHtml(n.nodeValue)) return;
     const span = document.createElement('span'); span.innerHTML = html;
