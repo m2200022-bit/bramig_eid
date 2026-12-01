@@ -2074,6 +2074,11 @@ function ensureSchoolStages(){
   });
   return changed;
 }
+/* تجميع المرحلة لفلتر صفحة المدارس: ابتدائي / إعدادي / ثانوي / أخرى */
+function schStageGroup(s){
+  const v = (s && (s.stage || detectSchoolStage(s))) || 'أخرى';
+  return v==='ابتدائية' ? 'ابتدائي' : v==='إعدادية' ? 'إعدادي' : v==='ثانوية' ? 'ثانوي' : 'أخرى';
+}
 function stageSelectHtml(s){
   const cur = s.stage || detectSchoolStage(s);
   return `<select class="stg-sel${cur==='أخرى'?' other':''}" onchange="setSchoolStage('${s.id}', this.value)" title="${s.stageManual?'محدّدة يدويًا':'محدّدة تلقائيًا من الاسم'}">

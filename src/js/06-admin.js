@@ -1094,19 +1094,26 @@ function renderSettingsPage(c){
     <div class="helper" style="margin-top:9px;">نزّل نسخة احتياطية دوريًا واحتفظ بها خارج المتصفح.</div>
   </div>
 
-  <div class="card"><h2>${icon('school',15)} المدارس والمشرفون
-      <span style="display:inline-flex;gap:5px;align-items:center;">
-        <input id="schSearch" placeholder="بحث بالمدرسة أو المشرف أو الهاتف..." autocomplete="off"
-          style="width:230px;min-height:30px;font-size:12px;padding:0 10px;">
-        <button class="icon-btn" onclick="document.getElementById('schoolImportFile').click()" title="استيراد إكسل" aria-label="استيراد إكسل" style="width:28px;height:28px;padding:0;">${icon('download',14)}</button>
+  <div class="card sch-card"><h2 class="sch-hd"><span class="set-tt">${icon('school',17)} المدارس والمشرفون <span class="set-n">${(state.schools||[]).length}</span></span>
+      <span class="sch-search">${icon('search',15)}<input id="schSearch" placeholder="بحث بالمدرسة أو المشرف أو الهاتف..." autocomplete="off"></span>
+      <span class="sch-tools">
+        <button class="sch-btn sch-ic danger" onclick="bulkDeleteSchoolRows()" title="حذف المحدد" aria-label="حذف المحدد">${icon('trash',15)}</button>
+        <button class="sch-btn" onclick="mergeSelectedSchools()" title="دمج المدارس المحددة تحت اسم واحد" aria-label="دمج المحدد">${icon('checkCircle',15)} دمج المحدد</button>
+        <button class="sch-btn sch-ic" onclick="dedupeAll()" title="حذف المكرر (مدارس ومشرفين وأرقام وبريد)" aria-label="حذف المكرر">${icon('copy',15)}</button>
+        <button class="sch-btn sch-ic" onclick="mergeSameSchools()" title="دمج المدارس المتطابقة بالاسم" aria-label="دمج المدارس المتطابقة">${icon('layers',15)}</button>
+        <button class="sch-btn sch-ic" onclick="document.getElementById('schoolImportFile').click()" title="استيراد إكسل" aria-label="استيراد إكسل">${icon('download',15)}</button>
         <input type="file" id="schoolImportFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importSchoolsExcel(this.files[0])">
-        <button class="icon-btn" onclick="openSchoolStagesModal()" title="المدارس المصنّفة «أخرى» ومراجعة المراحل" aria-label="مراجعة المراحل" style="width:auto;height:28px;padding:0 8px;font-size:12px;gap:4px;">${icon('layers',14)} المراحل${(state.schools||[]).filter(s=>(s.stage||detectSchoolStage(s))==='أخرى').length?` <b class="ss-cnt">${(state.schools||[]).filter(s=>(s.stage||detectSchoolStage(s))==='أخرى').length} أخرى</b>`:''}</button>
-        <button class="icon-btn" onclick="quickAddSchoolSettings()" title="إضافة مدرسة" aria-label="إضافة مدرسة" style="width:28px;height:28px;padding:0;">${icon('plus',14)}</button>
-        <button class="icon-btn" onclick="dedupeAll()" title="حذف المكرر (مدارس ومشرفين وأرقام وبريد)" aria-label="حذف المكرر" style="width:28px;height:28px;padding:0;">${icon('copy',14)}</button>
-        <button class="icon-btn" onclick="mergeSameSchools()" title="دمج المدارس المتطابقة بالاسم" aria-label="دمج المدارس المتطابقة" style="width:28px;height:28px;padding:0;">${icon('layers',14)}</button>
-        <button class="icon-btn" onclick="mergeSelectedSchools()" title="دمج المدارس المحددة تحت اسم واحد" aria-label="دمج المحدد" style="width:auto;height:28px;padding:0 8px;font-size:11.5px;gap:4px;display:inline-flex;align-items:center;">${icon('checkCircle',13)} دمج المحدد</button>
-        <button class="icon-btn danger" onclick="bulkDeleteSchoolRows()" title="حذف المحدد" aria-label="حذف المحدد" style="width:28px;height:28px;padding:0;">${icon('trash',14)}</button>
+        <button class="sch-btn" onclick="openSchoolStagesModal()" title="المدارس المصنّفة «أخرى» ومراجعة المراحل" aria-label="مراجعة المراحل">${icon('layers',15)} المراحل${(state.schools||[]).filter(s=>(s.stage||detectSchoolStage(s))==='أخرى').length?` <b class="ss-cnt">${(state.schools||[]).filter(s=>(s.stage||detectSchoolStage(s))==='أخرى').length}</b>`:''}</button>
+        <button class="sch-btn pri" onclick="quickAddSchoolSettings()" title="إضافة مدرسة" aria-label="إضافة مدرسة">${icon('plus',15)} إضافة مدرسة</button>
       </span></h2>
+    <div class="sch-body">
+    <aside class="sch-stg" aria-label="فلترة حسب المرحلة">
+      <div class="sch-stg-h">${icon('filter',15)} المرحلة</div>
+      ${(function(){ const c={'الكل':0,'ابتدائي':0,'إعدادي':0,'ثانوي':0,'أخرى':0};
+        (state.schools||[]).forEach(x=>{ c['الكل']++; c[schStageGroup(x)]++; });
+        return Object.keys(c).map(k=>`<button type="button" class="sch-stg-b" data-stg="${k}"><span>${k}</span><em>${c[k]}</em></button>`).join(''); })()}
+    </aside>
+    <div class="sch-main">
     <div class="tbl-scroll">
     <table class="set-table" id="schoolsTable"><thead><tr>
       <th style="width:28px;"><input type="checkbox" id="schoolSelectAll"></th>
@@ -1121,7 +1128,7 @@ function renderSettingsPage(c){
         const flag = (!s.level||s.level==='غير ذلك');
         const svs = s.supervisors||[];
         if(!svs.length){
-          rows.push(`<tr data-find="${escapeHtml((s.name+' '+(s.email||'')).toLowerCase())}"${flag?' style="background:#FFF8EC;"':''}>
+          rows.push(`<tr data-sid="${s.id}" data-stg="${schStageGroup(s)}" data-find="${escapeHtml((s.name+' '+(s.email||'')).toLowerCase())}"${flag?' style="background:#FFF8EC;"':''}>
             <td><input type="checkbox" class="schRow" data-school="${s.id}"></td>
             <td style="text-align:right;"><a href="#" onclick="openSchoolProfile('${s.id}');return false;">${escapeHtml(s.name)}</a></td>
             <td>${stageSelectHtml(s)}</td>
@@ -1131,7 +1138,7 @@ function renderSettingsPage(c){
                 <button class="icon-btn" title="تعديل" onclick="editSchool('${s.id}')" style="width:24px;height:24px;padding:0;">${icon('edit',12)}</button></td>
           </tr>`);
         } else svs.forEach((sv,i)=>{
-          rows.push(`<tr data-find="${escapeHtml((s.name+' '+sv.name+' '+(sv.phone||'')+' '+(sv.email||'')+' '+(s.email||'')).toLowerCase())}"${flag?' style="background:#FFF8EC;"':''}>
+          rows.push(`<tr data-sid="${s.id}" data-stg="${schStageGroup(s)}" data-find="${escapeHtml((s.name+' '+sv.name+' '+(sv.phone||'')+' '+(sv.email||'')+' '+(s.email||'')).toLowerCase())}"${flag?' style="background:#FFF8EC;"':''}>
             <td><input type="checkbox" class="schRow" data-school="${s.id}" data-sv="${sv.id}"></td>
             <td style="text-align:right;">${i===0?`<a href="#" onclick="openSchoolProfile('${s.id}');return false;">${escapeHtml(s.name)}</a>`:''}</td>
             <td>${i===0?stageSelectHtml(s):''}</td>
@@ -1150,21 +1157,42 @@ function renderSettingsPage(c){
       return rows.join('') || `<tr><td colspan="8" class="empty-state">لا توجد مدارس</td></tr>`;
     })()}
     </tbody></table></div>
-    <div class="helper" id="schCount" style="margin-top:6px;"></div>
+    <div class="sch-foot"><span class="sch-total" id="schCount"></span>
+      <span class="sch-pager"><select id="schPer" aria-label="عدد المدارس في الصفحة">${[10,25,50,100,0].map(n=>`<option value="${n}">${n?`عرض ${n} في الصفحة`:'عرض الكل'}</option>`).join('')}</select>
+        <span id="schPages"></span></span></div>
+    </div></div>
   </div>`;
 
   /* بحث فوري في جدول المدارس */
   const _ss = document.getElementById('schSearch');
   if(_ss){
+    /* بحث + فلترة بالمرحلة + تقسيم صفحات (بالمدرسة: صفوف مشرفيها تبقى معًا) */
     const rows = Array.from(document.querySelectorAll('#schoolsTable tbody tr'));
-    const cnt = document.getElementById('schCount');
-    const upd = ()=>{
+    const cnt = document.getElementById('schCount'), per = document.getElementById('schPer'), pg = document.getElementById('schPages');
+    const V = window.__schView || (window.__schView = {stg:'الكل', per:10, page:1});
+    per.value = String(V.per);
+    const upd = (resetPage)=>{
+      if(resetPage) V.page = 1;
       const q = _ss.value.trim().toLowerCase();
-      let n=0;
-      rows.forEach(r=>{ const ok = !q || (r.dataset.find||'').includes(q); r.style.display = ok?'':'none'; if(ok) n++; });
-      cnt.textContent = `${n} سطر`;
+      const match = r => (!q || (r.dataset.find||'').includes(q)) && (V.stg==='الكل' || r.dataset.stg===V.stg) && r.dataset.sid;
+      const sids = []; rows.forEach(r=>{ if(match(r) && sids[sids.length-1]!==r.dataset.sid && !sids.includes(r.dataset.sid)) sids.push(r.dataset.sid); });
+      const pages = V.per ? Math.max(1, Math.ceil(sids.length / V.per)) : 1;
+      if(V.page > pages) V.page = pages;
+      const show = new Set(V.per ? sids.slice((V.page-1)*V.per, V.page*V.per) : sids);
+      rows.forEach(r=>{ r.style.display = (!r.dataset.sid || (match(r) && show.has(r.dataset.sid))) ? '' : 'none'; });
+      cnt.innerHTML = `إجمالي السجلات: <b>${sids.length}</b>`;
+      document.querySelectorAll('.sch-stg-b').forEach(b=>b.classList.toggle('on', b.dataset.stg===V.stg));
+      const nums = []; for(let i=1;i<=pages;i++){ if(i===1||i===pages||Math.abs(i-V.page)<=1) nums.push(i); else if(nums[nums.length-1]!=='…') nums.push('…'); }
+      pg.innerHTML = pages<2 ? '' : `<button type="button" class="sch-pg" data-p="${V.page-1}" ${V.page<=1?'disabled':''} aria-label="السابق">${icon('chevronLeft',14).replace('<svg','<svg style="transform:scaleX(-1)"')}</button>`
+        + nums.map(n=> n==='…' ? '<span class="sch-pg-gap">…</span>' : `<button type="button" class="sch-pg${n===V.page?' on':''}" data-p="${n}">${n}</button>`).join('')
+        + `<button type="button" class="sch-pg" data-p="${V.page+1}" ${V.page>=pages?'disabled':''} aria-label="التالي">${icon('chevronLeft',14)}</button>`;
+      pg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ V.page = Number(b.dataset.p); upd(); });
+      const sa = document.getElementById('schoolSelectAll'); if(sa) sa.checked = false;
     };
-    _ss.addEventListener('input', upd); upd();
+    _ss.addEventListener('input', ()=>upd(true));
+    per.onchange = ()=>{ V.per = Number(per.value); upd(true); };
+    document.querySelectorAll('.sch-stg-b').forEach(b=>b.onclick=()=>{ V.stg = b.dataset.stg; upd(true); });
+    upd();
   }
   const _sa = document.getElementById('schoolSelectAll');
   if(_sa) _sa.onchange=()=>{
