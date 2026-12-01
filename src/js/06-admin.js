@@ -1107,13 +1107,12 @@ function renderSettingsPage(c){
         <button class="sch-btn pri" onclick="quickAddSchoolSettings()" title="إضافة مدرسة" aria-label="إضافة مدرسة">${icon('plus',15)} إضافة مدرسة</button>
       </span></h2>
     <div class="sch-body">
-    <aside class="sch-stg" aria-label="فلترة حسب المرحلة">
-      <div class="sch-stg-h">${icon('filter',15)} المرحلة</div>
-      ${(function(){ const c={'الكل':0,'ابتدائي':0,'إعدادي':0,'ثانوي':0,'أخرى':0};
-        (state.schools||[]).forEach(x=>{ c['الكل']++; c[schStageGroup(x)]++; });
-        return Object.keys(c).map(k=>`<button type="button" class="sch-stg-b" data-stg="${k}"><span>${k}</span><em>${c[k]}</em></button>`).join(''); })()}
-    </aside>
     <div class="sch-main">
+    <label class="sch-stg-dd">${icon('filter',15)} <span>المرحلة الدراسية</span>
+      <select id="schStg" aria-label="فلترة حسب المرحلة الدراسية">${(function(){ const c={'الكل':0,'ابتدائي':0,'إعدادي':0,'ثانوي':0,'أخرى':0};
+        (state.schools||[]).forEach(x=>{ c['الكل']++; c[schStageGroup(x)]++; });
+        const cur = (window.__schView||{}).stg || 'الكل';
+        return Object.keys(c).map(k=>`<option value="${k}" ${k===cur?'selected':''}>${k==='الكل'?'كل المراحل':k} (${c[k]})</option>`).join(''); })()}</select></label>
     <div class="tbl-scroll">
     <table class="set-table" id="schoolsTable"><thead><tr>
       <th style="width:28px;"><input type="checkbox" id="schoolSelectAll"></th>
@@ -1192,6 +1191,7 @@ function renderSettingsPage(c){
     _ss.addEventListener('input', ()=>upd(true));
     per.onchange = ()=>{ V.per = Number(per.value); upd(true); };
     document.querySelectorAll('.sch-stg-b').forEach(b=>b.onclick=()=>{ V.stg = b.dataset.stg; upd(true); });
+    { const sg = document.getElementById('schStg'); if(sg){ sg.value = V.stg; sg.onchange = ()=>{ V.stg = sg.value; upd(true); }; } }
     upd();
   }
   const _sa = document.getElementById('schoolSelectAll');

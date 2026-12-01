@@ -4655,3 +4655,19 @@ textarea.sn-in{resize:vertical;}
 .sn .sn-in{min-height:44px!important;height:auto!important;}
 .sn .sn-tbl tbody td{font-size:14px;}
 .sn input.sn-in{height:44px!important;min-height:44px!important;}
+/* المدارس: المرحلة قائمة منسدلة */
+.sch-body{grid-template-columns:1fr!important;}
+.sch-stg-dd{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-weight:800;color:#5c1730;font-size:14px;}
+.sch-stg-dd svg{stroke:#b08d4c;}
+.sch-stg-dd select{min-height:44px;min-width:200px;border:1.5px solid #e8dfd3;border-radius:11px;padding:0 12px;font:inherit;font-weight:700;color:#5c1730;background:#fff;}
+/* الإعدادات: التنقّل بقائمة منسدلة */
+.sn-nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#5c1730;border-radius:16px;padding:10px 14px;}
+.sn-nav .sn-title{color:#fff;padding:0;margin:0;} .sn-nav .sn-title svg{stroke:#d9b779;}
+.sn-dd{position:relative;display:inline-flex;align-items:center;flex:0 1 380px;min-width:220px;}
+.sn-dd select{appearance:none;-webkit-appearance:none;width:100%;min-height:46px;border:0;border-radius:12px;background:#d9b779;color:#3a0d1d;font:inherit;font-family:'Tajawal',var(--font-body);font-weight:800;font-size:15.5px;padding:0 16px 0 44px;cursor:pointer;}
+.sn-dd select:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+.sn-dd select optgroup{background:#fff;color:#5c1730;font-weight:800;} .sn-dd select option{background:#fff;color:#1f1a1b;font-weight:500;}
+.sn-dd svg{position:absolute;left:14px;pointer-events:none;stroke:#3a0d1d;}
+.sn-grp{color:#f1dde3;font-size:13px;display:inline-flex;align-items:center;gap:5px;} .sn-grp svg{stroke:#d9b779;}
+@media (max-width:760px){ .sn-dd{flex:1 1 100%;} .sn-grp{display:none;} }
+.sch-stg-dd span{white-space:nowrap;}

@@ -27,17 +27,15 @@ function snRestore(){
   if(window.__snRestored) return; window.__snRestored = true;
   try{ const v = JSON.parse(localStorage.getItem(SN_LS)||'null'); if(v && v.s && SET_GROUPS.some(g=>g.subs.some(x=>x[0]===v.s))) settingsTab = v.s; }catch(e){}
 }
-/* ── مكوّن: تبويبات الدفتر ── */
+/* ── مكوّن: التنقّل — قائمة منسدلة واحدة بالمجموعات وصفحاتها ── */
 function setNotebookHtml(grp, cur, pending){
-  return `<div class="sn-nb">
-    <div class="sn-tabs" role="tablist">
-      <div class="sn-title">${icon('settings',22)}<span>الإعدادات</span></div>
-      ${SET_GROUPS.map(g=>`<button type="button" role="tab" class="sn-tab${g===grp?' on':''}" aria-selected="${g===grp}" data-grp="${g.id}">${escapeHtml(g.l)}${g.id==='people'&&pending?` <em>${pending}</em>`:''}</button>`).join('')}
-    </div>
-    <div class="sn-board">
-      <div class="sn-pages" id="snPages">${grp.subs.map(x=>`<button type="button" class="sn-page${x[0]===cur?' on':''}${x[0]==='danger'?' warn':''}" data-hub="${x[0]}">${icon(x[2],15)}<span>${escapeHtml(x[1])}</span>${x[0]==='approvals'&&pending?`<em>${pending}</em>`:''}</button>`).join('')}</div>
-      <label class="sn-find"><span class="sr-only">ابحث عن قسم</span>${icon('search',15)}<input id="snFind" type="search" placeholder="ابحث عن قسم…" autocomplete="off"></label>
-    </div></div>`;
+  return `<div class="sn-nav">
+    <div class="sn-title">${icon('settings',22)}<span>الإعدادات</span></div>
+    <label class="sn-dd"><span class="sr-only">اختر قسم الإعدادات</span>
+      <select id="snSel">${SET_GROUPS.map(g=>`<optgroup label="${escapeHtml(g.l)}">${g.subs.map(x=>`<option value="${x[0]}" ${x[0]===cur?'selected':''}>${escapeHtml(x[1])}${x[0]==='approvals'&&pending?` (${pending} معلّقة)`:''}</option>`).join('')}</optgroup>`).join('')}</select>
+      ${icon('chevronDown',18)}</label>
+    <span class="sn-grp">${icon(grp.ic,14)} ${escapeHtml(grp.l)}</span>
+  </div>`;
 }
 /* ── مكوّن: رأس الصفحة ── */
 function setPageHeadHtml(title, o={}){
@@ -145,15 +143,7 @@ function setWrapPage(body, id, title){
     const body = c.querySelector('#hubBody');
     if(SET_LISTS[settingsTab]) setListPage(body, settingsTab); else setWrapPage(body, settingsTab, cur ? cur[1] : '');
     snSave();
-    c.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{ const g=SET_GROUPS.find(x=>x.id===b.dataset.grp); settingsTab=g.subs[0][0]; snSave(); render(); });
-    const bindPages = ()=>c.querySelectorAll('#snPages [data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; snSave(); render(); });
-    bindPages();
-    const f = c.querySelector('#snFind'), pages = c.querySelector('#snPages'), orig = pages.innerHTML;
-    f.oninput = ()=>{ const v = f.value.trim();
-      if(!v){ pages.innerHTML = orig; bindPages(); return; }
-      const hits = SET_GROUPS.flatMap(g=>g.subs.map(x=>({g,x}))).filter(({x})=>x[1].includes(v));
-      pages.innerHTML = hits.map(({g,x})=>`<button type="button" class="sn-page${x[0]===settingsTab?' on':''}" data-hub="${x[0]}">${icon(x[2],15)}<span>${escapeHtml(x[1])}</span><small>${escapeHtml(g.l)}</small></button>`).join('') || '<span class="sn-none">لا يوجد قسم بهذا الاسم</span>';
-      bindPages(); };
-    f.onkeydown = e=>{ if(e.key==='Enter'){ const b = pages.querySelector('[data-hub]'); if(b) b.click(); } };
+    const sel = c.querySelector('#snSel');
+    sel.onchange = ()=>{ settingsTab = sel.value; snSave(); render(); };
   };
 })();
