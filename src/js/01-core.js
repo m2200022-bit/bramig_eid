@@ -128,6 +128,22 @@ function getDb(){
   return __db;
 }
 const STATE_DOC = () => getDb().collection('appState').doc('main');
+/* ── تخفيف الحفظ: الشعار وقائمة المدارس (نادرة التغيّر) في مستند مستقل appState/cfg ──
+   الحالة في الذاكرة تبقى كائنًا واحدًا كما هي؛ التقسيم عند الكتابة والتجميع عند القراءة فقط.
+   كل حفظ يكتب المستند الرئيسي، ولا يُكتب cfg إلا إذا تغيّر الشعار أو المدارس. */
+const CFG_KEYS = ['logo','schools'];
+const CFG_DOC = () => getDb().collection('appState').doc('cfg');
+let __baseCfgJson = null;
+function __cfgPart(obj){ const c = {}; CFG_KEYS.forEach(k=>{ if(obj && obj[k]!==undefined) c[k] = obj[k]; }); return c; }
+function __mainPart(obj){ const m = Object.assign({}, obj); CFG_KEYS.forEach(k=>{ delete m[k]; }); return m; }
+/* يجمع المستندين في كائن واحد. إن لم يوجد cfg بعد (قبل الترحيل) تُؤخذ القيم من الرئيسي. */
+function __joinDocs(mainRaw, cfgRaw){
+  if(!mainRaw || !mainRaw.json) return null;
+  const obj = JSON.parse(mainRaw.json);
+  if(cfgRaw && cfgRaw.json){ const c = JSON.parse(cfgRaw.json); CFG_KEYS.forEach(k=>{ if(c[k]!==undefined) obj[k] = c[k]; }); }
+  const upAt = (mainRaw.updatedAt!=null ? mainRaw.updatedAt : '') + '|' + (cfgRaw && cfgRaw.updatedAt!=null ? cfgRaw.updatedAt : '');
+  return { obj, json: JSON.stringify(obj), upAt, hasCfg: !!(cfgRaw && cfgRaw.json) };
+}
 
 /* ══════════════════════════════════════════════════════════════════
    تشخيص أخطاء الاتصال بقاعدة البيانات
@@ -205,7 +221,8 @@ async function diagnoseConnection(){
     readOk = true;
     if(snap.exists){
       const raw = snap.data() || {};
-      const n = raw.json ? JSON.parse(raw.json) : null;
+      let n = raw.json ? JSON.parse(raw.json) : null;
+      try{ const cs = await CFG_DOC().get(); if(n && cs.exists){ const J = __joinDocs(raw, cs.data()); if(J) n = J.obj; } }catch(e){}
       detail = n ? `${(n.orders||[]).length} فعالية · ${(n.schools||[]).length} جهة`
                  + (raw.updatedAt ? ` · آخر تحديث ${new Date(raw.updatedAt).toLocaleString('ar')}` : '')
                  : 'المستند موجود لكنه فارغ';
@@ -242,14 +259,14 @@ async function retryConnection(){
 
 async function loadState(){
   try{
-    const snap = await STATE_DOC().get();
+    const [snap, csnap] = await Promise.all([STATE_DOC().get(), CFG_DOC().get()]);
     syncState.ok = true; syncState.lastAt = Date.now();
     if(snap.exists){
       __docExisted = true;
-      const raw = snap.data();
       // البيانات مخزّنة كنص JSON لتفادي قيود Firestore على المصفوفات المتداخلة
-      state = raw && raw.json ? JSON.parse(raw.json) : null;
-      if(state){ __rememberBase(raw.json, raw.updatedAt); }
+      const J = __joinDocs(snap.data(), csnap.exists ? csnap.data() : null);
+      state = J ? J.obj : null;
+      if(state){ __rememberBase(J.json, J.upAt); __baseCfgJson = J.hasCfg ? JSON.stringify(__cfgPart(state)) : null; }
     }
     if(state){
       if(!state.printHeader) state.printHeader={line1:'مؤسسة عيد الخيرية',line2:'مركز عيد الثقافي',line3:'قسم البرامج المجتمعية'};
@@ -468,11 +485,13 @@ function __mergeNotice(stats, where){
 function __startLiveSync(){
   if(__liveUnsub) return;
   try{
-    __liveUnsub = STATE_DOC().onSnapshot(snap=>{
-      if(!snap.exists || __archMode) return;
-      const raw = snap.data();
-      if(!raw || !raw.json) return;
-      const upAt = raw.updatedAt;
+    let __lsMain = null, __lsCfg = null, __lsCfgSeen = false;
+    const onAny = ()=>{
+      if(!__lsMain || !__lsCfgSeen || __archMode) return;
+      const J = __joinDocs(__lsMain, __lsCfg);
+      if(!J) return;
+      const raw = { json: J.json };
+      const upAt = J.upAt;
       if(upAt != null && __baseUpdatedAt != null && upAt === __baseUpdatedAt) return;
       /* تجاهل صدى كتابتنا نحن */
       if(Date.now() - __ourLastWriteAt < 2500) return;
@@ -480,11 +499,15 @@ function __startLiveSync(){
       try{ remote = JSON.parse(raw.json); }catch(e){ return; }
       const stats = __mergeRemoteInto(state, remote);
       __rememberBase(raw.json, upAt);
+      if(J.hasCfg) __baseCfgJson = JSON.stringify(__cfgPart(remote));
       if(stats.added || stats.updated){
         __mergeNotice(stats, 'live');
         if(!__isUserTyping()) { try{ render(); }catch(e){} }
       }
-    }, err=>{ console.warn('live sync error', err); });
+    };
+    const u1 = STATE_DOC().onSnapshot(snap=>{ __lsMain = snap.exists ? snap.data() : null; onAny(); }, err=>{ console.warn('live sync error', err); });
+    const u2 = CFG_DOC().onSnapshot(snap=>{ __lsCfg = snap.exists ? snap.data() : null; __lsCfgSeen = true; onAny(); }, err=>{ console.warn('live sync cfg error', err); });
+    __liveUnsub = ()=>{ try{ u1(); }catch(e){} try{ u2(); }catch(e){} };
   }catch(e){ console.warn('live sync unavailable', e); }
 }
 
@@ -549,24 +572,25 @@ async function flushSave(){
        ندمج تعديلات الأجهزة الأخرى قبل الكتابة — بدل مسحها. */
     let mergeStats = null;
     await getDb().runTransaction(async tx=>{
-      const ref  = STATE_DOC();
-      const snap = await tx.get(ref);
+      const ref  = STATE_DOC(), cref = CFG_DOC();
+      const snap = await tx.get(ref), csnap = await tx.get(cref);
+      const cRaw = csnap.exists ? csnap.data() : null;
       if(snap.exists){
-        const raw = snap.data();
-        const upAt = raw && raw.updatedAt;
-        if(raw && raw.json && upAt != null && __baseUpdatedAt != null && upAt !== __baseUpdatedAt){
-          let remote = null;
-          try{ remote = JSON.parse(raw.json); }catch(e){ remote = null; }
-          if(remote) mergeStats = __mergeRemoteInto(state, remote);
+        const J = __joinDocs(snap.data(), cRaw);
+        if(J && __baseUpdatedAt != null && J.upAt !== __baseUpdatedAt){
+          mergeStats = __mergeRemoteInto(state, J.obj);
         }
       }
-      const payload = JSON.stringify(state);
       const stamp = Date.now();
-      tx.set(ref, { json: payload, updatedAt: stamp });
+      const cfgJson = JSON.stringify(__cfgPart(state));
+      const writeCfg = !cRaw || !cRaw.json || cfgJson !== __baseCfgJson;
+      const cfgAt = writeCfg ? stamp : cRaw.updatedAt;
+      if(writeCfg) tx.set(cref, { json: cfgJson, updatedAt: stamp });
+      tx.set(ref, { json: JSON.stringify(__mainPart(state)), updatedAt: stamp });
       __ourLastWriteAt = stamp;
-      __pendingBase = { json: payload, at: stamp };
+      __pendingBase = { json: JSON.stringify(state), at: stamp + '|' + (cfgAt!=null ? cfgAt : ''), cfg: cfgJson };
     });
-    if(__pendingBase){ __rememberBase(__pendingBase.json, __pendingBase.at); __pendingBase = null; }
+    if(__pendingBase){ __rememberBase(__pendingBase.json, __pendingBase.at); __baseCfgJson = __pendingBase.cfg; __pendingBase = null; }
     __mergeNotice(mergeStats, 'save');
     __startLiveSync();
     syncState.ok = true; syncState.lastAt = Date.now(); renderUserBox();
