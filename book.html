@@ -10,7 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
 <style>
-  :root{ --m:#8A1F42; --m2:#6B1834; --m50:#F7EBEF; --g:#B08D57; --ink:#231A1E; --ink2:#5B4F55; --ink3:#8C8086; --line:#E9E0E4; --bg:#FAF7F8;
+  :root{ --m:#8A1F42; --m2:#6B1834; --m50:#F7EBEF; --g:#B08D57; --ink:#231A1E; --ink2:#5B4F55; --ink3:#6E6268; --line:#E9E0E4; --bg:#FAF7F8;
     --ok:#1E7A46; --ok50:#E8F5EE; --warn:#9A6A00; --warn50:#FFF4DE; --bad:#B3261E; --bad50:#FDECEA; }
   *{box-sizing:border-box} html,body{margin:0}
   body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
@@ -22,12 +22,12 @@
   .mark{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;color:#E9D3A8}
   .hd h1{margin:0;font-size:21px} .hd p{margin:2px 0 0;color:#F1DCE4;font-size:13.5px}
   main{max-width:960px;margin:-36px auto 40px;padding:0 14px;position:relative;z-index:2}
-  .steps{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:12px;box-shadow:0 6px 20px rgba(60,20,35,.06)}
+  .steps{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:12px;box-shadow:var(--bs-sm)}
   .steps div{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:10px;font-size:13px;font-weight:700;color:var(--ink3)}
   .steps div i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#F1ECEE;font-size:12px}
   .steps div.on{background:var(--m50);color:var(--m)} .steps div.on i{background:var(--m);color:#fff}
   .steps div.done{color:var(--ok)} .steps div.done i{background:var(--ok);color:#fff}
-  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 20px rgba(60,20,35,.05);margin-bottom:12px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--bs-md);margin-bottom:12px}
   .card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px} .sub{color:var(--ink3);font-size:13px;margin:0 0 12px}
   .note{background:var(--warn50);border:1px solid #F2D79B;color:#6E4B00;border-radius:12px;padding:9px 12px;font-size:13px;margin-bottom:12px;display:flex;gap:8px;align-items:flex-start}
   .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -73,6 +73,12 @@
   .link{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;background:#FBF8F9;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;direction:ltr;word-break:break-all}
   footer{text-align:center;color:var(--ink3);font-size:12px;padding:10px 0 26px}
   @media (max-width:640px){ form .row{grid-template-columns:1fr} .steps div span{display:none} .hd h1{font-size:18px} }
+  /* تحسينات الوضوح وسهولة الاستخدام + ظلال Beautiful Shadows */
+  :root{--bs-sm:0px 2px 3px -1px rgba(0,0,0,0.1),0px 1px 0px 0px rgba(25,28,33,0.02),0px 0px 0px 1px rgba(25,28,33,0.08);
+    --bs-md:0px 0px 0px 1px rgba(0,0,0,0.06),0px 1px 1px -0.5px rgba(0,0,0,0.06),0px 3px 3px -1.5px rgba(0,0,0,0.06),0px 6px 6px -3px rgba(0,0,0,0.06),0px 12px 12px -6px rgba(0,0,0,0.06),0px 24px 24px -12px rgba(0,0,0,0.06)}
+  :is(button,a,.btn,summary,[tabindex]:not([tabindex="-1"])):focus-visible{outline:2px solid var(--m)!important;outline-offset:2px!important}
+  .search:focus-within{border-color:var(--m);box-shadow:0 0 0 3px var(--m50)}
+  @media (max-width:560px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px}}
 </style>
 </head>
 <body>

@@ -4671,3 +4671,51 @@ textarea.sn-in{resize:vertical;}
 .sn-grp{color:#f1dde3;font-size:13px;display:inline-flex;align-items:center;gap:5px;} .sn-grp svg{stroke:#d9b779;}
 @media (max-width:760px){ .sn-dd{flex:1 1 100%;} .sn-grp{display:none;} }
 .sch-stg-dd span{white-space:nowrap;}
+
+/* ══════════════════════════════════════════════════════════════════
+   تحسينات الوضوح وسهولة الاستخدام + ظلال Beautiful Shadows (v5.4)
+   ══════════════════════════════════════════════════════════════════ */
+/* ظلال محايدة متدرجة: sm للعناصر الهادئة، md للبطاقات، lg للنوافذ */
+:root{
+  --bs-sm:0px 2px 3px -1px rgba(0,0,0,0.1),0px 1px 0px 0px rgba(25,28,33,0.02),0px 0px 0px 1px rgba(25,28,33,0.08);
+  --bs-md:0px 0px 0px 1px rgba(0,0,0,0.06),0px 1px 1px -0.5px rgba(0,0,0,0.06),0px 3px 3px -1.5px rgba(0,0,0,0.06),0px 6px 6px -3px rgba(0,0,0,0.06),0px 12px 12px -6px rgba(0,0,0,0.06),0px 24px 24px -12px rgba(0,0,0,0.06);
+  --bs-lg:0 2.8px 2.2px rgba(0,0,0,0.034),0 6.7px 5.3px rgba(0,0,0,0.048),0 12.5px 10px rgba(0,0,0,0.06),0 22.3px 17.9px rgba(0,0,0,0.072),0 41.8px 33.4px rgba(0,0,0,0.086),0 100px 80px rgba(0,0,0,0.12);
+  --ds-sh-1:var(--bs-sm); --ds-sh-2:var(--bs-md); --ds-sh-3:var(--bs-lg);
+  --shadow-sm:var(--bs-sm); --shadow-md:var(--bs-md); --shadow-lg:var(--bs-lg);
+  /* نصوص أوضح: الرمادي الثانوي والذهبي الداكن والأحمر صارت تحقق 4.5:1 */
+  --ds-ink-3:#6E5F65; --ds-gold-d:#7A5E33; --ds-dan:#B83232;
+}
+.modal-box{box-shadow:var(--bs-lg);}
+.form-table .helper{color:#6E5F65;}
+.empty-state{color:#6E5F65;opacity:1;}
+body.dark .form-table .helper, body.dark .empty-state{color:var(--ds-ink-3);}
+
+/* إطار تحديد لوحة المفاتيح ظاهر على كل زر ورابط، على الخلفيات الفاتحة والداكنة */
+:is(button,a,summary,[role=button],[tabindex]:not([tabindex="-1"])):focus-visible{
+  outline:2px solid var(--brass-600,#8A1F42) !important; outline-offset:2px !important;
+  box-shadow:0 0 0 2px #fff !important;
+}
+
+/* رسائل الخطأ في الإشعار تبقى حتى تُغلق */
+.toast.toast-err{pointer-events:auto;z-index:100000;display:flex;align-items:center;gap:12px;background:#8E1F1F;max-width:min(560px,calc(100% - 24px));}
+.toast .toast-x{all:unset;cursor:pointer;flex:none;border:1px solid rgba(255,255,255,.55);border-radius:8px;padding:3px 10px;font-weight:600;font-size:12.5px;}
+
+/* بقية الصفحات: نصوص وأرقام بتباين كافٍ */
+:root{--ds-ok:#0F7A55;}
+.stat-label{color:#5F6B67;}
+.section-eyebrow{color:#3E6E66;}
+table.av-tbl td.sum.b{color:#A83C5A;}
+.tview.empty,.dview.empty{color:#6B7480;}
+.rt-body em,.rp2-it em{background:var(--ds-gold-d);color:#fff;}
+body.dark .stat-label,body.dark .tview.empty,body.dark .dview.empty{color:var(--ds-ink-3);}
+body.dark .section-eyebrow{color:#7FB5AB;}
+/* الوضع الليلي يحتفظ بالألوان الأفتح لأنها أوضح على الخلفية الداكنة */
+body.dark{--ds-ok:#159669;--ds-dan:#D94A4A;--ds-gold-d:#8F7040;}
+
+@media (max-width:560px){
+  /* لا تكبير تلقائي للصفحة في الآيفون عند الكتابة */
+  :is(#rootWrap,#modalBox,body) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){font-size:16px !important;}
+  /* الشريط العلوي يلتف بدل أن تختفي أزرار البحث والتحديث خارج الشاشة */
+  #topHeader{flex-wrap:wrap;row-gap:8px;}
+  #topbarActions{flex:1 1 100%;flex-wrap:wrap;}
+}

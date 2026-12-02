@@ -37,7 +37,7 @@ function renderOrderPage(c){
     <div class="stat-box"><div class="num">${notEvaluatedToDate.length}</div><div class="lbl">فعاليات لم تُقيَّم حتى تاريخه</div></div>
   </div>
   <div class="card">
-    <h2>توزيع فعاليات مقدمي المبادرة هذا الأسبوع <span class="helper" style="color:#cfe0f2;">(${wkStart} إلى ${wkEnd} — تتحدث تلقائيًا كل أسبوع)</span></h2>
+    <h2>توزيع فعاليات مقدمي المبادرة هذا الأسبوع <span class="helper">(${wkStart} إلى ${wkEnd} — تتحدث تلقائيًا كل أسبوع)</span></h2>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
       ${state.trainers.map(t=>{
         const list = thisWeek.filter(o=>(o.trainerIds||[]).includes(t.id));
