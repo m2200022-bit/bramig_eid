@@ -29,7 +29,7 @@ function renderNav(){
   if(sr) sr.textContent = currentRole==='admin' ? 'مدير النظام' : currentRole==='user' ? 'مستخدم' : 'مقدم فعالية';
 }
 /* مربع معلومات المستخدم + حالة المزامنة الحقيقية */
-const APP_VERSION = '5.4';
+const APP_VERSION = '5.5';
 function renderUserBox(){
   const pill = document.getElementById('syncPill');
   if(pill){
@@ -127,7 +127,10 @@ function render(){
   renderBell();
   renderSearchBtn();
   renderRefreshBtn();
-  const c = document.getElementById('content'); c.innerHTML='';
+  const c = document.getElementById('content');
+  if(window.__lastPg!==undefined && window.__lastPg!==currentPage) pageWarp(c);
+  window.__lastPg=currentPage;
+  c.innerHTML='';
   c.classList.remove('big-inputs');   // تُضاف فقط للصفحات التي تحتاجها
   if(currentPage==='home'){ renderHome(c); appendHomeTargets(c); try{ appendHomeOccasions(c); }catch(e){ console.warn(e); } }
   else if(currentPage==='newOrder'){ orderSubTab='new'; renderOrderPage(c); }
