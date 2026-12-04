@@ -4180,3 +4180,18 @@ body.dark{--ds-ok:#159669;--ds-dan:#D94A4A;--ds-gold-d:#8F7040;}
 .lazy-ld.err{color:#a3283a;}
 .lazy-sp{width:22px;height:22px;border-radius:50%;border:3px solid #e8dfd3;border-top-color:#5c1730;animation:lazysp 0.8s linear infinite;}
 @keyframes lazysp{to{transform:rotate(360deg)}}
+
+/* ── الحركة: النوافذ والتنبيهات (خفيفة وقصيرة) ── */
+@keyframes evFade{from{opacity:0}}
+@keyframes evRise{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.modal-overlay.open{animation:evFade 200ms ease-out both;}
+.modal-overlay.open > .modal-box{animation:evFade 250ms ease-out both;}
+.modal-overlay.closing{opacity:0;pointer-events:none;transition:opacity 150ms ease-out;}
+.toast{transition:opacity 200ms ease-out; bottom:calc(34px + env(safe-area-inset-bottom));}
+.toast.show{bottom:calc(34px + env(safe-area-inset-bottom));}
+@media (prefers-reduced-motion:no-preference){
+  .modal-overlay.open > .modal-box{animation:evRise 300ms cubic-bezier(.23,1,.32,1) both;}
+  .modal-overlay.closing > .modal-box{transform:scale(.99);transition:transform 150ms ease-out;}
+  .toast{translate:0 12px;transition:opacity 200ms ease-out, translate 300ms cubic-bezier(.23,1,.32,1);}
+  .toast.show{translate:0 0;}
+}

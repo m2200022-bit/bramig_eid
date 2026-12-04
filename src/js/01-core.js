@@ -913,7 +913,15 @@ function ensureToTop(){
 
 function closeModal(){
   const overlay=document.getElementById('modalOverlay');
-  if(overlay){ overlay.classList.remove('open'); overlay.onclick=null; }
+  if(!overlay) return;
+  overlay.onclick=null;
+  /* خروج قصير 150ms؛ إن فُتحت نافذة خلالها (تغيّر محتوى modalBox) يُلغى الخروج */
+  if(!overlay.classList.contains('open') || matchMedia('(prefers-reduced-motion: reduce)').matches){ overlay.classList.remove('open','closing'); return; }
+  overlay.classList.add('closing'); clearTimeout(window.__mcT);
+  window.__mcT = setTimeout(()=>{ if(overlay.classList.contains('closing')) overlay.classList.remove('open','closing'); }, 150);
+  if(!window.__mcObs){ const box=document.getElementById('modalBox');
+    if(box){ window.__mcObs = new MutationObserver(()=>{ if(overlay.classList.contains('closing')){ clearTimeout(window.__mcT); overlay.classList.remove('closing'); } });
+      window.__mcObs.observe(box, {childList:true}); } }
 }
 function openModal(title, fieldsConfig, onSubmit){
   const overlay=document.getElementById('modalOverlay'); const box=document.getElementById('modalBox');
