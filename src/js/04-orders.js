@@ -3051,8 +3051,8 @@ function fullDateStr(dateStr){
 /* ---- single-document (order) print: field-row style ---- */
 async function generateQRDataUrl(text){
   try{
-    if(typeof QRCode==='undefined') return '';
-    return await QRCode.toDataURL(text, {width:220, margin:1, color:{dark:'#000000', light:'#ffffff'}});
+    /* مكتبة واحدة للرمز QR (qrcode-generator) بدل مكتبتين — بهامش وحجم ولون مماثلين */
+    return generateQrDataUrl(text, 220, '#000000', 1);
   }catch(e){ console.error('QR generation error', e); return ''; }
 }
 /* Real 1D (linear) barcode — CODE128 — encoding the assignment order serial number */
@@ -3065,22 +3065,22 @@ function generateBarcodeDataUrl(text){
   }catch(e){ console.error('Barcode generation error', e); return ''; }
 }
 /* رمز QR مربع — يُستخدم في نسخة الإدارة */
-function generateQrDataUrl(text, px){
+function generateQrDataUrl(text, px, color, margin){
   try{
     if(typeof qrcode==='undefined') return '';
     const qr = qrcode(0, 'L');           // النوع 0 تلقائي، تصحيح L ليتسع النص الطويل
     qr.addData(text); qr.make();
-    const n = qr.getModuleCount();
+    const n = qr.getModuleCount(), mg = margin||0;
     const size = px || 240;
-    const cell = Math.floor(size / n);
-    const dim  = cell * n;
+    const cell = Math.max(1, Math.floor(size / (n + mg*2)));
+    const dim  = cell * (n + mg*2), off = cell*mg;
     const cv = document.createElement('canvas');
     cv.width = dim; cv.height = dim;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0,0,dim,dim);
-    ctx.fillStyle = PRINT_LINE_COLOR;
+    ctx.fillStyle = color || PRINT_LINE_COLOR;
     for(let r=0;r<n;r++) for(let c=0;c<n;c++)
-      if(qr.isDark(r,c)) ctx.fillRect(c*cell, r*cell, cell, cell);
+      if(qr.isDark(r,c)) ctx.fillRect(off + c*cell, off + r*cell, cell, cell);
     return cv.toDataURL('image/png');
   }catch(e){ console.error('QR generation error', e); return ''; }
 }

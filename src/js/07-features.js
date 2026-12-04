@@ -2184,7 +2184,7 @@ function loadXlsxStyle(){
 async function exportRequestFormsBasic(list, from, to){
   const live = list.filter(o=>o.status!=='cancelled' && o.completionStatus!=='الغيت')
     .sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.timeFrom||'').localeCompare(b.timeFrom||''));
-  const X = await loadXlsxStyle() || (xlsxReady() ? window.XLSX : null);
+  const X = await loadXlsxStyle() || (await loadXlsx() && xlsxReady() ? window.XLSX : null);
   if(!X){ toast('تعذّر تحميل مكتبة Excel — تحقق من الاتصال'); return; }
   const styled = !!window.__XLSXS && X===window.__XLSXS;
   const time = o => (o.timeFrom||o.timeTo) ? `من الساعة ${o.timeFrom||'—'} إلى الساعة ${o.timeTo||'—'}` : '';

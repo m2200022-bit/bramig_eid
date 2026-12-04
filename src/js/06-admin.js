@@ -1360,12 +1360,35 @@ function editSchool(id){
 /* مكتبة SheetJS تأتي من شبكة توصيل خارجية. إن تعذّر تحميلها (انقطاع
    الإنترنت أو حجب الشبكة) كانت أزرار Excel تموت صامتة بلا أي إشعار:
    ReferenceError في الكواليس والمستخدم يظنّ الزرّ معطوبًا. */
+/* تُحمَّل مكتبة Excel عند الحاجة فقط (≈900KB) — أول استخدام يجلبها، وتُجلب بهدوء بعد فتح النظام بقليل */
+let __xlsxP = null;
+function loadXlsx(){
+  if(typeof XLSX !== 'undefined' && XLSX && XLSX.utils) return Promise.resolve(true);
+  if(__xlsxP) return __xlsxP;
+  return (__xlsxP = new Promise(res=>{
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = ()=>res(true); sc.onerror = ()=>{ __xlsxP = null; res(false); };
+    document.head.appendChild(sc);
+  }));
+}
+function withXlsx(fn){
+  return function(...a){
+    if(typeof XLSX !== 'undefined' && XLSX && XLSX.utils) return fn.apply(this, a);
+    toast('جارٍ تجهيز Excel…');
+    return loadXlsx().then(()=>fn.apply(this, a));
+  };
+}
+setTimeout(()=>{ try{ (window.requestIdleCallback||setTimeout)(()=>loadXlsx()); }catch(e){} }, 9000);
 function xlsxReady(){
   if(typeof XLSX !== 'undefined' && XLSX && XLSX.utils) return true;
   toast('تعذّر تحميل مكتبة Excel — تحقّق من الاتصال بالإنترنت ثم أعد المحاولة');
   return false;
 }
 function readExcelFile(file){
+  return loadXlsx().then(()=>_readExcelFile(file));
+}
+function _readExcelFile(file){
   if(!xlsxReady()) return Promise.reject(new Error('XLSX unavailable'));
   return new Promise((resolve,reject)=>{
     const reader = new FileReader();
@@ -1428,7 +1451,7 @@ function xlText(v){
     .replace(/&quot;/g,'"').replace(/&#39;/g,"'")
     .replace(/\s+/g,' ').trim();
 }
-function exportToExcel(filename, headers, rows, titleAr){
+var exportToExcel = withXlsx(function exportToExcel_(filename, headers, rows, titleAr){
   if(!xlsxReady()) return;
   const now = new Date();
   const dateStr = fmtDate(todayStr());
@@ -1442,8 +1465,8 @@ function exportToExcel(filename, headers, rows, titleAr){
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'بيانات');
   XLSX.writeFile(wb, filename);
-}
-function exportToExcelMultiSheet(filename, sheets, titleAr){
+});
+var exportToExcelMultiSheet = withXlsx(function exportToExcelMultiSheet_(filename, sheets, titleAr){
   // sheets: [{name, headers, rows}]
   if(!xlsxReady()) return;
   const now = new Date();
@@ -1459,7 +1482,7 @@ function exportToExcelMultiSheet(filename, sheets, titleAr){
     XLSX.utils.book_append_sheet(wb, ws, (s.name||'بيانات').slice(0,31));
   });
   XLSX.writeFile(wb, filename);
-}
+});
 async function deleteFromList(key, id){
   if(!confirm('هل تريد الحذف؟')) return;
   if(key==='users'){ const du=(state.users||[]).find(x=>x.id===id); try{ if(du&&du.authUid) await removeMember(du.authUid); }catch(e){} }
