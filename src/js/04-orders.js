@@ -180,6 +180,7 @@ function renderOrderPage(c){
           <button type="button" data-ov="list" class="${ordersView==='list'?'on':''}">${icon('list',14)} قائمة</button>
           <button type="button" data-ov="cal" class="${ordersView==='cal'?'on':''}">${icon('calendar',14)} تقويم</button>
         </span>
+        <button class="pk-btn" type="button" onclick="openDraftsModal()" title="طلبات محفوظة كمسودة لم تُرسل بعد">${icon('save2',15)} المسودات <span class="dr-badge" ${(state.orderDrafts||[]).length?'':'hidden'}>${(state.orderDrafts||[]).length}</span></button>
         <button class="pk-btn" type="button" onclick="openBookingInbox()" title="طلبات الحجز من بوابة الجهات">${icon('globe',15)} طلبات الحجز <span class="bk-badge" ${typeof __bkNew!=='undefined'&&__bkNew.length?'':'hidden'}>${typeof __bkNew!=='undefined'?__bkNew.length:0}</span></button>
         <button class="pk-btn" type="button" onclick="openYearArchive()" title="الأعوام الدراسية المؤرشفة">${icon('inbox',15)} الأرشيف</button>
         <button class="pk-btn" type="button" id="ord_exportBtn" aria-haspopup="menu">${icon('download',15)} طباعة وتصدير ${icon('chevronDown',13,'caret')}</button>
@@ -1701,7 +1702,7 @@ function renderOrderForm(sub){
     }
     await saveState();
     if(!editing && window.__bookingReqId){ const rq = window.__bookingReqId; window.__bookingReqId = null; try{ bookingMarkApproved(rq, orderData); }catch(e){} }
-    if(!editing) clearOrderDraft();
+    if(!editing){ clearOrderDraft(); if(window.__draftId){ removeSavedDraft(window.__draftId, true); window.__draftId = null; } }
     toast(editing?'تم حفظ التعديلات':'تم حفظ الطلب');
     const savedId = editing ? editing.id : orderData.id;
     if(document.getElementById('orderDrawer')){ closeOrderDrawer(true); editingOrderId=null; render(); }
@@ -1796,6 +1797,38 @@ function renderOrderForm(sub){
    ══════════════════════════════════════════════════════════════ */
 const WZ_DRAFT_KEY = 'order_draft_v1';
 function clearOrderDraft(){ try{ localStorage.removeItem(WZ_DRAFT_KEY); }catch(e){} }
+/* ══ المسودات المحفوظة: «حفظ كمسودة» يحفظها في النظام (تظهر في صفحة الطلبات وعلى كل الأجهزة) ══ */
+async function removeSavedDraft(id, silent){
+  const before = (state.orderDrafts||[]).length;
+  state.orderDrafts = (state.orderDrafts||[]).filter(d=>d.id!==id);
+  if(state.orderDrafts.length!==before){ await saveState(); if(!silent) toast('حُذفت المسودة'); }
+}
+function openSavedDraft(id){
+  const d = (state.orderDrafts||[]).find(x=>x.id===id); if(!d) return;
+  try{ closeModal(); }catch(e){}
+  window.__openDraft = d; window.__wzLeft = true; editingOrderId = null; currentPage = 'newOrder'; render();
+}
+function draftsListHtml(){
+  const L = (state.orderDrafts||[]).slice().sort((a,b)=>b.t-a.t);
+  if(!L.length) return `<div class="empty-state">لا توجد مسودات محفوظة. في «طلب فعالية جديد» اضغط «حفظ كمسودة» لتظهر هنا.</div>`;
+  const fT = t=>`${fmtDate(dateToISO(new Date(t)))} — ${new Date(t).toLocaleTimeString('ar-QA-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}`;
+  return `<div class="dr-list">${L.map(d=>{ const v = (d.snap&&d.snap.vals)||{};
+      const sc = (state.schools||[]).find(x=>x.id===v.f_school);
+      return `<div class="dr-row"><div class="dr-ic">${icon('save2',18)}</div>
+        <div class="dr-b"><b>${escapeHtml(v.f_title||'طلب بلا عنوان')}</b>
+          <span>${[sc?sc.name:'', v.f_date?fmtDate(v.f_date):'', `المرحلة ${(d.step||0)+1}`].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+          <small>حُفظت ${escapeHtml(fT(d.t))}${d.byName?` · بواسطة ${escapeHtml(d.byName)}`:''}</small></div>
+        <div class="dr-a"><button type="button" class="pk-btn pri sm" onclick="openSavedDraft('${d.id}')">${icon('edit',14)} متابعة</button>
+          <button type="button" class="pk-btn sm" onclick="if(confirm('حذف هذه المسودة نهائيًا؟')) removeSavedDraft('${d.id}').then(()=>{ const b=document.getElementById('drBody'); if(b) b.innerHTML=draftsListHtml(); render(); })" title="حذف المسودة" aria-label="حذف المسودة">${icon('trash',14)}</button></div></div>`; }).join('')}</div>`;
+}
+function openDraftsModal(){
+  openModal(`المسودات المحفوظة (${(state.orderDrafts||[]).length})`, [], ()=>{});
+  setTimeout(()=>{ const fc = document.getElementById('modalFields'); if(!fc) return; fc.style.display='block';
+    fc.innerHTML = `<div id="drBody">${draftsListHtml()}</div>`;
+    const sv = document.getElementById('modalSave'); if(sv) sv.textContent = 'إغلاق';
+    const cc = document.getElementById('modalCancel'); if(cc) cc.style.display = 'none';
+    const mb = document.getElementById('modalBox'); if(mb) mb.style.maxWidth = '720px'; }, 0);
+}
 function wizardizeOrderForm(sub, editing){
   if(!sub || sub.id!=='orderSubContent' || !document.getElementById('f_title')) return;
   const $ = id=>document.getElementById(id);
@@ -2159,7 +2192,7 @@ function wizardizeOrderForm(sub, editing){
   };
   $('wzCancel').onclick = ()=>{
     if(editing){ editingOrderId=null; currentPage='ordersList'; render(); return; }
-    if(!confirm('إلغاء الطلب؟ سيتم مسح البيانات المُدخلة والمسودة المحفوظة.')) return;
+    if(!confirm(window.__draftId ? 'إغلاق الطلب؟ تبقى المسودة المحفوظة في «المسودات» بآخر حفظ لها.' : 'إلغاء الطلب؟ سيتم مسح البيانات المُدخلة غير المحفوظة.')) return;
     clearOrderDraft(); window.__wzLeft = true; editingOrderId=null; currentPage='ordersList'; render();
   };
 
@@ -2180,7 +2213,12 @@ function wizardizeOrderForm(sub, editing){
     try{ localStorage.setItem(WZ_DRAFT_KEY, JSON.stringify({t, step:window.__wzStep||0, snap})); }
     catch(e){ if(manual) toast('تعذّر حفظ المسودة على هذا الجهاز'); return; }
     setSaveSt(`${manual?'تم حفظ المسودة':'حُفظ تلقائيًا'} — آخر حفظ ${fmtT(t)}`, true);
-    if(manual) toast('تم حفظ المسودة على هذا الجهاز');
+    if(manual){
+      window.__draftId = window.__draftId || uid();
+      const rec = { id:window.__draftId, t, step:window.__wzStep||0, snap, by:(currentUser&&currentUser.username)||'', byName:(typeof curUserName==='function'?curUserName():'') };
+      state.orderDrafts = (state.orderDrafts||[]).filter(d=>d.id!==rec.id).concat([rec]);
+      saveState().then(()=>toast('حُفظت المسودة — تجدها في صفحة الطلبات ← «المسودات»')).catch(()=>toast('تعذّر حفظ المسودة في النظام — بقيت محفوظة على هذا الجهاز'));
+    }
   }
   if(editing) setSaveSt('التعديلات تُحفظ عند الضغط على «حفظ التعديلات»');
   else setSaveSt('الحفظ التلقائي مفعّل — يبدأ مع أول إدخال');
@@ -2190,8 +2228,18 @@ function wizardizeOrderForm(sub, editing){
     REQ.forEach((rs,i)=>rs.forEach(r=>{ const el = r[0][0]!=='@' && $(r[0]); if(el && el.classList.contains('wz-err') && ok(r)) el.classList.remove('wz-err'); })); };
   sub.addEventListener('input', onEdit); sub.addEventListener('change', onEdit);
   sub.addEventListener('click', e=>{ if(e.target.closest('#trainerChipList, #adminReqList, #resChecks')) setTimeout(onEdit, 30); });
+  if(fresh && !editing) window.__draftId = null;
+  /* فتح مسودة محفوظة من صفحة الطلبات */
+  if(!editing && window.__openDraft){
+    const d = window.__openDraft; window.__openDraft = null; window.__draftId = d.id;
+    restoreOrderForm(d.snap);
+    setTimeout(()=>{
+      if(d.snap.rep && $('f_repeat')){ $('f_repeat').checked = !!d.snap.rep.on; if($('f_repUntil')) $('f_repUntil').value = d.snap.rep.until||''; $('f_repeat').dispatchEvent(new Event('change')); }
+      if(d.snap.notesOn && $('notesToggle')){ $('notesToggle').checked = true; $('notesToggle').dispatchEvent(new Event('change')); }
+      go(d.step||0); setSaveSt('مسودة محفوظة — اضغط «حفظ كمسودة» لتحديثها', true); toast('فُتحت المسودة'); }, 60);
+  }
   /* عرض استرجاع مسودة سابقة عند فتح طلب جديد */
-  if(!editing && fresh){
+  else if(!editing && fresh){
     let d = null; try{ d = JSON.parse(localStorage.getItem(WZ_DRAFT_KEY)||'null'); }catch(e){}
     if(d && d.snap){
       const bn = document.createElement('div'); bn.className = 'wz-draft-bn';
