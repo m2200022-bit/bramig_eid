@@ -987,6 +987,7 @@ function printOrderVoucher(id){
   const cx = isCancelledOrder(o), pp = !cx && o.status==='postponed';
   if(!cx && !pp){ toast('الطلب ليس ملغيًا ولا مؤجلًا'); return; }
   if(pp && typeof printPostponeVoucher==='function') return printPostponeVoucher(o.id);   /* بنفس شكل أمر التكليف */
+  if(cx && typeof printCancelVoucher==='function') return printCancelVoucher(o.id);      /* بنفس شكل نسخة الجهة الطالبة */
   const sc = state.schools.find(x=>x.id===o.schoolId);
   const sv = sc ? (sc.supervisors||[]).find(x=>x.id===o.supervisorId) : null;
   const trs = (o.trainerIds||[]).map(t=>{ const x=state.trainers.find(y=>y.id===t); return x?x.name:''; }).filter(Boolean).join('، ');

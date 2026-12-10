@@ -3361,12 +3361,12 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
   html += `<div class="ao" id="aoCard">
     <div class="ao-hd">
       <div class="ao-org"><div class="l1">${escapeHtml(ph.line1||'')}</div><div class="l2">${escapeHtml(ph.line2||'')}</div><div class="l3">${escapeHtml(ph.line3||'')}</div></div>
-      <div class="ao-ttl">${orn}<div><div class="t">${opts.ppVoucher?'سند تأجيل أمر تكليف':'أمر تكليف'}</div><div class="s">${opts.ppVoucher?'POSTPONEMENT NOTICE':'ASSIGNMENT ORDER'}</div></div>${orn}</div>
+      <div class="ao-ttl">${orn}<div><div class="t">${opts.ppVoucher?'سند تأجيل أمر تكليف':opts.cxVoucher?'سند إلغاء أمر تكليف':'أمر تكليف'}</div><div class="s">${opts.ppVoucher?'POSTPONEMENT NOTICE':opts.cxVoucher?'CANCELLATION NOTICE':'ASSIGNMENT ORDER'}</div></div>${orn}</div>
       <div class="ao-logo">${state.logo?`<img src="${safeImgSrc(state.logo)}" alt="">`:`${BRAND_MARK_SVG}<b style="font-size:11pt;">${escapeHtml(ph.line2||'')}</b>`}</div>
     </div>
     <div class="ao-bd">
       <div class="ao-main"><table class="ao-t"><tbody>${rows.map(r=>`<tr><td class="ic">${icon(r[0],16)}</td><td class="k">${escapeHtml(r[1])} :</td><td class="v">${r[2]}</td></tr>`).join('')}</tbody></table>
-      ${opts.ppVoucher ? ppCompareHtml(o) : (typeof amendPrintHtml==='function' ? amendPrintHtml(o) : '')}</div>
+      ${opts.ppVoucher ? ppCompareHtml(o) : opts.cxVoucher ? cxInfoHtml(o) : (typeof amendPrintHtml==='function' ? amendPrintHtml(o) : '')}</div>
       <aside class="ao-side">
         ${slogan?`<div class="ao-slogan">${sloganHtml}</div>`:'<div></div>'}
         <div class="ao-art">${ORDER_ART_SVG}</div>
@@ -3375,7 +3375,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     </div>
     ${contacts.length?`<div class="ao-ft">${contacts.map(c=>`<span>${icon(c[0],16)}<span class="${c[0]==='mapPin'?'':'ltr'}">${escapeHtml(c[1])}</span></span>`).join('')}</div>`:''}
   </div>
-  <div class="ao-printed">${opts.ppVoucher?'سند تأجيل — ':''}${escapeHtml(isAdminCopy?'نسخة الإدارة':'نسخة الجهة الطالبة')} — تمت الطباعة بتاريخ ${fmtDateRaw(todayStr())} الساعة ${timeStr}</div>
+  <div class="ao-printed">${opts.ppVoucher?'سند تأجيل — ':opts.cxVoucher?'سند إلغاء — ':''}${escapeHtml(isAdminCopy?'نسخة الإدارة':'نسخة الجهة الطالبة')} — تمت الطباعة بتاريخ ${fmtDateRaw(todayStr())} الساعة ${timeStr}</div>
   <script>(function(){ function fit(){ var c=document.getElementById('aoCard'); if(!c) return;
       var avail = 196*96/25.4, h = c.offsetHeight + 20;
       if(h > avail){ document.body.style.zoom = (avail/h).toFixed(3); } }
@@ -3405,6 +3405,20 @@ function ppCompareHtml(o){
       <div class="col new"><div class="hd">الموعد الجديد</div><div class="cl"><span>${dTxt(o.date, o.dateTo)}</span></div><div class="cl"><span>${tTxt(o.timeFrom,o.timeTo)}</span></div></div>
     </div>
     ${why?`<div class="ppc-why"><b>سبب التأجيل:</b> ${escapeHtml(why)}</div>`:''}`;
+}
+/* سند الإلغاء: تاريخ الإلغاء وسببه — بلا ذكر من ألغى */
+function cxInfoHtml(o){
+  const st = String(o.cancelledAt||''); const [d,t] = st.split(' ');
+  const when = d ? `${fmtDateRaw(d)}${t?` الساعة ${escapeHtml(t)}`:''}` : '';
+  return `<div class="ppc-why" style="border-color:#E8B4AE;background:#FDF1EF;color:#5E1F18;">
+    ${when?`<div><b>تاريخ الإلغاء:</b> ${when}</div>`:''}
+    <div><b>سبب الإلغاء:</b> ${escapeHtml(o.cancelReason||'—')}</div>
+    <div style="font-size:9pt;color:#7A5A55;margin-top:1mm;">يبقى الطلب محفوظًا في النظام برقمه وبياناته بحالة «ملغى»، ولا يُعاد استخدام رقمه.</div></div>`;
+}
+async function printCancelVoucher(id){
+  const o = state.orders.find(x=>x.id===id); if(!o) return;
+  const html = await buildOrderPrintDoc(o, {showAdminNote:false, cxVoucher:true}, 'نسخة الجهة الطالبة');
+  doPrintDoc(html, true, 'A4', `سند إلغاء - ${orderFileName(o)}`);
 }
 async function printPostponeVoucher(id){
   const o = state.orders.find(x=>x.id===id); if(!o) return;
