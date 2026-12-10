@@ -1398,9 +1398,13 @@ function renderOrderForm(sub){
       const okLevel = !levels.length || levels.includes(s.level||'');
       return okText && okLevel;
     });
+    /* عند البحث: الجهات المطابقة من أنواع أخرى تظهر أيضًا (حتى لا يقال «موجودة» ثم لا تظهر) */
+    const others = (nq && levels.length) ? (state.schools||[]).filter(s=>!matches.includes(s) && nz(`${s.name} ${s.level||''}`).includes(nq)) : [];
+    const op = s=>`<option value="${s.id}" data-level="${escapeHtml(s.level||'')}">${escapeHtml(s.name)}${s.level?` — ${escapeHtml(s.level)}`:''}</option>`;
     /* إعادة بناء الخيارات — إخفاء <option> لا يعمل على متصفحات الجوال */
-    sel.innerHTML = `<option value="">— اختر مكان المبادرة —</option>` +
-      matches.map(s=>`<option value="${s.id}" data-level="${escapeHtml(s.level||'')}">${escapeHtml(s.name)}${s.level?` — ${escapeHtml(s.level)}`:''}</option>`).join('');
+    sel.innerHTML = `<option value="">— اختر مكان المبادرة —</option>` + matches.map(op).join('')
+      + (others.length ? `<optgroup label="من أنواع جهات أخرى">${others.map(op).join('')}</optgroup>` : '');
+    if(nq && !matches.length && others.length===1 && !keep){ sel.value = others[0].id; sel.dispatchEvent(new Event('change',{bubbles:true})); }
     /* نُبقي الاختيار الحالي حتى لو خرج من نتيجة البحث */
     if(keep){
       if(!matches.some(s=>s.id===keep)){
@@ -1411,8 +1415,18 @@ function renderOrderForm(sub){
       sel.value = keep;
     }
     const cnt = document.getElementById('f_schoolCount');
-    if(cnt) cnt.textContent = nq ? `${matches.length} نتيجة` : '';
+    if(cnt) cnt.textContent = nq ? (others.length ? `${matches.length} نتيجة · ${others.length} من نوع آخر` : `${matches.length} نتيجة`) : '';
   }
+  /* اختيار جهة من نوع آخر يضبط «نوع الجهة» تلقائيًا ليطابقها */
+  document.getElementById('f_school').addEventListener('change', ()=>{
+    const sc = (state.schools||[]).find(x=>x.id===document.getElementById('f_school').value); if(!sc) return;
+    const ptB = document.getElementById('f_placeType'), ptT = document.getElementById('f_placeTypeTop');
+    const cur = ptB ? ptB.value : '';
+    if(!cur || levelsForPlaceType(cur).includes(sc.level||'')) return;
+    const opts = Array.from((ptT||ptB).options).map(o=>o.value).filter(Boolean);
+    const fit = opts.find(t=>levelsForPlaceType(t).includes(sc.level||''));
+    if(fit){ if(ptB) ptB.value = fit; if(ptT) ptT.value = fit; }
+  });
   document.getElementById('f_schoolSearch').addEventListener('input', filterSchoolOptions);
   /* مزامنة نسختَي "مكان التنفيذ" — التعديل في أيٍّ منهما ينعكس على الآخر */
   const ptTop = document.getElementById('f_placeTypeTop');
@@ -2760,10 +2774,18 @@ function quickAddSchool(presetLevel){
       // الاسم المتشابه قد يكون جهة مختلفة فعلًا (فرع/منطقة أخرى) — نسمح بالإضافة بعد تأكيد صريح
       const exact = normalizeSchoolName(dup.name)===normalizeSchoolName(v.name);
       const ok = confirm(
-        (exact ? `⚠️ توجد جهة بنفس الاسم تمامًا:\n"${dup.name}"`
-               : `⚠️ توجد جهة باسم مشابه:\n"${dup.name}"\n\nقد تكون جهة مختلفة (فرع أو منطقة أخرى).`)
-        + `\n\nهل تريد إضافة "${v.name}" كجهة مستقلة على أي حال؟`);
-      if(!ok) return false;
+        (exact ? `⚠️ توجد جهة بنفس الاسم تمامًا:\n"${dup.name}"${dup.level?` — النوع/المرحلة: ${dup.level}`:''}`
+               : `⚠️ توجد جهة باسم مشابه:\n"${dup.name}"${dup.level?` — النوع/المرحلة: ${dup.level}`:''}\n\nقد تكون جهة مختلفة (فرع أو منطقة أخرى).`)
+        + `\n\n• «موافق»: إضافة "${v.name}" كجهة مستقلة.\n• «إلغاء»: اختيار الجهة الموجودة مباشرة في الطلب.`);
+      if(!ok){
+        try{ closeModal(); }catch(e){}
+        setTimeout(()=>{ const q=document.getElementById('f_schoolSearch'); if(q){ q.value=''; q.dispatchEvent(new Event('input')); }
+          const s=document.getElementById('f_school'); if(s){
+            if(!Array.from(s.options).some(o=>o.value===dup.id)) s.insertAdjacentHTML('beforeend', `<option value="${dup.id}">${escapeHtml(dup.name)}${dup.level?` — ${escapeHtml(dup.level)}`:''}</option>`);
+            s.value = dup.id; s.dispatchEvent(new Event('change',{bubbles:true})); }
+          toast('اختيرت الجهة الموجودة: '+dup.name); }, 50);
+        return;
+      }
     }
     const item={id:uid(), name:v.name, level:v.level, email:v.email||'', supervisors:[]};
     state.schools.push(item); await saveState(); renderKeepForm();
