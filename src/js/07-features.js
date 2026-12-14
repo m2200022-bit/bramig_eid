@@ -954,7 +954,10 @@ function openTrainerGroup(){
         rows: rows.map(r=>[fmtDate(r.d), escapeHtml(dayNameOf(r.d)), ...r.st.map(pc), `${r.free} / ${ids.length}`])
       }), false, 'A4');
     };
-    box.querySelector('#grp_pub').onclick = ()=>printIt(false);
+    box.querySelector('#grp_pub').onclick = ()=>{
+      const rows = window.__grpRows||[]; if(!rows.length||!ids.length){ toast('لا توجد بيانات للطباعة'); return; }
+      doPrintDoc(buildAvailSheet(G.F, G.T, ids, rows, tName), false, 'A4', `كشف إتاحة مقدّمي المبادرات ${fmtDateRaw(G.F).replace(/\//g,'-')} إلى ${fmtDateRaw(G.T).replace(/\//g,'-')}`);
+    };
     box.querySelector('#grp_int').onclick = ()=>printIt(true);
     box.querySelector('#grp_xls').onclick = ()=>{
       const rows = window.__grpRows||[]; if(!rows.length){ toast('لا توجد بيانات'); return; }

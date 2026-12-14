@@ -2852,7 +2852,12 @@ function doPrintDoc(htmlStr, landscape, pageSize, fileName){
   /* عرض المعاينة يساوي عرض ورقة A4 (بعد الهوامش) ليكون الناتج المطبوع مطابقًا لما يُعرض */
   const pageW = landscape ? '297mm' : '210mm';
   const contentW = landscape ? '289mm' : '202mm';   // A4 ناقص هامشَي 4mm
-  const pCSS = '@page{size:'+pageSize+' '+(landscape?'landscape':'portrait')+';margin:4mm}'
+  const idp = htmlStr.indexOf('<!--IDP-->') >= 0;      /* هوية الكشوفات: هوامش 9mm 0 11mm وترقيم الصفحات، بلا رابط الصفحة */
+  const pCSS = idp
+    ? '@page{size:'+pageSize+' '+(landscape?'landscape':'portrait')+';margin:9mm 0 11mm;@top-center{content:""}@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:Tajawal,Arial;font-size:9px;color:#6F5A62}}'
+      + '.doc{width:'+pageW+';max-width:none;box-sizing:border-box;margin:0 auto;}'
+      + '@media print{body{padding:0!important;margin:0!important;background:#fff!important}.doc{width:'+pageW+';max-width:none;box-shadow:none!important;border:0!important}}'
+    : '@page{size:'+pageSize+' '+(landscape?'landscape':'portrait')+';margin:4mm}'
     + 'body{width:100%;max-width:100%;}'
     + '.doc{width:'+contentW+';max-width:'+contentW+';}'
     + '@media print{body{width:auto;padding:0;display:block}.no-print{display:none!important}.doc{width:'+contentW+';max-width:'+contentW+';margin:0 auto;box-shadow:none}}';
