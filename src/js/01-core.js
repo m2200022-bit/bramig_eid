@@ -768,7 +768,7 @@ function cardifyTables(root){
   const sel = '#ord_listResult table, #reportContent table, .audit-tbl, .tg-tbl';
   const tables = (root.matches && root.matches(sel)) ? [root] : Array.from(root.querySelectorAll(sel));
   tables.forEach(t=>{
-    if(t.closest('.oc-grid') || t.classList.contains('form-table')) return;
+    if(t.closest('.oc-grid') || t.classList.contains('form-table') || t.classList.contains('srx-t')) return;
     const ths = Array.from(t.querySelectorAll('thead th')).map(th=>th.textContent.trim());
     if(!ths.length || ths.length > 14) return;
     t.classList.add('m-cards');

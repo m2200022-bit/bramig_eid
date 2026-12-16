@@ -2522,16 +2522,9 @@ function renderReportsPage(c){
       return {groups, from, to};
     }
     document.getElementById('rp_go2').onclick=()=>{
-      const {groups} = gen();
-      const box = document.getElementById('rp_result2');
-      box.innerHTML = groups.length ? groups.map(({school,list})=>`
-        <h3 style="font-family:var(--font-head);color:var(--maroon-800);margin:14px 0 8px;">
-          ${escapeHtml(school.name)} <span class="badge">${list.length} ${eventWord(list.length)}</span>
-          ${supsOf(school,list)?`<span class="sup-inline">${icon('users',13)} ${escapeHtml(supsOf(school,list))}</span>`:''}
-        </h3>
-        ${repTableHtml(columns.map(cellHtml), list.map(o=>rowOf(o).map(cellHtml)))}
-        `).join('') : `<div class="empty-state">لا توجد فعاليات ضمن هذا الاختيار</div>`;
-      enhanceReportTable(box);
+      const {groups, from, to} = gen();
+      /* التصميم المعتمد لتقرير المدرسة (16-school-report.js) */
+      document.getElementById('rp_result2').innerHTML = schoolReportHtml(groups, from, to);
     };
     document.getElementById('rp_excel2').onclick=()=>{
       const {groups, from, to} = gen();
@@ -2541,25 +2534,9 @@ function renderReportsPage(c){
     };
     function printIt(){
       const {groups, from, to} = gen();
-      const extraHtml = groups.map(({school,list})=>`
-        <div class="sec-t">${escapeHtml(school.name)} (${list.length} ${eventWord(list.length)})${
-          supsOf(school,list)?` — المشرف: ${escapeHtml(supsOf(school,list))}`:''}</div>
-        ${repTableHtml(columns.map(cellHtml), list.map(o=>rowOf(o).map(cellHtml)))}
-        `).join('');
-      doPrintDoc(buildReportDoc({
-        titleAr:'تقرير فعاليات مدرسة خلال فترة', subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
-        tableClass:'sch-tbl',
-        kpis:(function(){
-          const all = groups.flatMap(g=>g.list);
-          return [
-            {v:all.length, l:'📋 إجمالي الفعاليات'},
-            (function(){ const d=all.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0); return {v:d, l:'🗓️ المدة ('+dayWord(d)+')'}; })(),
-            {v:Math.round(all.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10, l:'⏱️ عدد الساعات'},
-            {v:all.reduce((s,o)=>s+(Number(o.participantsCount)||0),0), l:'👥 المستهدفون'},
-          ];
-        })(),
-        extraHtml
-      }), true, 'A4');
+      if(!groups.length){ toast('لا توجد فعاليات ضمن هذا الاختيار'); return; }
+      doPrintDoc(buildSchoolReportDoc(groups, from, to), false, 'A4',
+        'تقرير فعاليات مدرسة '+(groups.length===1?groups[0].school.name+' ':'')+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
     }
     document.getElementById('rp_print2').onclick=printIt;
     document.getElementById('rp_pdf2').onclick=printIt;

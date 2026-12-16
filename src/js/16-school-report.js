@@ -1,0 +1,132 @@
+/* ══════════════════════════════════════════════════════════════════
+   تقرير فعاليات مدرسة خلال فترة — التصميم المعتمد (بطاقات المدارس)
+   • عنوان كبير + «خلال فترة» + كبسولة الفترة
+   • أربع بطاقات مؤشرات بأيقونات دائرية (كحلي/عنابي)
+   • لكل مدرسة: شريط كحلي بأيقونة مبنى عنابية، المشرف، وشارة عدد الفعاليات
+   • جدول: # | الفعالية | التاريخ | الوقت | مقدم الفعالية
+   يُستخدم في العرض على الشاشة وفي الطباعة (A4 عمودية) — البيانات نفسها دون تغيير
+   ══════════════════════════════════════════════════════════════════ */
+const SRX = { nv:'#13254B', nv2:'#1C3263', m:'#7A1F36', m2:'#5E1628', g:'#C49A5A', ln:'#E3E7EE', hd:'#EEF1F6', tx:'#1B2337', mu:'#5B6478' };
+const SRX_IC = {
+  school:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v4.2"/><path d="M12 2.5h4.2l-1.2 1.4 1.2 1.4H12"/><path d="M2.5 21.5h19"/><path d="M4 21.5V11.5l8-4.8 8 4.8v10"/><path d="M10 21.5v-4.2h4v4.2"/><path d="M7 12.5h2M15 12.5h2M7 16h2M15 16h2M11 12.5h2"/></svg>',
+  user:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.6" r="4.3"/><path d="M3.6 21.4c0-4.7 3.8-7.6 8.4-7.6s8.4 2.9 8.4 7.6z"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 13h1.5M11.3 13h1.5M15 13h1.5M7.5 16.5h1.5M11.3 16.5h1.5M15 16.5h1.5"/></svg>',
+  flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21.5V3.5"/><path d="M5.5 4c4-2 7 2 13 0v9c-6 2-9-2-13 0" fill="currentColor"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.4 2.2"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="3.4"/><path d="M5.8 19.5c0-3.7 2.8-6 6.2-6s6.2 2.3 6.2 6z"/><circle cx="5.2" cy="9.2" r="2.4"/><path d="M.8 18c0-2.6 1.9-4.3 4.4-4.3.8 0 1.5.2 2.1.5-1.3 1.3-2 3-2.1 3.8z"/><circle cx="18.8" cy="9.2" r="2.4"/><path d="M23.2 18c0-2.6-1.9-4.3-4.4-4.3-.8 0-1.5.2-2.1.5 1.3 1.3 2 3 2.1 3.8z"/></svg>'
+};
+const SRX_CSS = `
+.srx{font-family:'Lusail','Tajawal',Arial,sans-serif;color:${SRX.tx};direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.srx *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.srx-top{position:relative;text-align:center;padding:14px 0 4px;}
+.srx-top:before,.srx-top:after{content:"";position:absolute;top:0;height:3px;width:26%;border-radius:2px;}
+.srx-top:before{left:0;background:${SRX.nv};} .srx-top:after{right:0;background:${SRX.m};}
+.srx-h1{margin:0;font-family:'Tajawal',Arial;font-weight:800;font-size:30px;color:${SRX.nv};line-height:1.25;}
+.srx-h2{display:flex;align-items:center;justify-content:center;gap:14px;font-family:'Tajawal',Arial;font-size:17px;color:${SRX.nv2};margin:2px 0 10px;font-weight:500;}
+.srx-h2:before,.srx-h2:after{content:"";height:1px;width:110px;background:#B8C0CE;}
+.srx-per{display:inline-flex;align-items:center;gap:10px;border:1px solid #C9D0DC;background:#F3F5F9;border-radius:12px;padding:6px 8px 6px 18px;font-family:'Tajawal',Arial;font-size:15px;font-weight:700;color:${SRX.nv};}
+.srx-per .ic{width:32px;height:32px;border-radius:50%;background:${SRX.nv};color:#fff;display:flex;align-items:center;justify-content:center;}
+.srx-per .ic svg{width:17px;height:17px;} .srx-per span{font-weight:500;color:${SRX.nv2};}
+.srx-kp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 14px;}
+.srx-k{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid ${SRX.ln};border-radius:12px;padding:10px 12px;box-shadow:0 2px 6px rgba(19,37,75,.06);}
+.srx-k .ic{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 4px ${SRX.ln};}
+.srx-k .ic svg{width:24px;height:24px;} .srx-k.n .ic{background:${SRX.nv};} .srx-k.m .ic{background:${SRX.m};}
+.srx-k .tx{flex:1;text-align:center;border-inline-start:1px solid ${SRX.ln};padding-inline-start:8px;min-width:0;}
+.srx-k b{display:block;font-family:'Tajawal',Arial;font-weight:800;font-size:25px;color:${SRX.nv};line-height:1.1;}
+.srx-k small{display:block;font-family:'Tajawal',Arial;font-size:12px;color:${SRX.mu};margin-top:2px;}
+.srx-s{border:1px solid ${SRX.ln};border-radius:12px;overflow:hidden;margin:0 0 12px;background:#fff;break-inside:avoid;page-break-inside:avoid;box-shadow:0 2px 6px rgba(19,37,75,.05);}
+.srx-sh{display:flex;align-items:stretch;background:${SRX.nv};color:#fff;min-height:50px;}
+.srx-sh .ic{flex:none;width:58px;background:linear-gradient(160deg,${SRX.m},${SRX.m2});display:flex;align-items:center;justify-content:center;color:#fff;border-bottom-left-radius:14px;box-shadow:inset -2px 0 0 ${SRX.g};}
+.srx-sh .ic svg{width:30px;height:30px;}
+.srx-sh .nm{flex:1;min-width:0;padding:7px 12px;display:flex;flex-direction:column;justify-content:center;}
+.srx-sh .nm b{font-family:'Tajawal',Arial;font-weight:800;font-size:17px;line-height:1.3;}
+.srx-sh .sp{display:flex;align-items:center;gap:5px;font-size:12px;margin-top:2px;color:#E9ECF3;}
+.srx-sh .sp svg{width:13px;height:13px;color:${SRX.g};flex:none;} .srx-sh .sp em{font-style:normal;color:${SRX.g};font-weight:700;}
+.srx-sh .bd{align-self:center;margin-inline-end:12px;flex:none;background:${SRX.m};border:1.5px solid #E7B9C3;color:#fff;border-radius:999px;padding:3px 14px;font-family:'Tajawal',Arial;font-weight:700;font-size:13px;white-space:nowrap;}
+.srx-t{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;}
+.srx-t thead{display:table-header-group;}
+.srx-t th{background:${SRX.hd};color:${SRX.nv};font-family:'Tajawal',Arial;font-weight:700;padding:6px 6px;text-align:center;border-bottom:1px solid ${SRX.ln};position:relative;}
+.srx-t th+th:after,.srx-t td+td:after{content:"";position:absolute;right:0;top:22%;bottom:22%;width:1px;background:#D6DBE4;}
+.srx-t td{padding:6px 6px;text-align:center;border-bottom:1px solid #EEF0F4;position:relative;vertical-align:middle;}
+.srx-t tr{break-inside:avoid;page-break-inside:avoid;}
+.srx-t tbody tr:nth-child(even) td{background:#FAFAF8;} .srx-t tbody tr:last-child td{border-bottom:0;}
+.srx-t .no{display:inline-block;min-width:44px;background:${SRX.hd};color:${SRX.nv};font-family:'Tajawal',Arial;font-weight:800;font-size:14px;border-radius:8px;padding:2px 6px;}
+.srx-t .ti{font-weight:700;color:${SRX.tx};font-size:13px;} .srx-t .vn{display:block;font-size:10.5px;color:${SRX.mu};font-weight:400;}
+.srx-t .dt,.srx-t .tm{white-space:nowrap;font-family:'Tajawal',Arial;font-weight:500;}
+.srx-t .dt{display:inline-flex;align-items:center;gap:6px;} .srx-t .dt svg{width:15px;height:15px;color:#8A93A6;flex:none;}
+.srx-t .dt2{display:flex;flex-direction:column;gap:1px;font-size:11.5px;} .srx-t .dt2 i{font-style:normal;color:${SRX.mu};font-size:10px;}
+.srx-t .tr{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.srx-t .tr span{display:inline-flex;align-items:center;gap:6px;font-weight:500;} .srx-t .tr svg{width:15px;height:15px;color:${SRX.g};flex:none;}
+.srx-t .tr u{text-decoration:none;color:${SRX.mu};font-size:10.5px;}
+.srx-t col.c1{width:13%} .srx-t col.c2{width:25%} .srx-t col.c3{width:18%} .srx-t col.c4{width:17%} .srx-t col.c5{width:27%}
+.srx-empty{text-align:center;color:${SRX.mu};padding:30px;border:1px dashed ${SRX.ln};border-radius:12px;}
+@media (max-width:640px){
+  .srx-kp{grid-template-columns:repeat(2,1fr);} .srx-h1{font-size:23px;} .srx-h2:before,.srx-h2:after{width:50px;}
+  .srx-wrap{overflow-x:auto;} .srx-t{min-width:560px;}
+}`;
+function srxPlural(n){ n=Number(n)||0; return n===2 ? 'فعاليتان' : n+' '+eventWord(n); }
+function srxTime(o){
+  if(!o.timeFrom && !o.timeTo) return '—';
+  return `<span class="tm"><bdi dir="ltr">${escapeHtml(o.timeFrom||'')}</bdi> إلى <bdi dir="ltr">${escapeHtml(o.timeTo||'')}</bdi></span>`;
+}
+function srxDate(o){
+  const s = fmtDate(o.date), e = fmtDate(typeof orderEnd==='function' ? orderEnd(o) : (o.dateTo||o.date));
+  if(!o.date) return '—';
+  if(!e || e===s) return `<span class="dt">${SRX_IC.cal}<bdi dir="ltr">${s}</bdi></span>`;
+  return `<span class="dt">${SRX_IC.cal}<span class="dt2"><span><i>من</i> <bdi dir="ltr">${s}</bdi></span><span><i>إلى</i> <bdi dir="ltr">${e}</bdi></span></span></span>`;
+}
+function srxTrainers(o){
+  const list=(o.trainerIds||[]).map(id=>state.trainers.find(t=>t.id===id)).filter(Boolean);
+  if(!list.length) return '—';
+  return `<span class="tr">${list.map(t=>`<span>${SRX_IC.user}${escapeHtml(t.name)}${t.phone?` <u><bdi dir="ltr">${escapeHtml(t.phone)}</bdi></u>`:''}</span>`).join('')}</span>`;
+}
+function srxSups(school, list){
+  const ids = [...new Set(list.map(o=>o.supervisorId).filter(Boolean))];
+  return ids.map(id=>(school.supervisors||[]).find(x=>x.id===id)).filter(Boolean)
+    .map(s=>escapeHtml(s.name)+(s.phone?` <bdi dir="ltr">${escapeHtml(s.phone)}</bdi>`:'')).join(' · ');
+}
+/* groups: [{school, list}] كما يحسبها تقرير المدرسة */
+function schoolReportHtml(groups, from, to){
+  const all = groups.flatMap(g=>g.list);
+  const days = all.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0);
+  const hrs = Math.round(all.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10;
+  const ppl = all.reduce((s,o)=>s+(Number(o.participantsCount)||0),0);
+  const k = (cls, ic, v, l) => `<div class="srx-k ${cls}"><div class="ic">${ic}</div><div class="tx"><b>${v}</b><small>${l}</small></div></div>`;
+  const sections = groups.map(({school,list})=>{
+    const sp = srxSups(school, list);
+    return `<section class="srx-s">
+      <div class="srx-sh"><div class="ic">${SRX_IC.school}</div>
+        <div class="nm"><b>${escapeHtml(school.name)}</b>${sp?`<div class="sp">${SRX_IC.user}<em>المشرف:</em> ${sp}</div>`:''}</div>
+        <span class="bd">${srxPlural(list.length)}</span></div>
+      <div class="srx-wrap"><table class="srx-t"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
+        <thead><tr><th>#</th><th>الفعالية</th><th>التاريخ</th><th>الوقت</th><th>مقدم الفعالية</th></tr></thead>
+        <tbody>${list.map(o=>`<tr>
+          <td><span class="no">${escapeHtml(String(o.serial||'—'))}</span></td>
+          <td><span class="ti">${escapeHtml(o.title||'')}</span>${o.venue?`<span class="vn">مكان التنفيذ: ${escapeHtml(String(o.venue))}</span>`:''}</td>
+          <td>${srxDate(o)}</td><td>${srxTime(o)}</td><td>${srxTrainers(o)}</td></tr>`).join('')}</tbody>
+      </table></div></section>`;
+  }).join('');
+  return `<div class="srx">
+    <div class="srx-top"><h1 class="srx-h1">تقرير فعاليات مدرسة</h1><div class="srx-h2">خلال فترة</div>
+      <div class="srx-per"><span class="ic">${SRX_IC.cal}</span><span>الفترة:</span><bdi dir="ltr">${from?fmtDate(from):'—'}</bdi> إلى <bdi dir="ltr">${to?fmtDate(to):'—'}</bdi></div></div>
+    <div class="srx-kp">
+      ${k('n', SRX_IC.flag, all.length, 'إجمالي الفعاليات')}
+      ${k('m', SRX_IC.cal, days, 'المدة ('+(typeof dayWord==='function'?dayWord(days):'يوماً')+')')}
+      ${k('n', SRX_IC.clock, hrs, 'عدد الساعات')}
+      ${k('m', SRX_IC.users, ppl, 'المستهدفون')}
+    </div>
+    ${sections || '<div class="srx-empty">لا توجد فعاليات ضمن هذا الاختيار</div>'}
+  </div>`;
+}
+function buildSchoolReportDoc(groups, from, to){
+  const css = `<style>${SRX_CSS}
+    body{margin:0;background:#F4F5F8;}
+    .doc{background:#fff;padding:8mm 10mm 6mm;margin:0 auto;}
+    .idf{margin-top:12px;}
+    @page{size:A4 portrait;margin:9mm 0 11mm;@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:'Tajawal',Arial;font-size:9px;color:#5B6478;}@top-center{content:"";}}
+    @media print{body{background:#fff;} .doc{padding:0 10mm;} .srx-k,.srx-s{box-shadow:none;}}
+  </style>`;
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير فعاليات مدرسة خلال فترة</title>${ID_FONTS}${ID_CSS}${css}${IDP_MARK}</head>
+  <body><div class="doc">${schoolReportHtml(groups, from, to)}${idFooterHtml(false)}</div>${ID_FIT_SCRIPT}</body></html>`;
+}
+(function(){ if(document.getElementById('srx-css')) return; const s=document.createElement('style'); s.id='srx-css'; s.textContent=SRX_CSS; document.head.appendChild(s); })();
