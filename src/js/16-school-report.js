@@ -18,7 +18,19 @@ const SRX_IC = {
 const SRX_CSS = `
 .srx{font-family:'Lusail','Tajawal',Arial,sans-serif;color:${SRX.tx};direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .srx *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-.srx-top{position:relative;text-align:center;padding:14px 0 4px;}
+.srx-top{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:16px 4px 4px;}
+.srx-org{justify-self:start;text-align:center;font-family:'Tajawal',Arial;}
+.srx-org .l1{font-size:21px;font-weight:800;color:${SRX.m};line-height:1.25;} .srx-org .l2{font-size:13px;color:#3E3A40;line-height:1.5;}
+.srx-mid{text-align:center;} .srx-tt{display:flex;align-items:center;justify-content:center;gap:12px;}
+.srx-lg{justify-self:end;display:flex;flex-direction:column;align-items:center;gap:2px;color:${SRX.m};font-family:'Tajawal',Arial;}
+.srx-lg img{height:78px;max-width:170px;object-fit:contain;} .srx-lg svg{width:54px;height:54px;}
+.srx-lg b{font-size:13px;color:${SRX.m};} .srx-lg i{font-style:normal;font-size:10.5px;color:#9A7A45;font-weight:700;}
+.srx-ft{margin-top:14px;border:1px solid ${SRX.ln};border-radius:12px;background:#fff;overflow:hidden;break-inside:avoid;page-break-inside:avoid;}
+.srx-ct{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 18px;}
+.srx-ct span{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#2E1A21;}
+.srx-ct b{font-weight:700;unicode-bidi:isolate;} .srx-ct svg{width:17px;height:17px;stroke:${SRX.m};color:${SRX.m};flex:none;}
+.srx-pt{display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid ${SRX.ln};background:#F6F7FA;padding:5px 10px;font-family:'Tajawal',Arial;font-size:11px;color:${SRX.mu};}
+.srx-pt svg{width:13px;height:13px;}
 .srx-top:before,.srx-top:after{content:"";position:absolute;top:0;height:3px;width:26%;border-radius:2px;}
 .srx-top:before{left:0;background:${SRX.nv};} .srx-top:after{right:0;background:${SRX.m};}
 .srx-h1{margin:0;font-family:'Tajawal',Arial;font-weight:800;font-size:30px;color:${SRX.nv};line-height:1.25;}
@@ -61,7 +73,8 @@ const SRX_CSS = `
 .srx-t col.c1{width:13%} .srx-t col.c2{width:25%} .srx-t col.c3{width:18%} .srx-t col.c4{width:17%} .srx-t col.c5{width:27%}
 .srx-empty{text-align:center;color:${SRX.mu};padding:30px;border:1px dashed ${SRX.ln};border-radius:12px;}
 @media (max-width:640px){
-  .srx-kp{grid-template-columns:repeat(2,1fr);} .srx-h1{font-size:23px;} .srx-h2:before,.srx-h2:after{width:50px;}
+  .srx-top{grid-template-columns:1fr 1fr;} .srx-mid{grid-column:1/-1;grid-row:2;} .srx-org .l1{font-size:17px;} .srx-lg img{height:58px;}
+  .srx-ct{justify-content:center;} .srx-kp{grid-template-columns:repeat(2,1fr);} .srx-h1{font-size:23px;} .srx-h2:before,.srx-h2:after{width:50px;}
   .srx-wrap{overflow-x:auto;} .srx-t{min-width:560px;}
 }`;
 function srxPlural(n){ n=Number(n)||0; return n===2 ? 'فعاليتان' : n+' '+eventWord(n); }
@@ -86,7 +99,23 @@ function srxSups(school, list){
     .map(s=>escapeHtml(s.name)+(s.phone?` <bdi dir="ltr">${escapeHtml(s.phone)}</bdi>`:'')).join(' · ');
 }
 /* groups: [{school, list}] كما يحسبها تقرير المدرسة */
+function srxPh(){ return Object.assign({line1:'مؤسسة عيد الخيرية', line2:'مركز عيد الثقافي', line3:'قسم البرامج المجتمعية', email:'cultural@eidcharity.net', phone:'5560 7826', city:'الدوحة - قطر', web:'www.eidcharity.net'}, state.printHeader||{}); }
+const SRX_ORN = '<svg class="orn" width="26" height="16" viewBox="0 0 44 28" aria-hidden="true"><path d="M22 2 L25 11 L34 14 L25 17 L22 26 L19 17 L10 14 L19 11 Z" fill="#7A1F36"/><path d="M4 14 L7 11 L10 14 L7 17 Z M34 14 L37 11 L40 14 L37 17 Z" fill="#C49A5A"/></svg>';
+/* تذييل التقرير: الموقع · المدينة · الهاتف · البريد، ثم تاريخ الطباعة ووقتها */
+function srxFooterHtml(){
+  const ph = srxPh(), now = new Date();
+  const h = now.getHours(), t = `<bdi dir="ltr">${String(h%12||12).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</bdi> ${h<12?'صباحًا':'مساءً'}`;
+  const cs = [['globe',ph.web,1],['mapPin',ph.city,0],['phone',ph.phone,1],['mail',ph.email,1]].filter(c=>c[1]);
+  return `<footer class="srx-ft">
+    ${cs.length?`<div class="srx-ct">${cs.map(c=>`<span>${icon(c[0],16)}<b${c[2]?' dir="ltr"':''}>${escapeHtml(c[1])}</b></span>`).join('')}</div>`:''}
+    <div class="srx-pt">${icon('printer',13)} تاريخ الطباعة: <bdi dir="ltr">${fmtDateRaw(todayStr())}</bdi> · ${['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][now.getDay()]} · الساعة ${t}</div>
+  </footer>`;
+}
 function schoolReportHtml(groups, from, to){
+  const ph = srxPh();
+  const logo = state.logo && typeof safeImgSrc==='function' && safeImgSrc(state.logo)
+    ? `<img src="${safeImgSrc(state.logo)}" alt="">`
+    : `${BRAND_MARK_SVG}<b>${escapeHtml(ph.line2||'')}</b><i>Eid Cultural Center</i>`;
   const all = groups.flatMap(g=>g.list);
   const days = all.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0);
   const hrs = Math.round(all.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10;
@@ -107,8 +136,12 @@ function schoolReportHtml(groups, from, to){
       </table></div></section>`;
   }).join('');
   return `<div class="srx">
-    <div class="srx-top"><h1 class="srx-h1">تقرير فعاليات مدرسة</h1><div class="srx-h2">خلال فترة</div>
-      <div class="srx-per"><span class="ic">${SRX_IC.cal}</span><span>الفترة:</span><bdi dir="ltr">${from?fmtDate(from):'—'}</bdi> إلى <bdi dir="ltr">${to?fmtDate(to):'—'}</bdi></div></div>
+    <div class="srx-top">
+      <div class="srx-org"><div class="l1">${escapeHtml(ph.line1||'')}</div>${ph.line2?`<div class="l2">${escapeHtml(ph.line2)}</div>`:''}${ph.line3?`<div class="l2">${escapeHtml(ph.line3)}</div>`:''}</div>
+      <div class="srx-mid"><div class="srx-tt">${SRX_ORN}<h1 class="srx-h1">تقرير فعاليات مدرسة</h1>${SRX_ORN}</div><div class="srx-h2">خلال فترة</div>
+        <div class="srx-per"><span class="ic">${SRX_IC.cal}</span><span>الفترة:</span><bdi dir="ltr">${from?fmtDate(from):'—'}</bdi> إلى <bdi dir="ltr">${to?fmtDate(to):'—'}</bdi></div></div>
+      <div class="srx-lg">${logo}</div>
+    </div>
     <div class="srx-kp">
       ${k('n', SRX_IC.flag, all.length, 'إجمالي الفعاليات')}
       ${k('m', SRX_IC.cal, days, 'المدة ('+(typeof dayWord==='function'?dayWord(days):'يوماً')+')')}
@@ -116,6 +149,7 @@ function schoolReportHtml(groups, from, to){
       ${k('m', SRX_IC.users, ppl, 'المستهدفون')}
     </div>
     ${sections || '<div class="srx-empty">لا توجد فعاليات ضمن هذا الاختيار</div>'}
+    ${srxFooterHtml()}
   </div>`;
 }
 function buildSchoolReportDoc(groups, from, to){
@@ -127,6 +161,6 @@ function buildSchoolReportDoc(groups, from, to){
     @media print{body{background:#fff;} .doc{padding:0 10mm;} .srx-k,.srx-s{box-shadow:none;}}
   </style>`;
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير فعاليات مدرسة خلال فترة</title>${ID_FONTS}${ID_CSS}${css}${IDP_MARK}</head>
-  <body><div class="doc">${schoolReportHtml(groups, from, to)}${idFooterHtml(false)}</div>${ID_FIT_SCRIPT}</body></html>`;
+  <body><div class="doc">${schoolReportHtml(groups, from, to)}</div>${ID_FIT_SCRIPT}</body></html>`;
 }
 (function(){ if(document.getElementById('srx-css')) return; const s=document.createElement('style'); s.id='srx-css'; s.textContent=SRX_CSS; document.head.appendChild(s); })();
