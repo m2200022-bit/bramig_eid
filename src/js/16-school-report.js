@@ -20,7 +20,7 @@ const SRX_CSS = `
 .srx *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .srx-top{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:16px 4px 4px;}
 .srx-org{justify-self:start;text-align:center;font-family:'Tajawal',Arial;}
-.srx-org .l1{font-size:21px;font-weight:800;color:${SRX.m};line-height:1.25;} .srx-org .l2{font-size:13px;color:#3E3A40;line-height:1.5;}
+.srx-org .l1{white-space:nowrap;font-size:21px;font-weight:800;color:${SRX.m};line-height:1.25;} .srx-org .l2{font-size:13px;color:#3E3A40;line-height:1.5;}
 .srx-mid{text-align:center;} .srx-tt{display:flex;align-items:center;justify-content:center;gap:12px;}
 .srx-lg{justify-self:end;display:flex;flex-direction:column;align-items:center;gap:2px;color:${SRX.m};font-family:'Tajawal',Arial;}
 .srx-lg img{height:78px;max-width:170px;object-fit:contain;} .srx-lg svg{width:54px;height:54px;}
@@ -33,7 +33,7 @@ const SRX_CSS = `
 .srx-pt svg{width:13px;height:13px;}
 .srx-top:before,.srx-top:after{content:"";position:absolute;top:0;height:3px;width:26%;border-radius:2px;}
 .srx-top:before{left:0;background:${SRX.nv};} .srx-top:after{right:0;background:${SRX.m};}
-.srx-h1{margin:0;font-family:'Tajawal',Arial;font-weight:800;font-size:30px;color:${SRX.nv};line-height:1.25;}
+.srx-h1{margin:0!important;font-family:'Tajawal',Arial;font-weight:800;font-size:30px;color:${SRX.nv};line-height:1.25;}
 .srx-h2{display:flex;align-items:center;justify-content:center;gap:14px;font-family:'Tajawal',Arial;font-size:17px;color:${SRX.nv2};margin:2px 0 10px;font-weight:500;}
 .srx-h2:before,.srx-h2:after{content:"";height:1px;width:110px;background:#B8C0CE;}
 .srx-per{display:inline-flex;align-items:center;gap:10px;border:1px solid #C9D0DC;background:#F3F5F9;border-radius:12px;padding:6px 8px 6px 18px;font-family:'Tajawal',Arial;font-size:15px;font-weight:700;color:${SRX.nv};}
@@ -111,11 +111,29 @@ function srxFooterHtml(){
     <div class="srx-pt">${icon('printer',13)} تاريخ الطباعة: <bdi dir="ltr">${fmtDateRaw(todayStr())}</bdi> · ${['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][now.getDay()]} · الساعة ${t}</div>
   </footer>`;
 }
-function schoolReportHtml(groups, from, to){
+/* الترويسة الموحّدة: المؤسسة يمينًا، العنوان وسطًا، الشعار يسارًا */
+function srxHeaderHtml(title, sub, per){
   const ph = srxPh();
   const logo = state.logo && typeof safeImgSrc==='function' && safeImgSrc(state.logo)
     ? `<img src="${safeImgSrc(state.logo)}" alt="">`
     : `${BRAND_MARK_SVG}<b>${escapeHtml(ph.line2||'')}</b><i>Eid Cultural Center</i>`;
+  return `<div class="srx-top">
+      <div class="srx-org"><div class="l1">${escapeHtml(ph.line1||'')}</div>${ph.line2?`<div class="l2">${escapeHtml(ph.line2)}</div>`:''}${ph.line3?`<div class="l2">${escapeHtml(ph.line3)}</div>`:''}</div>
+      <div class="srx-mid"><div class="srx-tt">${SRX_ORN}<h1 class="srx-h1">${escapeHtml(title||'')}</h1>${SRX_ORN}</div>${sub?`<div class="srx-h2">${escapeHtml(sub)}</div>`:''}
+        ${per?`<div class="srx-per"><span class="ic">${SRX_IC.cal}</span><span>الفترة:</span><bdi dir="ltr">${escapeHtml(per[0])}</bdi> إلى <bdi dir="ltr">${escapeHtml(per[1])}</bdi></div>`:''}</div>
+      <div class="srx-lg">${logo}</div>
+    </div>`;
+}
+/* بطاقات المؤشرات بأيقونة تُختار من نص التسمية */
+function srxKpisHtml(kpis){
+  if(!kpis || !kpis.length) return '';
+  const pick = l => /ساع|وقت/.test(l)?SRX_IC.clock : /مستهدف|مستفيد|مشارك|طلاب|حضور/.test(l)?SRX_IC.users : /يوم|أيام|مدة|المدة|شهر|تاريخ/.test(l)?SRX_IC.cal
+    : /مقدّم|مقدم|مدرب|معلم|مشرف/.test(l)?SRX_IC.user : /مدرس|جه|مكان|مدارس/.test(l)?SRX_IC.school : SRX_IC.flag;
+  return `<div class="srx-kp" style="grid-template-columns:repeat(${Math.min(kpis.length,5)},1fr)">${kpis.map((k,i)=>{
+    const l = String(k.l).replace(/^((?:\p{Extended_Pictographic}|️|‍)+)\s*/u,'');
+    return `<div class="srx-k ${i%2?'m':'n'}"><div class="ic">${pick(l)}</div><div class="tx"><b>${escapeHtml(String(k.v))}</b><small>${escapeHtml(l)}</small></div></div>`; }).join('')}</div>`;
+}
+function schoolReportHtml(groups, from, to){
   const all = groups.flatMap(g=>g.list);
   const days = all.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0);
   const hrs = Math.round(all.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10;
@@ -136,12 +154,7 @@ function schoolReportHtml(groups, from, to){
       </table></div></section>`;
   }).join('');
   return `<div class="srx">
-    <div class="srx-top">
-      <div class="srx-org"><div class="l1">${escapeHtml(ph.line1||'')}</div>${ph.line2?`<div class="l2">${escapeHtml(ph.line2)}</div>`:''}${ph.line3?`<div class="l2">${escapeHtml(ph.line3)}</div>`:''}</div>
-      <div class="srx-mid"><div class="srx-tt">${SRX_ORN}<h1 class="srx-h1">تقرير فعاليات مدرسة</h1>${SRX_ORN}</div><div class="srx-h2">خلال فترة</div>
-        <div class="srx-per"><span class="ic">${SRX_IC.cal}</span><span>الفترة:</span><bdi dir="ltr">${from?fmtDate(from):'—'}</bdi> إلى <bdi dir="ltr">${to?fmtDate(to):'—'}</bdi></div></div>
-      <div class="srx-lg">${logo}</div>
-    </div>
+    ${srxHeaderHtml('تقرير فعاليات مدرسة', 'خلال فترة', [from?fmtDate(from):'—', to?fmtDate(to):'—'])}
     <div class="srx-kp">
       ${k('n', SRX_IC.flag, all.length, 'إجمالي الفعاليات')}
       ${k('m', SRX_IC.cal, days, 'المدة ('+(typeof dayWord==='function'?dayWord(days):'يوماً')+')')}
@@ -163,4 +176,53 @@ function buildSchoolReportDoc(groups, from, to){
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير فعاليات مدرسة خلال فترة</title>${ID_FONTS}${ID_CSS}${css}${IDP_MARK}</head>
   <body><div class="doc">${schoolReportHtml(groups, from, to)}</div>${ID_FIT_SCRIPT}</body></html>`;
 }
+/* ══ تطبيق التصميم نفسه على كل تقارير صفحة التقارير (buildReportDoc) ══ */
+const SRX_REP_CSS = `<style>
+  .rep-doc.v2{padding:0 9mm!important;}
+  .rep-doc .idh,.rep-doc .idk,.rep-doc .idf{display:none!important;}
+  .rep-doc .srx-h1{font-size:26px!important;color:${SRX.nv}!important;}
+  .rep-doc.v2 .srx table{border-collapse:separate!important;border-spacing:0!important;border:1px solid ${SRX.ln}!important;border-radius:10px;overflow:hidden;margin:0 0 12px!important;background:#fff;}
+  .rep-doc.v2 .srx table thead th{background:${SRX.hd}!important;color:${SRX.nv}!important;font-family:'Tajawal',Arial!important;font-weight:700!important;border:0!important;border-bottom:1px solid ${SRX.ln}!important;border-inline-start:1px solid #D6DBE4!important;border-radius:0!important;}
+  .rep-doc.v2 .srx table thead th{background-image:none!important;padding:2mm 1.5mm!important;vertical-align:middle!important;font-size:10.5pt!important;}
+  .rep-doc.v2 .srx th .th-ic{display:none!important;}
+  .rep-doc.v2 .srx table td{padding:1.8mm 2mm!important;color:${SRX.tx};}
+  .rep-doc.v2 .srx .sec-t + table{margin-top:0!important;}
+  .rep-doc.v2 .srx table thead th:first-child{border-inline-start:0!important;}
+  .rep-doc.v2 .srx table thead th svg{color:${SRX.m}!important;}
+  .rep-doc.v2 .srx table td{border:0!important;border-bottom:1px solid #EEF0F4!important;border-inline-start:1px solid #EEF0F4!important;}
+  .rep-doc.v2 .srx table td:first-child{border-inline-start:0!important;}
+  .rep-doc.v2 .srx table tbody tr:nth-child(even) td{background:#FAFAF8!important;}
+  .rep-doc.v2 .srx table tbody tr:last-child td{border-bottom:0!important;}
+  .rep-doc.v2 .srx table tfoot td,.rep-doc.v2 .srx table tr.tot td,.rep-doc.v2 .srx table tr.total td{background:${SRX.nv}!important;color:#fff!important;font-weight:700;}
+  .rep-doc.v2 .srx .sec-t{display:flex!important;align-items:center;gap:10px;background:${SRX.nv}!important;color:#fff!important;border:0!important;border-radius:10px 10px 0 0!important;
+    padding:0 0 0 12px!important;margin:14px 0 0!important;min-height:40px;font-family:'Tajawal',Arial!important;font-weight:800!important;font-size:15px!important;overflow:hidden;break-after:avoid;page-break-after:avoid;}
+  .rep-doc.v2 .srx .sec-t:before{content:"";flex:none;align-self:stretch;width:46px;background:linear-gradient(160deg,${SRX.m},${SRX.m2}) center/24px no-repeat;
+    background-image:url("data:image/svg+xml,${encodeURIComponent(SRX_IC.school.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor','#fff'))}"),linear-gradient(160deg,${SRX.m},${SRX.m2});background-size:24px,100%;background-position:center;background-repeat:no-repeat;
+    border-bottom-left-radius:12px;box-shadow:inset -2px 0 0 ${SRX.g};}
+  .rep-doc.v2 .srx .sec-t *{color:inherit!important;}
+  .rep-doc.v2 .srx .sec-t + table, .rep-doc.v2 .srx .sec-t + div > table:first-child{border-top-left-radius:0!important;border-top-right-radius:0!important;border-top:0!important;}
+  .rep-doc h2,.rep-doc h3{color:${SRX.nv};font-family:'Tajawal',Arial;}
+</style>`;
+(function(){
+  if(typeof buildReportDoc!=='function') return;
+  buildReportDoc = function(opts){
+    const theme = opts.theme || PRINT_THEME;
+    let html = printDocOpen(theme);
+    html = html.replace('</head>', ID_FONTS + REPORT_STYLES + REP_V2_CSS + ID_CSS + REP_ID_CSS + '<style>'+SRX_CSS+'</style>' + SRX_REP_CSS + IDP_MARK + '</head>');
+    html = html.replace('<div class="doc">', '<div class="doc rep-doc v2"><div class="srx">');
+    const per = idPeriodFrom(opts.subtitle);
+    const sub = per ? String(opts.subtitle||'').replace(/(الفترة\s*)?(من\s*)?[^\d]{0,12}\d{1,2}\/\d{1,2}\/\d{4}\s*(إلى|—|-|–)\s*[^\d]{0,12}\d{1,2}\/\d{1,2}\/\d{4}/,'').replace(/^[\s—·\-]+|[\s—·\-]+$/g,'').trim() : (opts.subtitle||'');
+    html += srxHeaderHtml(opts.titleAr, sub, per);
+    html += srxKpisHtml(opts.kpis);
+    let body = '';
+    if(opts.headers && opts.rows) body += repTableHtml(opts.headers, opts.rows, { colWidths: opts.colWidths, tableClass: opts.tableClass });
+    if(opts.extraHtml) body += opts.extraHtml;
+    html += repPhoneLinks(repV2ThIcons(body));
+    if(opts.sign) html += `<div class="ids"><div><span>مُعِدّ الكشف</span><i></i></div><div><span>اعتماد مدير المركز</span><i></i></div></div>`;
+    html += srxFooterHtml() + '</div>';
+    html += REPORT_FIT_SCRIPT + ID_FIT_SCRIPT;
+    html += printDocClose();
+    return html;
+  };
+})();
 (function(){ if(document.getElementById('srx-css')) return; const s=document.createElement('style'); s.id='srx-css'; s.textContent=SRX_CSS; document.head.appendChild(s); })();
