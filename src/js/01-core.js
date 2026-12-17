@@ -41,6 +41,24 @@ function placeTypeLabel(level){
   if(level==='استراحة') return 'استراحة';
   return 'مكان عام';
 }
+/* نوع الجهة الموحّد: «مدرسة» لكل أنواع المدارس، وإلا اسم التصنيف (نادي، مركز، …) */
+const SCHOOL_PLACE_TYPES = ['مدرسة','مدارس حكومية','مدارس خاصة'];
+function entityTypeOf(s){
+  if(!s) return 'مكان عام';
+  const t = placeTypeLabel(s.level||'');
+  if(SCHOOL_PLACE_TYPES.includes(t)) return 'مدرسة';
+  const nm = String(s.name||'');
+  if(/نادي|نادى/.test(nm) && !/مدرس/.test(nm)) return 'نادي';
+  if(t==='مكان عام' && /مدرس|روضة|ابتدا|إعدا|اعدا|ثانو|نموذج|للبنين|للبنات/.test(nm)) return 'مدرسة';
+  if(t==='مكان عام' && /مركز/.test(nm)) return 'مركز';
+  return t;
+}
+function isSchoolEntity(s){ return entityTypeOf(s)==='مدرسة'; }
+/* تسمية سطر الجهة في أمر التكليف: «المدرسة» للمدارس فقط، وإلا «النادي/المركز/…» */
+function entityLabelOf(s){
+  const t = entityTypeOf(s);
+  return ({'مدرسة':'المدرسة','نادي':'النادي','مركز':'المركز','جامعة':'الجامعة','استراحة':'الاستراحة'})[t] || 'الجهة';
+}
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
 function defaultState(){
@@ -131,7 +149,7 @@ const STATE_DOC = () => getDb().collection('appState').doc('main');
 /* ── تخفيف الحفظ: الشعار وقائمة المدارس (نادرة التغيّر) في مستند مستقل appState/cfg ──
    الحالة في الذاكرة تبقى كائنًا واحدًا كما هي؛ التقسيم عند الكتابة والتجميع عند القراءة فقط.
    كل حفظ يكتب المستند الرئيسي، ولا يُكتب cfg إلا إذا تغيّر الشعار أو المدارس. */
-const CFG_KEYS = ['logo','schools'];
+const CFG_KEYS = ['logo','orgLogo','schools'];
 const CFG_DOC = () => getDb().collection('appState').doc('cfg');
 let __baseCfgJson = null;
 function __cfgPart(obj){ const c = {}; CFG_KEYS.forEach(k=>{ if(obj && obj[k]!==undefined) c[k] = obj[k]; }); return c; }

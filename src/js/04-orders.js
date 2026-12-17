@@ -835,7 +835,7 @@ function renderOrderForm(sub){
   <nav class="ftabs" role="tablist">
     ${[
       ['بيانات التنفيذ والمكان والمشرفين','school'],
-      ['منفذو المبادرة','users'],
+      ['مقدّمو المبادرة','users'],
       ['الطلبات الإدارية','clipboard'],
       ['الملاحظات','fileText'],
     ].map((t,i)=>`<button type="button" class="ftab${i===0?' active':''}" data-ftab="${i}" role="tab">
@@ -918,7 +918,7 @@ function renderOrderForm(sub){
   <div class="card glow-card" data-tab="1">
     <table class="form-table"><thead><tr><th>
       <div style="display:flex;align-items:center;gap:9px;">
-        <span class="sec-title">منفذو المبادرة<i>اختر مقدّمي الفعالية المتاحين في التاريخ المحدد</i></span>
+        <span class="sec-title">مقدّمو المبادرة<i>اختر مقدّمي الفعالية المتاحين في التاريخ المحدد</i></span>
         <button class="plus-btn mini" title="إضافة مقدم مبادرة" onclick="quickAddTrainer()">+ مقدّم</button>
       </div>
     </th></tr></thead><tbody>
@@ -927,7 +927,7 @@ function renderOrderForm(sub){
         <div class="ms-wrap open always-open" id="trainerMS">
           <div class="ms-head static">
             <span class="ms-ic">${icon('users',16)}</span>
-            <span class="ms-label" id="trainerMSLabel">منفذو المبادرة</span>
+            <span class="ms-label" id="trainerMSLabel">مقدّمو المبادرة</span>
             <span class="ms-n" id="trainerMSCount">0</span>
           </div>
           <div class="ms-body" id="trainerChipList"></div>
@@ -1927,7 +1927,7 @@ function wizardizeOrderForm(sub, editing){
     const rb = sub.querySelector('.rep-box');
     if(rb){ const g3 = grp(1, 'خيارات إضافية', 'refresh', 'cols-1'); g3.querySelector('.wz-grid').appendChild(rb); }
     const ms = $('trainerMS'); const po = ms ? ms.closest('.pick-one') : null;
-    const g4 = grp(1, 'منفذو المبادرة', 'users', 'cols-1');
+    const g4 = grp(1, 'مقدّمو المبادرة', 'users', 'cols-1');
     if(po){ const help = po.nextElementSibling; g4.querySelector('.wz-grid').appendChild(po); if(help && help.classList.contains('helper')) g4.querySelector('.wz-grid').appendChild(help); }
     act(g4, btnBy('[onclick="quickAddTrainer()"]')); }
   /* ③ المكان والجهات */
@@ -2033,7 +2033,7 @@ function wizardizeOrderForm(sub, editing){
       {s:0, ic:'fileText', k:'عنوان الفعالية', v:val('f_title')},
       {s:0, ic:'layers', k:'المجال والمسار', v:[fd&&fd.name, pt&&pt.name].filter(Boolean).join(' · ')},
       {s:1, ic:'calendar', k:'الموعد والتنفيذ', v: d1 ? `${d2!==d1?`${fmtDate(d1)} — ${fmtDate(d2)}`:`${dayNameOf(d1)} ${fmtDate(d1)}`}${val('f_timeFrom')?`\n${val('f_timeFrom')} – ${val('f_timeTo')||dash} · ${days} ${dayWord(days)} · ${hrs} ساعة`:''}` : ''},
-      {s:1, ic:'activity', k:'منفذو المبادرة', v:trs.join('، ')},
+      {s:1, ic:'activity', k:'مقدّمو المبادرة', v:trs.join('، ')},
       {s:2, ic:'building', k:'نوع الجهة', v: val('f_placeTypeTop')},
       {s:2, ic:'school', k:'مكان التنفيذ', v: sc ? `${sc.name}${val('f_venue')?`\nالتنفيذ في: ${val('f_venue')}`:''}` : ''},
       {s:2, ic:'user', k:'المشرف', v: sv ? [sv.name, sv.phone].filter(Boolean).join(' — ') : ''},
@@ -2050,19 +2050,19 @@ function wizardizeOrderForm(sub, editing){
     if(!d1 || !trs.length){ box.hidden = true; box.innerHTML = ''; return; }
     const rows = trs.map(t=>{
       const lv = trainerLeaveOn(t.id, d1, d2);
-      const ev = lv ? null : (state.orders||[]).find(o=>(!editing || o.id!==editing.id) && isLiveOrder(o) && o.date
-        && (o.trainerIds||[]).includes(t.id) && dateRangesOverlap(o.date, orderEnd(o)||o.date, d1, d2));
+      /* نفس قاعدة قائمة «مقدّمو المبادرة» أسفل النموذج: التعارض بالوقت مع هامش ساعة ونصف */
+      const ev = lv ? null : trainerConflictSingle(t.id, d1, val('f_timeFrom'), val('f_timeTo'), editing?editing.id:null, d2);
       return {t, busy:!!(lv||ev), why: lv ? `إجازة ${leaveTxt(lv)}` : ev ? `${ev.title||'فعالية'} (${ev.timeFrom||''}${ev.timeTo?'–'+ev.timeTo:''})` : 'متاح'};
     }).sort((a,b)=>a.busy-b.busy);
     const nf = rows.filter(r=>!r.busy).length;
     const sel = new Set(Array.from(sub.querySelectorAll('#trainerChipList input:checked')).map(c=>c.value));
     box.hidden = false;
     box.className = 'wz-avail' + (nf===0 ? ' all-busy' : '');
-    box.innerHTML = `<div class="h">${icon('users',14)} مقدّمو المبادرات في ${d2!==d1?'هذه الفترة':'هذا اليوم'}</div>
+    box.innerHTML = `<div class="h">${icon('users',14)} مقدّمو المبادرة — الإتاحة في ${d2!==d1?'هذه الفترة':'هذا اليوم'}${val('f_timeFrom')?` (${val('f_timeFrom')}${val('f_timeTo')?'–'+val('f_timeTo'):''})`:''}</div>
       ${nf===0 ? `<div class="allb">${icon('alert',14)} جميع المقدّمين لديهم ارتباط في هذا التاريخ — يُفضّل اختيار تاريخ آخر</div>` : ''}
       <div class="nm">${rows.map(r=>`<button type="button" class="n ${r.busy?'busy':'free'}${sel.has(r.t.id)?' sel':''}" data-tid="${r.t.id}"
           title="${escapeHtml(r.busy ? r.why : 'اضغط لإضافته مقدّمًا للمبادرة')}">
-          <b>${escapeHtml(r.t.name)}</b>${r.busy?`<i>${escapeHtml(r.why)}</i>`:''}</button>`).join('')}</div>`;
+          <b>${escapeHtml(r.t.name)}</b>${r.busy?`<i>${escapeHtml(r.why)}</i>`:'<i>متاح</i>'}</button>`).join('')}</div>`;
     box.querySelectorAll('[data-tid]').forEach(bt=>bt.onclick = ()=>{
       const cb = Array.from(sub.querySelectorAll('#trainerChipList input')).find(c=>c.value===bt.dataset.tid);
       if(!cb){ toast('هذا المقدّم غير متاح في قائمة هذا المجال'); return; }
@@ -2845,7 +2845,13 @@ function doPrintDoc(htmlStr, landscape, pageSize, fileName){
   const pageW = landscape ? '297mm' : '210mm';
   const contentW = landscape ? '289mm' : '202mm';   // A4 ناقص هامشَي 4mm
   const idp = htmlStr.indexOf('<!--IDP-->') >= 0;      /* هوية الكشوفات: هوامش 9mm 0 11mm وترقيم الصفحات، بلا رابط الصفحة */
-  const pCSS = idp
+  const frp = htmlStr.indexOf('<!--FRP-->') >= 0;      /* الشكل الموحّد للتقارير: هوامش 8mm وترقيم الصفحات */
+  const frpW = landscape ? '281mm' : '194mm';
+  const pCSS = frp
+    ? '@page{size:'+pageSize+' '+(landscape?'landscape':'portrait')+';margin:8mm 8mm 10mm;@top-center{content:""}@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:Tajawal,Arial;font-size:9px;color:#6b7185}}'
+      + '.doc{width:'+frpW+';max-width:none;box-sizing:border-box;margin:0 auto;}'
+      + '@media print{body{padding:0!important;margin:0!important;background:#fff!important}.doc{width:'+frpW+';max-width:none;box-shadow:none!important;border:0!important;padding:0!important}}'
+    : idp
     ? '@page{size:'+pageSize+' '+(landscape?'landscape':'portrait')+';margin:9mm 0 11mm;@top-center{content:""}@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:Tajawal,Arial;font-size:9px;color:#6F5A62}}'
       + '.doc{width:'+pageW+';max-width:none;box-sizing:border-box;margin:0 auto;}'
       + '@media print{body{padding:0!important;margin:0!important;background:#fff!important}.doc{width:'+pageW+';max-width:none;box-shadow:none!important;border:0!important}}'
@@ -3241,7 +3247,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
     ['calendar','تاريخ المبادرة', dateTxt],
     ['clock','وقت المبادرة', (o.timeFrom||o.timeTo) ? `من الساعة ${N(o.timeFrom||'—')} إلى الساعة ${N(o.timeTo||'—')}` : '—'],
     ['hourglass','عدد الأيام والمدة', `عدد الأيام: (${N(daysCount(o.date,o.dateTo))}) &nbsp;&nbsp; المدة بالساعات: (${N(computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo))})`],
-    ['mapPin','مكان المبادرة والمشرف', `<span class="two"><span><b>${o.venue?'الجهة الطالبة':'المدرسة'}:</b> ${escapeHtml(school?school.name:'—')}</span>
+    ['mapPin','مكان المبادرة والمشرف', `<span class="two"><span><b>${o.venue?'الجهة الطالبة':entityLabelOf(school)}:</b> ${escapeHtml(school?school.name:'—')}</span>
         <span><b>المشرف:</b> ${supervisor?escapeHtml(supervisor.name):'—'}${supervisor&&!supervisor.phone?' <i>(المشرف بدون رقم)</i>':''}</span></span>`],
   ];
   if(o.venue) rows.push(['school','مكان التنفيذ', `<b>${escapeHtml(o.venue)}</b>`]);
@@ -3478,7 +3484,7 @@ function emailOrder(id){
   const field = state.fields.find(f=>f.id===o.fieldId);
   const school = state.schools.find(s=>s.id===o.schoolId);
   const subject = `طلب رقم ${o.serial} — ${o.title}`;
-  const body = `عنوان المبادرة: ${o.title}\nالمجال: ${field?field.name:''}\nالتاريخ: ${fmtDate(o.date)}\nالوقت: ${o.timeFrom||''} - ${o.timeTo||''}\nالمدرسة: ${school?school.name:''}\nمقدم المبادرة: ${trainerNames(o)}\nملاحظة الإدارة: ${o.adminNote||''}\n\n📎 تنبيه: افتح نافذة أمر التكليف التي فُتحت الآن، اضغط "تنزيل PDF"، ثم أرفق الملف المحفوظ يدويًا في هذه الرسالة (لا يمكن للمتصفح إرفاق الملف تلقائيًا لأسباب تتعلق بالخصوصية).`;
+  const body = `عنوان المبادرة: ${o.title}\nالمجال: ${field?field.name:''}\nالتاريخ: ${fmtDate(o.date)}\nالوقت: ${o.timeFrom||''} - ${o.timeTo||''}\n${entityLabelOf(school).replace(/^ال/,'')}: ${school?school.name:''}\nمقدم المبادرة: ${trainerNames(o)}\nملاحظة الإدارة: ${o.adminNote||''}\n\n📎 تنبيه: افتح نافذة أمر التكليف التي فُتحت الآن، اضغط "تنزيل PDF"، ثم أرفق الملف المحفوظ يدويًا في هذه الرسالة (لا يمكن للمتصفح إرفاق الملف تلقائيًا لأسباب تتعلق بالخصوصية).`;
   printOrderAdminCopy(id); // يفتح نافذة التقرير جاهزة لتنزيل PDF بجانب نافذة البريد
   window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

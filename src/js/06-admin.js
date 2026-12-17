@@ -806,7 +806,8 @@ function renderSettingsPage(c){
     <h2>بيانات الجهة والشعار وترويسة الطباعة</h2>
     <div class="grid">
       <div class="field"><label>اسم الجهة (للاستخدام الداخلي)</label><input id="set_orgName" value="${escapeHtml(state.orgName||'')}"></div>
-      <div class="field"><label>الشعار (يفضّل PNG بخلفية شفافة)</label><input id="set_logo" type="file" accept="image/*"></div>
+      <div class="field"><label>شعار المركز (يفضّل PNG بخلفية شفافة)</label><input id="set_logo" type="file" accept="image/*"></div>
+      <div class="field"><label>شعار المؤسسة — يظهر يمين رأس التقارير</label><input id="set_orgLogo" type="file" accept="image/*"></div>
       <div class="field"><label>سطر 1 في ترويسة الطباعة</label><input id="set_ph1" value="${escapeHtml(state.printHeader.line1)}"></div>
       <div class="field"><label>سطر 2 في ترويسة الطباعة</label><input id="set_ph2" value="${escapeHtml(state.printHeader.line2)}"></div>
       <div class="field"><label>سطر 3 في ترويسة الطباعة</label><input id="set_ph3" value="${escapeHtml(state.printHeader.line3)}"></div>
@@ -1011,6 +1012,8 @@ function renderSettingsPage(c){
     ['slogan','email','phone','city','web'].forEach(k=>{ state.printHeader[k] = document.getElementById('set_'+k).value.trim(); });
     const file=document.getElementById('set_logo').files[0];
     if(file){ state.logo = await fileToDataUrl(file); }
+    const ofile = (document.getElementById('set_orgLogo')||{files:[]}).files[0];
+    if(ofile){ state.orgLogo = await fileToDataUrl(ofile); }
     await saveState(); toast('تم الحفظ'); render();
   };
   document.getElementById('dm_backup').onclick=()=>backupNow();

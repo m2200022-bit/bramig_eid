@@ -684,10 +684,7 @@ const REPORT_GROUPS = [
     ['monthly','التقرير الشهري','calendar','المسار والمجال والأيام والمدربون والمستفيدون والأماكن', true],
     ['statsTop','الإحصائيات وأكثر البرامج طلبًا','barChart','مؤشرات عامة ورسوم بيانية، والمجال والمسار والعناوين المتشابهة'] ]},
   { t:'حسب الشخص والمكان', icon:'users', items:[
-    ['school','تقرير فعاليات مدرسة','school','فعاليات جهة أو مدرسة خلال فترة'],
-    ['venue','مكان التنفيذ الفعلي','home','ما نُفِّذ في كل مكان خلال فترة'],
-    ['stageType','حسب نوع المدرسة','school','ثانوية، ابتدائية، إعدادية، مشتركة، نموذجية، روضة، أخرى'],
-    ['schoolStages','تصنيف المدارس حسب المرحلة','layers','المدارس المسجّلة «أخرى» لمراجعتها'] ]},
+    ['school','تقرير فعاليات حسب النوع','school','نوع الجهة والمرحلة الدراسية، ومكان التنفيذ الفعلي'] ]},
   { t:'حسب التصنيف', icon:'layers', items:[
     ['bypath','حسب المسار / المجال','activity','قائمة الفعاليات مصنّفة'],
     ['fieldSum','ملخّص مجال المبادرة','layers','إجماليات كل مجال'] ]},
@@ -697,6 +694,48 @@ const REPORT_GROUPS = [
     ['quran','الأنشطة القرآنية','bookOpen','برنامجا روح والرحيق'] ]},
 ];
 /* «الأكثر استخدامًا» ثابتة */
+/* ══ تقرير فعاليات حسب النوع: نوع الجهة + المرحلة + قراءة التصنيف من الاسم ══ */
+function rpNameClass(s){
+  const n = _pnz((s&&s.name)||'');
+  if(/نادي|نادى/.test(n)) return 'نادي';
+  if(/مدرس|روضه|رياض الاطفال|رياض اطفال|ابتدا|اعداد|ثانو|نموذج|للبنين|للبنات/.test(n)) return 'مدرسة';
+  if(/مركز/.test(n)) return 'مركز';
+  if(/جامعه|كليه|معهد/.test(n)) return 'جامعة';
+  if(/استراحه/.test(n)) return 'استراحة';
+  if(/جمعيه|مؤسسه|وزاره|هيئه|دار |مسجد|جامع /.test(n+' ')) return 'جهة / مؤسسة';
+  return '';
+}
+function rpEntType(s){
+  const t = entityTypeOf(s);
+  if(t==='مكان عام'){ const nc = rpNameClass(s); if(['مدرسة','نادي','مركز','جامعة','استراحة'].includes(nc)) return nc; }
+  return t;
+}
+function rpClassLabel(s){
+  const et = rpEntType(s);
+  if(et==='مدرسة'){ const st = schoolTypeOf(s); if(st!=='أخرى') return st;
+    const nc = rpNameClass(s); return nc && nc!=='مدرسة' ? `أخرى — ${nc}` : 'أخرى'; }
+  if(et==='مكان عام'){ const nc = rpNameClass(s); return nc ? `أخرى — ${nc}` : 'مكان عام'; }
+  return et;
+}
+function rpTypeOpts(groups, from, to){
+  const et = window.__rpEtype || '', st = window.__rpStage || '';
+  /* تصنيف طلب الفعاليات حسب المرحلة (للمدارس) أو حسب النوع (للجميع) */
+  const keyOf = g => et==='مدرسة' ? rpClassLabel(g.school) : rpEntType(g.school);
+  const agg = {};
+  groups.forEach(g=>{ const k = keyOf(g); const a = agg[k] || (agg[k] = {k, ents:0, ev:0, hrs:0, ppl:0});
+    a.ents++; a.ev += g.list.length; g.list.forEach(o=>{ a.hrs += computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo); a.ppl += Number(o.participantsCount)||0; }); });
+  const rows = Object.values(agg).sort((a,b)=>b.ev-a.ev);
+  const R = x => Math.round(x*10)/10;
+  const pre = rows.length ? frxFrame(et==='مدرسة' ? 'تصنيف طلب الفعاليات حسب المرحلة' : 'تصنيف طلب الفعاليات حسب نوع الجهة',
+    `<table class="frx-g"><thead><tr><th>${et==='مدرسة'?'المرحلة':'نوع الجهة'}</th><th>عدد الجهات</th><th>عدد الفعاليات</th><th>الساعات</th><th>المستهدفون</th></tr></thead><tbody>
+      ${rows.map(a=>`<tr><td><b>${escapeHtml(a.k)}</b></td><td>${a.ents}</td><td>${a.ev}</td><td>${R(a.hrs)}</td><td>${a.ppl}</td></tr>`).join('')}
+      <tr class="tot"><td>الإجمالي</td><td>${rows.reduce((n,a)=>n+a.ents,0)}</td><td>${rows.reduce((n,a)=>n+a.ev,0)}</td><td>${R(rows.reduce((n,a)=>n+a.hrs,0))}</td><td>${rows.reduce((n,a)=>n+a.ppl,0)}</td></tr>
+    </tbody></table>`, '') : '';
+  const sub = [et||'جميع الأنواع', et==='مدرسة' ? (st||'جميع المراحل') : ''].filter(Boolean).join(' · ');
+  return { title:'تقرير فعاليات حسب النوع', from, to, preHtml: pre,
+    sections: groups.map(g=>({ name: `${g.school.name} (${rpClassLabel(g.school)})`, list: g.list })),
+    countWord: 'عدد الفعاليات', subtitle: sub };
+}
 const REP_FEATURED = ['adminReq','monthly','eval','statsTop'];
 
 function renderReportsPage(c){
@@ -1581,18 +1620,11 @@ function renderReportsPage(c){
     function printIt(){
       const {groups, tot, from, to} = gen();
       if(!groups.length){ toast(EMPTY); return; }
-      doPrintDoc(buildReportDoc({
-        titleAr:'فعاليات مكان التنفيذ الفعلي',
-        subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`
-          + (groups.length>1 ? ` · ${groups.length} أماكن تنفيذ` : ''),
-        kpis:[
-          {v:groups.length, l:'🏛️ أماكن التنفيذ'},
-          {v:tot.events,    l:'📋 الفعاليات'},
-          {v:tot.days,      l:'🗓️ الأيام'},
-          {v:tot.people,    l:'👥 المستهدفون'},
-        ],
-        extraHtml: bodyHtml(groups, tot)
-      }), true, 'A4');
+      const wantSum = document.getElementById('vn_summary').checked, wantDet = document.getElementById('vn_detail').checked;
+      const pre = (wantSum || !wantDet) ? frxFrame('ملخّص أماكن التنفيذ', sumTable(groups, tot).replace('<table','<table class="frx-g"'), '') : '';
+      printFrameReport({ title:'فعاليات مكان التنفيذ الفعلي', from, to, preHtml: pre,
+        sections: wantDet ? groups.map(g=>({name:g.venue, list:g.list})) : [], sumLabel:'', countWord:'عدد الفعاليات' },
+        'فعاليات مكان التنفيذ الفعلي '+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
     }
     document.getElementById('vn_print').onclick = printIt;
     document.getElementById('vn_pdf').onclick   = printIt;
@@ -1848,18 +1880,7 @@ function renderReportsPage(c){
       { const qv = (document.getElementById('bp_q').value||'').trim();
         const n = data.mode==='combined' ? data.list.length : new Set(data.groups.flatMap(g=>g.list.map(o=>o.id))).size;
         document.getElementById('bp_qHint').innerHTML = qv ? `نتائج البحث عن «${escapeHtml(qv)}»: <b>${n}</b> ${eventWord(n)}` : `${n} ${eventWord(n)} في الفترة`; }
-      if(data.mode==='combined'){
-        box.innerHTML = data.list.length ? `<table style="text-align:center;"><thead><tr>${data.columns.map(c=>`<th>${cellHtml(c)}</th>`).join('')}</tr></thead><tbody>
-          ${data.list.map(o=>`<tr>${rowOf(o,['مسار المبادرة','مجال المبادرة']).map(v=>`<td>${cellHtml(v)}</td>`).join('')}</tr>`).join('')}
-        </tbody></table>` : `<div class="empty-state">لا توجد فعاليات مطابقة ضمن هذه الفترة</div>`;
-      } else {
-        box.innerHTML = data.groups.length ? data.groups.map(g=>`
-          <h3 style="font-family:var(--font-head);color:var(--maroon-800);margin:14px 0 8px;">${escapeHtml(g.label)} <span class="badge">${g.list.length} ${eventWord(g.list.length)}</span></h3>
-          <table style="text-align:center;"><thead><tr>${data.columns.map(c=>`<th>${cellHtml(c)}</th>`).join('')}</tr></thead><tbody>
-            ${g.list.map(o=>`<tr>${rowOf(o).map(v=>`<td>${cellHtml(v)}</td>`).join('')}</tr>`).join('')}
-          </tbody></table>`).join('') : `<div class="empty-state">لا توجد فعاليات مطابقة ضمن هذه الفترة</div>`;
-      }
-      enhanceReportTable(box);
+      box.innerHTML = frameReportHtml(bpFrameOpts(data));
     };
     document.getElementById('bp_excel').onclick=()=>{
       const data = gen();
@@ -1874,35 +1895,21 @@ function renderReportsPage(c){
         exportToExcelMultiSheet('تقرير_حسب_مسار_المبادرة.xlsx', sheets, `تقرير حسب مسار/مجال المبادرة (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})${qv?` — البحث: ${qv}`:''}`);
       }
     };
+    /* الشكل الموحّد (18-frame-report.js): إطار لكل مسار/مجال */
+    function bpFrameOpts(data){
+      const from=document.getElementById('bp_from').value, to=document.getElementById('bp_to').value;
+      const doneOnly = document.getElementById('bp_doneOnly').checked;
+      const sections = data.mode==='combined' ? (data.list.length?[{name:'', list:data.list}]:[])
+        : data.groups.map(g=>{ const m = g.label.match(/^(مسار|مجال):\s*(.*)$/); return {name: m?m[2]:g.label, kind: m?m[1]:'', list:g.list}; });
+      const kinds = new Set(sections.map(x=>x.kind));
+      return { title:'تقرير حسب مسار / مجال المبادرة', from, to, sections,
+        sumLabel: kinds.size===1 ? [...kinds][0] : '', countWord: doneOnly ? 'عدد الفعاليات المنجزة' : 'عدد الفعاليات' };
+    }
     function printIt(){
       const data = gen();
       const from=document.getElementById('bp_from').value, to=document.getElementById('bp_to').value;
-      const dateBox = `<div style="text-align:center;margin-bottom:5mm;font-size:11pt;font-weight:700;">
-        من <span style="display:inline-block;border:1.5px solid ${PRINT_LINE_COLOR};border-radius:6px;padding:1.5mm 6mm;margin:0 3mm;font-weight:700;">${from?fmtDate(from):'—'}</span>
-        إلى <span style="display:inline-block;border:1.5px solid ${PRINT_LINE_COLOR};border-radius:6px;padding:1.5mm 6mm;margin:0 3mm;font-weight:700;">${to?fmtDate(to):'—'}</span>
-      </div>`;
-      let bodyHtml, totalEvents;
-      if(data.mode==='combined'){
-        totalEvents = data.list.length;
-        bodyHtml = `<table style="text-align:center;"><thead><tr>${data.columns.map(c=>`<th>${cellHtml(c)}</th>`).join('')}</tr></thead><tbody>
-          ${data.list.map(o=>`<tr>${rowOf(o,['مسار المبادرة','مجال المبادرة']).map(v=>`<td>${cellHtml(v)}</td>`).join('')}</tr>`).join('')}
-        </tbody></table>`;
-      } else {
-        totalEvents = data.groups.reduce((s,g)=>s+g.list.length,0);
-        bodyHtml = data.groups.map(g=>`
-          <div class="sec-t">${escapeHtml(g.label)} (${g.list.length} ${eventWord(g.list.length)})</div>
-          <table style="text-align:center;"><thead><tr>${data.columns.map(c=>`<th>${cellHtml(c)}</th>`).join('')}</tr></thead><tbody>
-            ${g.list.map(o=>`<tr>${rowOf(o).map(v=>`<td>${cellHtml(v)}</td>`).join('')}</tr>`).join('')}
-          </tbody></table>`).join('');
-      }
-      const qv = (document.getElementById('bp_q').value||'').trim();
-      const doneOnly = document.getElementById('bp_doneOnly').checked;
-      doPrintDoc(buildReportDoc({
-        titleAr:'تقرير حسب مسار / مجال المبادرة',
-        subtitle: qv ? `نتائج البحث عن: «${qv}»` : '',
-        kpis:[{v:totalEvents,l:doneOnly?'عدد الفعاليات المنجزة':'عدد الفعاليات'}],
-        extraHtml: dateBox + bodyHtml
-      }), true, 'A4');
+      if(!(data.mode==='combined' ? data.list.length : data.groups.length)){ toast('لا توجد فعاليات مطابقة'); return; }
+      printFrameReport(bpFrameOpts(data), 'تقرير حسب مسار المبادرة '+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
     }
     document.getElementById('bp_print').onclick=printIt;
     document.getElementById('bp_pdf').onclick=printIt;
@@ -2163,22 +2170,31 @@ function renderReportsPage(c){
     const box=document.getElementById('reportContent');
     const sCounts = {};
     (state.orders||[]).filter(isLiveOrder).forEach(o=>{ if(o.schoolId) sCounts[o.schoolId]=(sCounts[o.schoolId]||0)+1; });
+    const ETYPES = ['مدرسة','نادي','مركز','جامعة','استراحة','مكان عام'];
+    const prevT = window.__rpEtype || '', prevS = window.__rpStage || '';
     box.innerHTML = `<div class="split-rep">
       <aside class="sp-side">
-        <div class="sp-head">المدارس والجهات</div>
-        <input id="rp_schoolSearch" placeholder="🔎 بحث..." style="width:100%;margin-bottom:8px;">
+        <div class="sp-head">الجهات <small id="rp_sideN" style="font-weight:400;opacity:.75"></small></div>
+        <input id="rp_schoolSearch" placeholder="بحث باسم الجهة..." style="width:100%;margin-bottom:8px;">
         <label class="sp-all"><input type="checkbox" id="rp_schoolAll"> تحديد الكل</label>
         <div id="rp_schoolChecks" class="sp-list">
-          ${state.schools.map(s=>`<label class="sp-row rp_schoolRow" data-name="${escapeHtml(s.name)}">
+          ${state.schools.map(s=>{ const et = rpEntType(s), st = et==='مدرسة' ? schoolTypeOf(s) : ''; return `<label class="sp-row rp_schoolRow" data-name="${escapeHtml(s.name)}" data-et="${escapeHtml(et)}" data-st="${escapeHtml(st)}">
             <input type="checkbox" class="rp_schoolChk" value="${s.id}">
-            <span class="sp-nm">${escapeHtml(s.name)}</span>
+            <span class="sp-nm">${escapeHtml(s.name)}<small style="display:block;font-size:11px;opacity:.7">${escapeHtml(rpClassLabel(s))}</small></span>
             <span class="sp-ct">${sCounts[s.id]||0}</span>
-          </label>`).join('') || '<span class="helper">لا توجد مدارس</span>'}
+          </label>`; }).join('') || '<span class="helper">لا توجد جهات</span>'}
         </div>
       </aside>
       <section class="sp-main">
         <div class="card" style="margin-bottom:12px;">
-          <h2>تقرير فعاليات مدرسة خلال فترة</h2>
+          <h2>تقرير فعاليات حسب النوع</h2>
+          <div class="grid" style="margin-bottom:10px;">
+            <div class="field"><label>نوع الجهة</label><select id="rp_etype">
+              <option value="">الجميع</option>${ETYPES.map(t=>`<option value="${t}" ${prevT===t?'selected':''}>${t}</option>`).join('')}
+              <option value="__venue" ${prevT==='__venue'?'selected':''}>مكان التنفيذ الفعلي</option></select></div>
+            <div class="field" id="rp_stageWrap"><label>المرحلة الدراسية</label><select id="rp_stage">
+              <option value="">الجميع</option>${SCHOOL_TYPES.map(t=>`<option value="${t}" ${prevS===t?'selected':''}>${t}</option>`).join('')}</select></div>
+          </div>
           <div class="rp-dates" style="margin-bottom:12px;">
             <div class="rp-date"><label>من تاريخ</label><input id="rp_from2" type="date" lang="en-GB"></div>
             <div class="rp-date"><label>إلى تاريخ</label><input id="rp_to2" type="date" lang="en-GB"></div>
@@ -2193,6 +2209,27 @@ function renderReportsPage(c){
         <div id="rp_result2"></div>
       </section>
     </div>`;
+    /* تصفية قائمة الجهات حسب النوع والمرحلة */
+    function filterSide(){
+      const et = document.getElementById('rp_etype').value, st = document.getElementById('rp_stage').value;
+      window.__rpEtype = et; window.__rpStage = st;
+      document.getElementById('rp_stageWrap').style.display = et==='مدرسة' ? '' : 'none';
+      const q = (document.getElementById('rp_schoolSearch').value||'').trim();
+      let n = 0;
+      document.querySelectorAll('.rp_schoolRow').forEach(row=>{
+        const ok = (!et || row.dataset.et===et) && (et!=='مدرسة' || !st || row.dataset.st===st) && (!q || row.dataset.name.includes(q));
+        row.style.display = ok ? '' : 'none';
+        if(!ok){ const c=row.querySelector('input'); if(c.checked){ c.checked=false; row.classList.remove('on'); } } else n++;
+      });
+      document.getElementById('rp_sideN').textContent = `(${n})`;
+    }
+    ['rp_etype','rp_stage'].forEach(id=>document.getElementById(id).addEventListener('change', ()=>{
+      if(document.getElementById('rp_etype').value==='__venue'){
+        const f=document.getElementById('rp_from2').value, t=document.getElementById('rp_to2').value;
+        mode='venue'; drawVenues(); setActive();
+        if(f) document.getElementById('vn_from').value=f; if(t) document.getElementById('vn_to').value=t; document.getElementById('vn_go').click(); return;
+      }
+      filterSide(); document.getElementById('rp_go2').click(); }));
     box.querySelectorAll('.rp_schoolChk').forEach(cb=>{
       cb.addEventListener('change', ()=>{
         cb.closest('.sp-row').classList.toggle('on', cb.checked);
@@ -2208,12 +2245,8 @@ function renderReportsPage(c){
       });
       document.getElementById('rp_go2').click();
     });
-    document.getElementById('rp_schoolSearch').addEventListener('input', (e)=>{
-      const q = e.target.value.trim();
-      document.querySelectorAll('.rp_schoolRow').forEach(row=>{
-        row.style.display = !q || row.dataset.name.includes(q) ? '' : 'none';
-      });
-    });
+    document.getElementById('rp_schoolSearch').addEventListener('input', ()=>filterSide());
+    filterSide();
     // حُذف عمود "المكان" (اسم المدرسة مذكور في عنوان كل قسم)، والتاريخ صار عمودين
     // عمود واحد للفترة بدل عمودين — يوفّر مساحة لبقية البيانات
     /* اسم المشرف بجوار اسم المدرسة في العنوان — فاستُبعد عمود المكان/الهاتف */
@@ -2233,7 +2266,8 @@ function renderReportsPage(c){
     function gen(){
       const from=document.getElementById('rp_from2').value, to=document.getElementById('rp_to2').value;
       const sIds = Array.from(document.querySelectorAll('.rp_schoolChk:checked')).map(cb=>cb.value);
-      const groups = (sIds.length?sIds:state.schools.map(s=>s.id)).map(sId=>{
+      const visIds = Array.from(document.querySelectorAll('.rp_schoolRow')).filter(r=>r.style.display!=='none').map(r=>r.querySelector('input').value);
+      const groups = (sIds.length?sIds:visIds).map(sId=>{
         const school = state.schools.find(s=>s.id===sId);
         const list = state.orders.filter(o=>isLiveOrder(o) && o.schoolId===sId && (!from||o.date>=from) && (!to||o.date<=to)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
         return {school, list};
@@ -2243,19 +2277,19 @@ function renderReportsPage(c){
     document.getElementById('rp_go2').onclick=()=>{
       const {groups, from, to} = gen();
       /* التصميم المعتمد لتقرير المدرسة (16-school-report.js) */
-      document.getElementById('rp_result2').innerHTML = schoolReportHtml(groups, from, to);
+      document.getElementById('rp_result2').innerHTML = frameReportHtml(rpTypeOpts(groups, from, to));
     };
     document.getElementById('rp_excel2').onclick=()=>{
       const {groups, from, to} = gen();
       if(!groups.length){ toast('لا توجد بيانات لتصديرها'); return; }
       const sheets = groups.map(({school,list})=>({name:school.name.slice(0,30), headers:columns, rows:list.map(rowOf), note: supsOf(school,list)?('المشرف: '+supsOf(school,list)):''}));
-      exportToExcelMultiSheet('تقرير_فعاليات_مدرسة.xlsx', sheets, `تقرير فعاليات مدرسة خلال فترة (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
+      exportToExcelMultiSheet('تقرير_فعاليات_حسب_النوع.xlsx', sheets, `تقرير فعاليات حسب النوع (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
     };
     function printIt(){
       const {groups, from, to} = gen();
       if(!groups.length){ toast('لا توجد فعاليات ضمن هذا الاختيار'); return; }
-      doPrintDoc(buildSchoolReportDoc(groups, from, to), false, 'A4',
-        'تقرير فعاليات مدرسة '+(groups.length===1?groups[0].school.name+' ':'')+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
+      printFrameReport(rpTypeOpts(groups, from, to),
+        'تقرير فعاليات حسب النوع '+(groups.length===1?groups[0].school.name+' ':'')+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
     }
     document.getElementById('rp_print2').onclick=printIt;
     document.getElementById('rp_pdf2').onclick=printIt;
