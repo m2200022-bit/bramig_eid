@@ -4344,3 +4344,51 @@ html[data-theme="dark"] .rp4-hd,html[data-theme="dark"] .rp4-col{background:#1F1
 .rp4-per .rp3-dates input{width:auto!important;min-width:130px;}
 @media (max-width:640px){ .rp4-per select{flex:1 1 auto;max-width:none;} .rp4-per .rp3-dates{flex:1 1 100%;} .rp4-per .rp3-dates input{min-width:0;flex:1;} }
 /* purgecss end ignore */
+/* purgecss start ignore */
+/* ══ صفحة التقارير — الشكل ٢: قائمة جانبية والتقرير بجانبها ══ */
+.rp5{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start;}
+.rp5-side{position:sticky;top:12px;}
+.rp5-nav{background:#fff;border:1px solid var(--r3-ln);border-radius:18px;padding:14px;gap:10px!important;}
+.rp5-nav h2{display:flex;align-items:center;gap:8px;margin:0;font-size:21px;font-weight:800;color:var(--r3-m);}
+.rp5-nav h2 svg{color:var(--r3-g);}
+.rp5-nav .rp3-q{flex:none;}
+.rp5-nav .rp3-q input{padding:8px 0!important;font-size:13.5px;}
+.rp5-per{display:flex;flex-direction:column;gap:6px;background:var(--r3-iv);border:1px solid var(--r3-ln);border-radius:12px;padding:8px;}
+.rp5-pl{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:13px;color:var(--r3-m);}
+.rp5-pl>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+.rp5-pl select{width:auto!important;flex:1;min-width:0;border:1px solid var(--r3-g)!important;background:var(--r3-gl)!important;color:var(--r3-m)!important;border-radius:10px!important;padding:6px 10px!important;font:inherit!important;font-weight:800!important;font-size:13px!important;}
+.rp5-per .rp3-dates{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.rp5-per .rp3-dates label{padding:3px 8px;border-radius:10px;}
+.rp5-per .rp3-dates input{min-width:0!important;width:100%!important;font-size:12.5px;}
+.rp5-list{display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 290px);overflow:auto;}
+.rp5-gt{font-size:12px;font-weight:800;color:var(--r3-g);margin:10px 6px 4px;}
+.rp5-grp:first-child .rp5-gt{margin-top:2px;}
+.rp5-it{display:flex;align-items:center;gap:9px;width:100%;text-align:start;padding:8px 9px;border:0;border-radius:11px;background:transparent;cursor:pointer;font:inherit;color:var(--r3-ink);font-weight:700;font-size:14px;transition:background .15s,color .15s;}
+.rp5-it .rt-ic{width:30px;height:30px;border-radius:9px;}
+.rp5-it .tx{flex:1;min-width:0;line-height:1.35;}
+.rp5-it small{flex:none;font-size:11.5px;color:var(--r3-mu);font-weight:700;}
+.rp5-it:hover{background:var(--r3-mll);}
+.rp5-it.on{background:var(--r3-m);color:#fff;}
+.rp5-it.on .rt-ic{background:rgba(255,255,255,.15);color:#fff;border-color:transparent;}
+.rp5-it.on small{color:#F3DDB0;}
+.rp5-pane{min-width:0;}
+.rp5-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:340px;background:#fff;border:1.5px dashed var(--r3-ln,#EADFD9);border-radius:18px;color:#7A6A6F;text-align:center;}
+.rp5-empty svg{color:#B8955A;} .rp5-empty b{font-size:16px;color:#7A1F36;}
+@media (max-width:900px){
+  .rp5{grid-template-columns:1fr;} .rp5-side{position:static;}
+  .rp5-list{flex-direction:row;overflow-x:auto;max-height:none;gap:6px;padding-bottom:4px;scrollbar-width:none;}
+  .rp5-grp{display:contents;} .rp5-gt{display:none;}
+  .rp5-it{flex:none;width:auto;border:1px solid var(--r3-ln);background:#fff;padding:7px 10px;}
+  .rp5-it .rt-ic{width:26px;height:26px;}
+}
+html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#1F171B;}
+/* purgecss end ignore */
+/* purgecss start ignore */
+.rp5-per .rp3-dates{grid-template-columns:1fr!important;}
+.rp5-per .rp3-dates label{flex-direction:row!important;align-items:center;justify-content:space-between;gap:8px;}
+.rp5-side,.rp5-nav,.rp5-list{min-width:0;}
+@media (max-width:900px){ .rp5{grid-template-columns:minmax(0,1fr)!important;} .rp5-per .rp3-dates{grid-template-columns:1fr 1fr!important;} }
+/* purgecss end ignore */
+/* purgecss start ignore */
+.rp5-pane #mr_back,.rp5-pane #stp_back,.rp5-pane #stg_back,.rp5-pane #ss_back{display:none!important;}
+/* purgecss end ignore */

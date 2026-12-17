@@ -750,7 +750,7 @@ function renderReportsPage(c){
     <button class="tab-btn" id="rt_bypath" style="display:none;">تقرير حسب مسار المبادرة</button>
     <button class="tab-btn" id="rt_stats" style="display:none;">الإحصائيات</button>
   </div>
-  <div id="reportContent"></div>`;
+  <div class="rp5"><aside class="rp5-side" id="rpSide"></aside><div class="rp5-pane" id="reportContent"></div></div>`;
   let mode='start';
   const tabs = {start:'rt_start', trainer:'rt_trainer', school:'rt_school', hours:'rt_hours', eval:'rt_eval', general:'rt_general', bypath:'rt_bypath', stats:'rt_stats'};
   function setActive(){ Object.entries(tabs).forEach(([k,id])=>{ const el=document.getElementById(id); if(el) el.classList.toggle('active', mode===k); }); }
@@ -772,7 +772,10 @@ function renderReportsPage(c){
   const repItemOf = k=>{ for(const g of REPORT_GROUPS){ const it = g.items.find(x=>x[0]===k); if(it) return it; } return null; };
   function repTrack(k){ try{ const u = repUsage(); u[k] = {n:((u[k]||{}).n||0)+1, t:Date.now()}; localStorage.setItem('rep_usage', JSON.stringify(u)); }catch(e){} }
   function drawStart(){
-    const box=document.getElementById('reportContent');
+    /* الشكل ٢: القائمة الجانبية ثابتة، والتقرير يُفتح بجانبها في #reportContent */
+    const box=document.getElementById('rpSide');
+    const pane=document.getElementById('reportContent');
+    if(pane) pane.innerHTML = `<div class="rp5-empty">${icon('barChart',34)}<b>اختر تقريرًا من القائمة</b><span>يُفتح التقرير هنا مباشرة بالفترة المحددة</span></div>`;
     let preset = 'acad'; try{ preset = localStorage.getItem('rep_preset') || 'acad'; }catch(e){}
     let rng = repPresetRange(preset);
     if(!rng){ try{ rng = JSON.parse(localStorage.getItem('rep_custom')||'null'); }catch(e){} }
@@ -780,35 +783,29 @@ function renderReportsPage(c){
     const cats = [['all','كل التقارير','layers'], ...REPORT_GROUPS.map((g,i)=>[String(i), g.t, g.icon])];
     const curCat = window.__repCat = window.__repCat || 'all';
     window.__repCat = 'all';
-    /* الشكل ٣: ترويسة صغيرة + سطر الفترة + أعمدة الأقسام */
     box.innerHTML = `
-      <div class="rp3 rp4">
-        <div class="rp4-hd">
-          <div><h2>التقارير</h2><p>اختر التقرير — الفترة تنطبق على كل التقارير</p></div>
-          <label class="rp3-q">${icon('search',16)}<input id="rl_search" placeholder="ابحث عن تقرير..." autocomplete="off" aria-label="ابحث عن تقرير"></label>
-        </div>
-        <div class="rp4-per">
-          <b>${icon('calendar',16)} الفترة:</b>
-          <select id="rl_preset" aria-label="الفترة">${REP_PRESETS.map(p=>`<option value="${p[0]}" ${preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select>
+      <div class="rp3 rp5-nav">
+        <h2>${icon('barChart',20)} التقارير</h2>
+        <label class="rp3-q">${icon('search',15)}<input id="rl_search" placeholder="ابحث عن تقرير..." autocomplete="off" aria-label="ابحث عن تقرير"></label>
+        <div class="rp5-per">
+          <label class="rp5-pl"><span>${icon('calendar',14)} الفترة</span>
+            <select id="rl_preset" aria-label="الفترة">${REP_PRESETS.map(p=>`<option value="${p[0]}" ${preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select></label>
           <span class="rp3-dates">
             <label><span>من</span><input id="rl_from" type="date" lang="en-GB" value="${rng.from}"></label>
-            <i>إلى</i>
             <label><span>إلى</span><input id="rl_to" type="date" lang="en-GB" value="${rng.to}"></label>
           </span>
         </div>
         <div id="rl_summary" hidden></div><div id="rl_feat" hidden></div>
-        <div class="rp4-cols" id="rl_list">
-          ${REPORT_GROUPS.map((g,gi)=>`<section class="rt-grp rp4-col" data-grp="${gi}">
-            <h3>${icon(g.icon,16)} ${escapeHtml(g.t)}</h3>
-            ${g.items.map(t=>`<button type="button" class="rt-item rp4-row" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
+        <nav class="rp5-list" id="rl_list" aria-label="قائمة التقارير">
+          ${REPORT_GROUPS.map((g,gi)=>`<div class="rt-grp rp5-grp" data-grp="${gi}">
+            <div class="rp5-gt">${escapeHtml(g.t)}</div>
+            ${g.items.map(t=>`<button type="button" class="rt-item rp5-it${window.__repCur===t[0]?' on':''}" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
                 data-find="${escapeHtml((t[1]+' '+t[3]+' '+g.t).toLowerCase())}">
-              <span class="rt-ic">${icon(t[2],17)}</span>
-              <span class="tx"><b>${escapeHtml(t[1])}</b><small data-cnt="${t[0]}"></small></span>
-              <span class="rt-go">${icon('chevronLeft',15)}</span>
+              <span class="rt-ic">${icon(t[2],16)}</span><span class="tx">${escapeHtml(t[1])}</span><small data-cnt="${t[0]}"></small>
             </button>`).join('')}
-          </section>`).join('')}
-        </div>
-        <div class="pk-empty" id="rl_none" style="display:none;">${icon('search',30)}لا يوجد تقرير مطابق</div>
+          </div>`).join('')}
+        </nav>
+        <div class="pk-empty" id="rl_none" style="display:none;">لا يوجد تقرير مطابق</div>
         <select id="rl_type" style="display:none;"><option value=""></option>
           ${REPORT_GROUPS.flatMap(g=>g.items.map(t=>t[0])).map(v=>`<option value="${v}">${v}</option>`).join('')}
         </select>
@@ -819,14 +816,16 @@ function renderReportsPage(c){
       const ps = document.getElementById('rl_preset'); if(ps) ps.value = k;
       const r = repPresetRange(k);
       if(r){ fEl.value = r.from; tEl.value = r.to; try{ refreshDateView(fEl); refreshDateView(tEl); }catch(e){} }
-      drawSummary();
+      drawSummary(); reopenCur();
     };
+    /* تغيير الفترة يعيد فتح التقرير المعروض بالفترة الجديدة */
+    function reopenCur(){ const k = window.__repCur; if(!k || ['adminReq','quran'].includes(k)) return; const sel = document.getElementById('rl_type'); if(sel){ sel.value = k; sel.onchange(); } }
     document.getElementById('rl_preset').onchange = e=>setPreset(e.target.value);
     [fEl,tEl].forEach(el=>el.addEventListener('change', ()=>{
       if(fEl.value && tEl.value && fEl.value > tEl.value){ const x = fEl.value; fEl.value = tEl.value; tEl.value = x; }
       preset = 'custom'; try{ localStorage.setItem('rep_preset','custom'); localStorage.setItem('rep_custom', JSON.stringify({from:fEl.value, to:tEl.value})); }catch(e){}
       document.getElementById('rl_preset').value = 'custom';
-      drawSummary();
+      drawSummary(); reopenCur();
     }));
 
     /* الملخّص والرسوم — حساب واحد خفيف لكل تغيير فترة */
@@ -889,7 +888,7 @@ function renderReportsPage(c){
         statsTop:[L.length,'فعالية'], adminReq:[L.filter(o=>(o.adminRequests||[]).length).length,'فعالية بطلبات'],
         bypath:[Object.keys(byP).length,'مسار'], fieldSum:[new Set(L.map(o=>o.fieldId).filter(Boolean)).size,'مجال'],
         stageType:[schoolsN,'جهة'], quran:[(state.quranActivities||[]).length,'سجل'], schoolStages:[(state.schools||[]).length,'مدرسة'] };
-      document.querySelectorAll('[data-cnt]').forEach(el=>{ const st = STAT[el.dataset.cnt]; el.textContent = st ? `${st[0]} ${st[1]}` : ''; });
+      document.querySelectorAll('[data-cnt]').forEach(el=>{ const st = STAT[el.dataset.cnt]; el.textContent = st ? String(st[0]) : ''; el.title = st ? `${st[0]} ${st[1]}` : ''; });
       const fb = document.getElementById('rl_feat');
       if(fb){ fb.innerHTML = REP_FEATURED.map(k=>{ const it = repItemOf(k); if(!it) return ''; const st = STAT[k] || [L.length,'فعالية'];
           return `<button type="button" class="rp3-fc" data-fopen="${k}"><span class="rt-ic">${icon(it[2],20)}</span>
@@ -942,7 +941,9 @@ function renderReportsPage(c){
       let from = document.getElementById('rl_from').value, to = document.getElementById('rl_to').value;
       const type = document.getElementById('rl_type').value;
       repTrack(type);
-      try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){}
+      window.__repCur = type;
+      document.querySelectorAll('#rpSide .rp5-it').forEach(x=>x.classList.toggle('on', x.dataset.rt===type));
+      try{ const pn = document.getElementById('reportContent'); if(window.innerWidth<900 && pn) pn.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
       window.__repRange = {from, to};
       if(type==='statsTop'){ mode='statsTop'; setActive(); drawStatsTop(from, to); return; }
       if(type==='monthly' && !['month','prev','custom'].includes(preset)) from = '';
@@ -2342,10 +2343,17 @@ function renderReportsPage(c){
   }
   if(window.__openRep==='trainer'){
     /* تقرير مقدم الفعالية: يُفتح من «جدول المقدّمين» فقط */
-    window.__openRep = null; mode='trainer'; drawTrainer(); setActive();
+    window.__openRep = null; drawStart(); window.__repCur=''; mode='trainer'; drawTrainer(); setActive();
     const rr = window.__repRange || {}; if(rr.from) document.getElementById('rp_from').value=rr.from; if(rr.to) document.getElementById('rp_to').value=rr.to;
     const h = document.querySelector('#reportContent .sp-main h2');
     if(h){ h.insertAdjacentHTML('beforeend', ` <button class="btn btn-outline btn-sm" type="button" id="tr_backSc">${icon('chevronRight',14)} جدول المقدّمين</button>`);
       document.getElementById('tr_backSc').onclick = ()=>{ currentPage='schedule'; render(); }; }
-  } else drawStart();
+  } else {
+    drawStart();
+    /* يُفتح آخر تقرير مستخدم (أو التقرير الشهري) بجانب القائمة مباشرة */
+    let k = window.__repCur;
+    if(!k){ const u = repUsage(); k = Object.keys(u).filter(x=>repItemOf(x) && !['adminReq','quran'].includes(x)).sort((a,b)=>(u[b].t||0)-(u[a].t||0))[0] || 'monthly'; }
+    if(['adminReq','quran'].includes(k) || !repItemOf(k)) k = 'monthly';
+    const sel = document.getElementById('rl_type'); if(sel){ sel.value = k; sel.onchange(); }
+  }
 }
