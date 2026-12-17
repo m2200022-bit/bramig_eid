@@ -15,7 +15,7 @@ const FRX_IC = {
   wa:'<svg viewBox="0 0 24 24" width="13" height="13" fill="#1f9d62"><path d="M12 2.2A9.8 9.8 0 0 0 3.6 17l-1.3 4.8 4.9-1.3A9.8 9.8 0 1 0 12 2.2zm0 17.8a8 8 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.2-.2-.5-.3z"/></svg>',
   ok:'<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="11" fill="#1f9d62"/><path d="M7 12.4l3.2 3.1L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
-const FRX_CSS = `
+const FRX_CSS_OLD = `
 .frx{direction:rtl;font-family:'Lusail','Tajawal',Arial,sans-serif;color:#2b2230;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .frx *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .frx a{color:inherit;text-decoration:none;}
@@ -91,10 +91,10 @@ function frxLogo(src, alt){
 }
 function frxHeaderHtml(){
   const ph = frxPh();
+  const src = state.logo && typeof safeImgSrc==='function' ? safeImgSrc(state.logo) : '';
   return `<div class="frx-hd">
-    ${frxLogo(state.orgLogo, ph.line1||'المؤسسة')}
     <div class="frx-org"><b>${escapeHtml(ph.line1||'')}</b><i></i><span>${escapeHtml([ph.line2,ph.line3].filter(Boolean).join(' — '))}</span></div>
-    ${frxLogo(state.logo, ph.line2||'المركز')}
+    ${src ? `<img class="frx-logo" src="${src}" alt="${escapeHtml(ph.line2||'شعار المركز')}">` : ''}
   </div>`;
 }
 function frxFooterHtml(){
@@ -116,14 +116,15 @@ function frxEventCell(o){
     ? `${frxDayName(o.date)} <bdi dir="ltr">${fmtDate(o.date)}</bdi> ← <bdi dir="ltr">${fmtDate(end)}</bdi>`
     : `${frxDayName(o.date)} <bdi dir="ltr">${fmtDate(o.date)}</bdi>`;
   const tTxt = (o.timeFrom||o.timeTo) ? `من <bdi dir="ltr">${escapeHtml(o.timeFrom||'—')}</bdi> إلى <bdi dir="ltr">${escapeHtml(o.timeTo||'—')}</bdi>` : '';
-  return `<div class="frx-ev1"><b>${escapeHtml(o.title||'')}</b>${o.serial!=null&&o.serial!==''?`<span class="frx-no">${escapeHtml(String(o.serial))}</span>`:''}</div>
-    <div class="frx-ev2"><span>${FRX_IC.cal}${dTxt}</span>${tTxt?`<span>${FRX_IC.clock}${tTxt}</span>`:''}</div>`;
+  return `<div class="frx-ev">${o.serial!=null&&o.serial!==''?`<span class="frx-no">${escapeHtml(String(o.serial))}</span>`:''}
+    <div class="frx-evt"><b>${escapeHtml(o.title||'')}</b>
+    <div class="frx-ev2"><span>${FRX_IC.cal}${dTxt}</span>${tTxt?`<span>${FRX_IC.clock}${tTxt}</span>`:''}</div></div></div>`;
 }
 function frxPlaceCell(o){
   const sc = (state.schools||[]).find(s=>s.id===o.schoolId);
   const sv = sc ? (sc.supervisors||[]).find(x=>x.id===o.supervisorId) : null;
-  return `<div class="frx-pl">${escapeHtml(sc?sc.name:'—')}${o.venue?`<small>مكان التنفيذ: ${escapeHtml(String(o.venue))}</small>`:''}</div>
-    ${sv && sv.phone ? frxPhone(sv.phone) : `<span class="frx-na">هاتف المشرف: غير مسجّل</span>`}`;
+  return `<div class="frx-pl"><span>${escapeHtml(sc?sc.name:'—')}</span>${sv && sv.phone ? frxPhone(sv.phone) : `<span class="frx-na">هاتف المشرف: غير مسجّل</span>`}</div>
+    ${o.venue?`<small class="frx-vn">مكان التنفيذ: ${escapeHtml(String(o.venue))}</small>`:''}`;
 }
 function frxTrainerCell(o){
   const list = (o.trainerIds||[]).map(id=>(state.trainers||[]).find(t=>t.id===id)).filter(Boolean);
@@ -133,13 +134,7 @@ function frxTrainerCell(o){
 }
 /* جدول الفعاليات بثلاثة أعمدة + فاصل الأيام (دون تغيير ترتيب الصفوف) */
 function frxEventsTable(list){
-  let prev = null;
-  const rows = list.map(o=>{
-    const sep = prev!==null && o.date && o.date!==prev
-      ? `<tr class="frx-dv"><td colspan="3"><div>${frxDayName(o.date)} <bdi dir="ltr">${fmtDate(o.date)}</bdi></div></td></tr>` : '';
-    prev = o.date || prev;
-    return sep + `<tr><td class="ev">${frxEventCell(o)}</td><td>${frxPlaceCell(o)}</td><td>${frxTrainerCell(o)}</td></tr>`;
-  }).join('');
+  const rows = list.map(o=>`<tr><td class="ev">${frxEventCell(o)}</td><td>${frxPlaceCell(o)}</td><td>${frxTrainerCell(o)}</td></tr>`).join('');
   return `<div class="frx-scroll"><table class="frx-t"><colgroup><col style="width:38.8%"><col style="width:34.7%"><col style="width:26.5%"></colgroup>
     <thead><tr><th>الفعالية / التاريخ / الوقت</th><th>المكان / هاتف المشرف</th><th>مقدم الفعالية</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
@@ -211,4 +206,33 @@ function frxWrapGeneric(bodyHtml, title, period){
     return html;
   };
 })();
+const FRX_CSS = FRX_CSS_OLD + `
+/* ── جداول مدمجة بدل المربعات ── */
+.frx-hd{justify-content:space-between!important;gap:20px;padding:0 2px 10px!important;border-bottom:1.5px solid ${FRX.g};margin-bottom:14px;}
+.frx-org{text-align:right!important;}
+.frx-org i{margin:5px 0!important;}
+.frx-logo{height:78px;width:auto;max-width:190px;object-fit:contain;flex:none;}
+.frx .frx-fr{border-radius:14px;padding:18px 10px 10px;margin:18px 0 12px;}
+.frx .frx-tt{font-size:18px;padding:0 12px;}
+.frx table.frx-t,.frx table.frx-g{border-collapse:collapse!important;border-spacing:0!important;margin:0!important;width:100%!important;}
+.frx table.frx-t th,.frx table.frx-g th{background:${FRX.m}!important;color:#fff!important;border:1px solid ${FRX.md}!important;border-radius:0!important;padding:6px 8px!important;font-size:12.5px!important;}
+.frx table.frx-t td,.frx table.frx-g td{background:#fff!important;border:1px solid #DCC9CF!important;border-radius:0!important;padding:5px 8px!important;font-size:12.5px;vertical-align:middle;}
+.frx table.frx-t td.ev{background:${FRX.bg}!important;text-align:right!important;}
+.frx table.frx-t tbody tr:nth-child(even) td:not(.ev){background:#FCFAF9!important;}
+.frx-ev{display:flex;align-items:flex-start;gap:8px;}
+.frx-ev .frx-no{flex:none;margin-top:1px;}
+.frx-evt{min-width:0;}
+.frx-evt>b{display:block;color:${FRX.m};font-weight:800;font-size:13.5px;line-height:1.35;font-family:'Tajawal',Arial;}
+.frx-evt .frx-ev2{justify-content:flex-start;margin-top:1px;gap:2px 10px;font-size:11.5px;}
+.frx-pl{display:flex;align-items:center;justify-content:center;gap:4px 10px;flex-wrap:wrap;font-weight:700;}
+.frx-pl .frx-ph,.frx-tr .frx-ph{margin:0;font-size:12px;}
+.frx-pl .frx-na{display:inline;margin:0;}
+.frx-vn{display:block;font-size:11px;color:${FRX.mu};}
+.frx-tr{gap:3px!important;}
+.frx-tr>span{flex-direction:row!important;flex-wrap:wrap;justify-content:center;gap:4px 10px;}
+.frx .frx-sum{color:#fff!important;padding:6px 12px;margin:8px 0 0;border-radius:10px;font-size:13px;}
+.frx .frx-sum *{color:#fff;}
+.frx .frx-sum .n{color:${FRX.m}!important;}
+.frx-kp span{border-radius:8px;}
+`;
 (function(){ if(document.getElementById('frx-css')) return; const s=document.createElement('style'); s.id='frx-css'; s.textContent=FRX_CSS; document.head.appendChild(s); })();
