@@ -779,42 +779,36 @@ function renderReportsPage(c){
     if(!rng) rng = repPresetRange('acad');
     const cats = [['all','كل التقارير','layers'], ...REPORT_GROUPS.map((g,i)=>[String(i), g.t, g.icon])];
     const curCat = window.__repCat = window.__repCat || 'all';
-    const nRep = REPORT_GROUPS.reduce((n,g)=>n+g.items.length,0);
+    window.__repCat = 'all';
+    /* الشكل ٣: ترويسة صغيرة + سطر الفترة + أعمدة الأقسام */
     box.innerHTML = `
-      <div class="rp3">
-        <div class="rp3-hero">
-          <span class="rp3-hic">${icon('barChart',22)}</span>
-          <div><h2>التقارير</h2><p>اختر نوع التقرير من القائمة ثم حدد الفترة والخيارات</p></div>
-        </div>
-        <div class="rp3-bar">
+      <div class="rp3 rp4">
+        <div class="rp4-hd">
+          <div><h2>التقارير</h2><p>اختر التقرير — الفترة تنطبق على كل التقارير</p></div>
           <label class="rp3-q">${icon('search',16)}<input id="rl_search" placeholder="ابحث عن تقرير..." autocomplete="off" aria-label="ابحث عن تقرير"></label>
-          <label class="rp3-per"><span>${icon('calendar',15)} الفترة</span>
-            <select id="rl_preset" aria-label="الفترة">${REP_PRESETS.map(p=>`<option value="${p[0]}" ${preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select></label>
+        </div>
+        <div class="rp4-per">
+          <b>${icon('calendar',16)} الفترة:</b>
+          <select id="rl_preset" aria-label="الفترة">${REP_PRESETS.map(p=>`<option value="${p[0]}" ${preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select>
           <span class="rp3-dates">
             <label><span>من</span><input id="rl_from" type="date" lang="en-GB" value="${rng.from}"></label>
             <i>إلى</i>
             <label><span>إلى</span><input id="rl_to" type="date" lang="en-GB" value="${rng.to}"></label>
           </span>
         </div>
-        <nav class="rp3-tabs" role="tablist">
-          ${cats.map(c=>`<button type="button" role="tab" data-cat="${c[0]}" class="${curCat===c[0]?'on':''}">${icon(c[2],15)}<span>${escapeHtml(c[0]==='all'?'الكل':c[1])}</span></button>`).join('')}
-        </nav>
-        <div id="rl_summary" hidden></div>
-        <section class="rp3-sec" id="rl_featWrap"><h3>${icon('star',16)} الأكثر استخدامًا</h3><div class="rp3-feat" id="rl_feat"></div></section>
-        <section class="rp3-sec">
-          <h3>${icon('layers',16)} كل التقارير <em>${nRep} ${nRep>10?'تقريرًا':'تقارير'}</em></h3>
-          <div class="rp3-all" id="rl_list">
-            ${REPORT_GROUPS.map((g,gi)=>`<div class="rt-grp rp3-grp" data-grp="${gi}">
-              ${g.items.map(t=>`<button type="button" class="rt-item rp3-it" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
-                  data-find="${escapeHtml((t[1]+' '+t[3]+' '+g.t).toLowerCase())}">
-                <span class="rt-ic">${icon(t[2],17)}</span>
-                <span class="tx"><b>${escapeHtml(t[1])}${t[4]?' <em>جديد</em>':''}</b><small>${escapeHtml(g.t)}</small></span>
-                <span class="rt-go">${icon('chevronLeft',14)}</span>
-              </button>`).join('')}
-            </div>`).join('')}
-          </div>
-          <div class="pk-empty" id="rl_none" style="display:none;">${icon('search',30)}لا يوجد تقرير مطابق</div>
-        </section>
+        <div id="rl_summary" hidden></div><div id="rl_feat" hidden></div>
+        <div class="rp4-cols" id="rl_list">
+          ${REPORT_GROUPS.map((g,gi)=>`<section class="rt-grp rp4-col" data-grp="${gi}">
+            <h3>${icon(g.icon,16)} ${escapeHtml(g.t)}</h3>
+            ${g.items.map(t=>`<button type="button" class="rt-item rp4-row" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
+                data-find="${escapeHtml((t[1]+' '+t[3]+' '+g.t).toLowerCase())}">
+              <span class="rt-ic">${icon(t[2],17)}</span>
+              <span class="tx"><b>${escapeHtml(t[1])}</b><small data-cnt="${t[0]}"></small></span>
+              <span class="rt-go">${icon('chevronLeft',15)}</span>
+            </button>`).join('')}
+          </section>`).join('')}
+        </div>
+        <div class="pk-empty" id="rl_none" style="display:none;">${icon('search',30)}لا يوجد تقرير مطابق</div>
         <select id="rl_type" style="display:none;"><option value=""></option>
           ${REPORT_GROUPS.flatMap(g=>g.items.map(t=>t[0])).map(v=>`<option value="${v}">${v}</option>`).join('')}
         </select>
@@ -895,6 +889,7 @@ function renderReportsPage(c){
         statsTop:[L.length,'فعالية'], adminReq:[L.filter(o=>(o.adminRequests||[]).length).length,'فعالية بطلبات'],
         bypath:[Object.keys(byP).length,'مسار'], fieldSum:[new Set(L.map(o=>o.fieldId).filter(Boolean)).size,'مجال'],
         stageType:[schoolsN,'جهة'], quran:[(state.quranActivities||[]).length,'سجل'], schoolStages:[(state.schools||[]).length,'مدرسة'] };
+      document.querySelectorAll('[data-cnt]').forEach(el=>{ const st = STAT[el.dataset.cnt]; el.textContent = st ? `${st[0]} ${st[1]}` : ''; });
       const fb = document.getElementById('rl_feat');
       if(fb){ fb.innerHTML = REP_FEATURED.map(k=>{ const it = repItemOf(k); if(!it) return ''; const st = STAT[k] || [L.length,'فعالية'];
           return `<button type="button" class="rp3-fc" data-fopen="${k}"><span class="rt-ic">${icon(it[2],20)}</span>
