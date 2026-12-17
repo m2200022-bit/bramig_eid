@@ -176,10 +176,6 @@ function renderOrderPage(c){
         </div>
         <button class="pk-btn ic" type="button" id="ord_clearFilter" title="مسح البحث والتصفية" aria-label="مسح البحث والتصفية">${icon('x',15)}</button>
         <span class="pk-sep"></span>
-        <span class="pk-seg view-seg" role="tablist" aria-label="طريقة العرض">
-          <button type="button" data-ov="list" class="${ordersView==='list'?'on':''}">${icon('list',14)} قائمة</button>
-          <button type="button" data-ov="cal" class="${ordersView==='cal'?'on':''}">${icon('calendar',14)} تقويم</button>
-        </span>
         <button class="pk-btn" type="button" onclick="openDraftsModal()" title="طلبات محفوظة كمسودة لم تُرسل بعد">${icon('save2',15)} المسودات <span class="dr-badge" ${(state.orderDrafts||[]).length?'':'hidden'}>${(state.orderDrafts||[]).length}</span></button>
         <button class="pk-btn" type="button" onclick="openBookingInbox()" title="طلبات الحجز من بوابة الجهات">${icon('globe',15)} طلبات الحجز <span class="bk-badge" ${typeof __bkNew!=='undefined'&&__bkNew.length?'':'hidden'}>${typeof __bkNew!=='undefined'?__bkNew.length:0}</span></button>
         <button class="pk-btn" type="button" onclick="openYearArchive()" title="الأعوام الدراسية المؤرشفة">${icon('inbox',15)} الأرشيف</button>
@@ -294,7 +290,6 @@ function renderOrderPage(c){
       window.__ordLastList = list;
       const cntEl = document.getElementById('ord_count'); if(cntEl) cntEl.textContent = list.length;
       const box = document.getElementById('ord_listResult');
-      if(ordersView==='cal'){ renderOrdersCalendar(box, list); return; }
       /* إعادة الترقيم للصفحة الأولى عند تغيّر البحث أو التصفية */
       const sig = [q, kind, val, sortMode, window.__ordSt].join('|');
       if(sig !== window.__ordSig){ window.__ordSig = sig; window.__ordPage = 1; }
@@ -315,10 +310,8 @@ function renderOrderPage(c){
     sub.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{
       ordersView = b.dataset.ov; try{ localStorage.setItem('ordersView', ordersView); }catch(e){}
       sub.querySelectorAll('[data-ov]').forEach(x=>x.classList.toggle('on', x===b));
-      const srt = document.getElementById('ord_sort'); if(srt) srt.closest('.field').style.display = ordersView==='cal'?'none':'';
       drawFiltered();
     });
-    { const srt = document.getElementById('ord_sort'); if(srt && ordersView==='cal') srt.closest('.field').style.display='none'; }
     const _lf2=document.getElementById('ord_listFind'); if(_lf2) _lf2.addEventListener('input', drawFiltered);
     document.getElementById('ord_sort').addEventListener('change', drawFiltered);
     drawFiltered();
@@ -858,9 +851,6 @@ function renderOrderForm(sub){
         <span class="th-actions">
           <input id="f_schoolSearch" class="th-search" placeholder="🔎 بحث عن مدرسة/جهة..." autocomplete="off">
           <span id="f_schoolCount" class="helper" style="font-size:10.5px;"></span>
-          <button class="plus-btn mini" title="إضافة تصنيف مكان تنفيذ" onclick="quickAddPlaceType()">+ مكان</button>
-          <button class="plus-btn mini" title="إضافة مدرسة/جهة" id="f_addSchoolBtn" onclick="quickAddSchool(document.getElementById('f_placeType').value ? (levelsForPlaceType(document.getElementById('f_placeType').value)[0]||'') : '')">+ جهة</button>
-          <button class="plus-btn mini" title="إضافة مشرف لهذه المدرسة" onclick="quickAddSupervisor()">+ مشرف</button>
         </span>
       </div>
     </th></tr></thead><tbody>
@@ -871,6 +861,7 @@ function renderOrderForm(sub){
           </select></td>
         <td style="width:44%;" title="مكان المبادرة"><label>${icon('school',13)} الجهة
             <span class="inl-acts">
+              <button type="button" class="plus-btn mini" title="إضافة مدرسة/جهة" id="f_addSchoolBtn" onclick="quickAddSchool(document.getElementById('f_placeType').value ? (levelsForPlaceType(document.getElementById('f_placeType').value)[0]||'') : '')">+ جهة</button>
               <button type="button" class="inl-btn" onclick="formEditSchool()" title="تعديل اسم الجهة" aria-label="تعديل الجهة">${icon('edit',12)}</button>
               <button type="button" class="inl-btn danger" onclick="formDeleteSchool()" title="حذف الجهة" aria-label="حذف الجهة">${icon('trash',12)}</button>
             </span></label>
@@ -884,6 +875,7 @@ function renderOrderForm(sub){
         </td>
         <td style="width:38%;" title="الجهة المشرفة"><label>${icon('users',13)} المشرف
             <span class="inl-acts">
+              <button type="button" class="plus-btn mini" title="إضافة مشرف لهذه المدرسة" onclick="quickAddSupervisor()">+ مشرف</button>
               <button type="button" class="inl-btn" onclick="formEditSupervisor()" title="تعديل اسم المشرف أو هاتفه" aria-label="تعديل المشرف">${icon('edit',12)}</button>
               <button type="button" class="inl-btn danger" onclick="formDeleteSupervisor()" title="حذف المشرف" aria-label="حذف المشرف">${icon('trash',12)}</button>
             </span></label>
@@ -895,7 +887,8 @@ function renderOrderForm(sub){
         <td colspan="4" title="يُترك فارغًا إذا كان التنفيذ في مقر الجهة الطالبة">
           <label>${icon('school',13)} مكان التنفيذ الفعلي
             <span class="inl-acts">
-              <button type="button" class="inl-btn" onclick="quickAddVenue()" title="إضافة مكان تنفيذ" aria-label="إضافة مكان تنفيذ">${icon('plus',12)}</button>
+              <button type="button" class="plus-btn mini" onclick="quickAddVenue()" title="إضافة مكان تنفيذ" aria-label="إضافة مكان تنفيذ">+ مكان</button>
+              <button type="button" class="inl-btn" title="إضافة تصنيف مكان تنفيذ" aria-label="إضافة تصنيف مكان تنفيذ" onclick="quickAddPlaceType()">${icon('building',12)}</button>
             </span></label>
           <select id="f_venue" style="width:100%;max-width:420px;">
             <option value="">— في مقر الجهة الطالبة —</option>
@@ -1967,7 +1960,6 @@ function wizardizeOrderForm(sub, editing){
     sr.innerHTML = icon('search',16); sr.append(ssI, ssC);
     ssI.placeholder = 'ابحث عن الجهة بالاسم أو المرحلة...';
     put(g1, tdOf('f_school'), tdOf('f_stage'), tdOf('f_supervisor'));
-    act(g1, btnBy('[onclick="quickAddPlaceType()"]'), $('f_addSchoolBtn'), btnBy('[onclick="quickAddSupervisor()"]'));
     const si = $('supervisorInfo'); if(si) g1.appendChild(si);
   }
   /* ④ المرفقات والمتطلبات — بطاقات الأقسام (الإدارية، الإعلامية، الضيافة) */

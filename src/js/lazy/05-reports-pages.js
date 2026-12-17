@@ -682,31 +682,25 @@ async function deleteQuranRecord(id){
 const REPORT_GROUPS = [
   { t:'تقارير دورية', icon:'calendar', items:[
     ['monthly','التقرير الشهري','calendar','المسار والمجال والأيام والمدربون والمستفيدون والأماكن', true],
-    ['pptMonthly','التقرير الشهري — عرض PowerPoint','layers','شريحة لكل مسار بالمجال والتفاصيل، قابلة للتعديل والإضافة', true],
-    ['periodSum','الفعاليات حسب الفترة','activity','تجميع يومي وأسبوعي وشهري وسنوي'],
-    ['targets','المستهدفات السنوية','flag','المنجز مقابل المستهدف لكل مجال'],
-    ['stats','الإحصائيات','barChart','مؤشرات عامة ورسوم بيانية'] ]},
+    ['statsTop','الإحصائيات وأكثر البرامج طلبًا','barChart','مؤشرات عامة ورسوم بيانية، والمجال والمسار والعناوين المتشابهة'] ]},
   { t:'حسب الشخص والمكان', icon:'users', items:[
-    ['trainer','تقرير مقدم الفعالية','users','فعاليات مقدّم محدد خلال فترة'],
     ['school','تقرير فعاليات مدرسة','school','فعاليات جهة أو مدرسة خلال فترة'],
     ['venue','مكان التنفيذ الفعلي','home','ما نُفِّذ في كل مكان خلال فترة'],
     ['stageType','حسب نوع المدرسة','school','ثانوية، ابتدائية، إعدادية، مشتركة، نموذجية، روضة، أخرى'],
     ['schoolStages','تصنيف المدارس حسب المرحلة','layers','المدارس المسجّلة «أخرى» لمراجعتها'] ]},
   { t:'حسب التصنيف', icon:'layers', items:[
     ['bypath','حسب المسار / المجال','activity','قائمة الفعاليات مصنّفة'],
-    ['fieldSum','ملخّص مجال المبادرة','layers','إجماليات كل مجال'],
-    ['topPrograms','أكثر البرامج طلبًا','trendingUp','المجال والمسار والعناوين المتشابهة'] ]},
+    ['fieldSum','ملخّص مجال المبادرة','layers','إجماليات كل مجال'] ]},
   { t:'الإنجاز والمتابعة', icon:'checkCircle', items:[
     ['eval','النتائج والإنجازات','checkCircle','تقييمات وإنجاز الفعاليات'],
     ['adminReq','الطلبات الإدارية','clipboard','الطلبات المرتبطة بالفعاليات'],
-    ['dist','التوزيعات','sheet','توزيع الفعاليات على المقدّمين'],
     ['quran','الأنشطة القرآنية','bookOpen','برنامجا روح والرحيق'] ]},
-  { t:'تقارير مخصّصة', icon:'filter', items:[
-    ['custom','تقرير مخصّص','filter','اختر الفلاتر والأعمدة والتجميع ثم أنشئ التقرير', true] ]},
 ];
+/* «الأكثر استخدامًا» ثابتة */
+const REP_FEATURED = ['adminReq','monthly','eval','statsTop'];
+
 function renderReportsPage(c){
   c.innerHTML = `
-  ${pageHeader('reports')}
   <div class="tabs" style="display:none;">
     <button class="tab-btn active" id="rt_start" style="display:none;">ابدأ تقريرًا</button>
     <button class="tab-btn" id="rt_trainer" style="display:none;">تقرير مقدم فعالية</button>
@@ -726,6 +720,7 @@ function renderReportsPage(c){
     const t = todayStr(), y = Number(t.slice(0,4)), m = Number(t.slice(5,7));
     const mEnd = (yy,mm)=>`${yy}-${String(mm).padStart(2,'0')}-${String(new Date(yy,mm,0).getDate()).padStart(2,'0')}`;
     const mStart = (yy,mm)=>`${yy}-${String(mm).padStart(2,'0')}-01`;
+    if(k==='week'){ const d = new Date(t+'T00:00:00'); const st = addDaysISO(t, -d.getDay()); return {from:st, to:addDaysISO(st, 6)}; }
     if(k==='month') return {from:mStart(y,m), to:mEnd(y,m)};
     if(k==='prev'){ const d = new Date(y, m-2, 1); return {from:mStart(d.getFullYear(), d.getMonth()+1), to:mEnd(d.getFullYear(), d.getMonth()+1)}; }
     if(k==='quarter'){ const q0 = Math.floor((m-1)/3)*3+1; return {from:mStart(y,q0), to:mEnd(y,q0+2)}; }
@@ -733,7 +728,7 @@ function renderReportsPage(c){
     if(k==='acad'){ const r = acadYearRange(acadYearOf(t)); return {from:r.start, to:r.end}; }
     return null;
   }
-  const REP_PRESETS = [['month','الشهر الحالي'],['prev','الشهر الماضي'],['quarter','الربع الحالي'],['year','السنة الحالية'],['acad','العام الدراسي'],['custom','مخصّصة']];
+  const REP_PRESETS = [['week','الأسبوع الحالي'],['month','الشهر الحالي'],['prev','الشهر الماضي'],['quarter','الربع الحالي'],['year','السنة الحالية'],['acad','العام الدراسي'],['custom','مخصّصة']];
   const repUsage = ()=>{ try{ return JSON.parse(localStorage.getItem('rep_usage')||'{}')||{}; }catch(e){ return {}; } };
   const repItemOf = k=>{ for(const g of REPORT_GROUPS){ const it = g.items.find(x=>x[0]===k); if(it) return it; } return null; };
   function repTrack(k){ try{ const u = repUsage(); u[k] = {n:((u[k]||{}).n||0)+1, t:Date.now()}; localStorage.setItem('rep_usage', JSON.stringify(u)); }catch(e){} }
@@ -744,40 +739,43 @@ function renderReportsPage(c){
     if(!rng){ try{ rng = JSON.parse(localStorage.getItem('rep_custom')||'null'); }catch(e){} }
     if(!rng) rng = repPresetRange('acad');
     const cats = [['all','كل التقارير','layers'], ...REPORT_GROUPS.map((g,i)=>[String(i), g.t, g.icon])];
-    const curCat = window.__repCat || 'all';
+    const curCat = window.__repCat = window.__repCat || 'all';
+    const nRep = REPORT_GROUPS.reduce((n,g)=>n+g.items.length,0);
     box.innerHTML = `
-      <div class="pk-card rp-hub rp2">
-        <div class="pk-head">
-          <h2 class="pk-title">${icon('barChart',18)} التقارير</h2>
-          <span class="sp"><div class="pk-search rp2-q">${icon('search',15)}
-            <input id="rl_search" placeholder="ابحث عن تقرير..." autocomplete="off" aria-label="ابحث عن تقرير"></div></span>
+      <div class="rp3">
+        <div class="rp3-hero">
+          <span class="rp3-hic">${icon('barChart',22)}</span>
+          <div><h2>التقارير</h2><p>اختر نوع التقرير من القائمة ثم حدد الفترة والخيارات</p></div>
         </div>
-        <div class="pk-toolbar rp-period">
-          <span class="rp2-lbl">${icon('calendar',14)} الفترة</span>
-          <span class="pk-seg" id="rl_presets" role="tablist" aria-label="الفترة">
-            ${REP_PRESETS.map(p=>`<button type="button" data-preset="${p[0]}" class="${preset===p[0]?'on':''}">${p[1]}</button>`).join('')}
-          </span>
-          <span class="pk-dates">
-            <label class="pk-date"><span>من</span><input id="rl_from" type="date" lang="en-GB" value="${rng.from}"></label>
-            <label class="pk-date"><span>إلى</span><input id="rl_to" type="date" lang="en-GB" value="${rng.to}"></label>
+        <div class="rp3-bar">
+          <label class="rp3-q">${icon('search',16)}<input id="rl_search" placeholder="ابحث عن تقرير..." autocomplete="off" aria-label="ابحث عن تقرير"></label>
+          <label class="rp3-per"><span>${icon('calendar',15)} الفترة</span>
+            <select id="rl_preset" aria-label="الفترة">${REP_PRESETS.map(p=>`<option value="${p[0]}" ${preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select></label>
+          <span class="rp3-dates">
+            <label><span>من</span><input id="rl_from" type="date" lang="en-GB" value="${rng.from}"></label>
+            <i>إلى</i>
+            <label><span>إلى</span><input id="rl_to" type="date" lang="en-GB" value="${rng.to}"></label>
           </span>
         </div>
+        <nav class="rp3-tabs" role="tablist">
+          ${cats.map(c=>`<button type="button" role="tab" data-cat="${c[0]}" class="${curCat===c[0]?'on':''}">${icon(c[2],15)}<span>${escapeHtml(c[0]==='all'?'الكل':c[1])}</span></button>`).join('')}
+        </nav>
         <div id="rl_summary" hidden></div>
-        <div class="rp2-sec" id="rl_featWrap"><div class="rp2-h">${icon('star',15)} الأكثر استخدامًا</div><div class="rp2-feat" id="rl_feat"></div></div>
-        <div class="rp2-sec">
-          <div class="rp2-h">${icon('layers',15)} كل التقارير</div>
-          <div class="rp2-groups" id="rl_list">
-            ${REPORT_GROUPS.map((g,gi)=>`<section class="rt-grp rp2-grp" data-grp="${gi}">
-              <div class="rp2-gt">${icon(g.icon,14)} ${escapeHtml(g.t)}</div>
-              ${g.items.map(t=>`<button type="button" class="rt-item rp2-it" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
+        <section class="rp3-sec" id="rl_featWrap"><h3>${icon('star',16)} الأكثر استخدامًا</h3><div class="rp3-feat" id="rl_feat"></div></section>
+        <section class="rp3-sec">
+          <h3>${icon('layers',16)} كل التقارير <em>${nRep} ${nRep>10?'تقريرًا':'تقارير'}</em></h3>
+          <div class="rp3-all" id="rl_list">
+            ${REPORT_GROUPS.map((g,gi)=>`<div class="rt-grp rp3-grp" data-grp="${gi}">
+              ${g.items.map(t=>`<button type="button" class="rt-item rp3-it" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
                   data-find="${escapeHtml((t[1]+' '+t[3]+' '+g.t).toLowerCase())}">
-                <span class="rt-ic">${icon(t[2],15)}</span><span class="rp2-n">${escapeHtml(t[1])}</span>${t[4]?'<em>جديد</em>':''}
-                <span class="rt-go">${icon('chevronLeft',13)}</span>
+                <span class="rt-ic">${icon(t[2],17)}</span>
+                <span class="tx"><b>${escapeHtml(t[1])}${t[4]?' <em>جديد</em>':''}</b><small>${escapeHtml(g.t)}</small></span>
+                <span class="rt-go">${icon('chevronLeft',14)}</span>
               </button>`).join('')}
-            </section>`).join('')}
+            </div>`).join('')}
           </div>
           <div class="pk-empty" id="rl_none" style="display:none;">${icon('search',30)}لا يوجد تقرير مطابق</div>
-        </div>
+        </section>
         <select id="rl_type" style="display:none;"><option value=""></option>
           ${REPORT_GROUPS.flatMap(g=>g.items.map(t=>t[0])).map(v=>`<option value="${v}">${v}</option>`).join('')}
         </select>
@@ -785,16 +783,16 @@ function renderReportsPage(c){
     const fEl = document.getElementById('rl_from'), tEl = document.getElementById('rl_to');
     const setPreset = k=>{
       preset = k; try{ localStorage.setItem('rep_preset', k); }catch(e){}
-      box.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on', b.dataset.preset===k));
+      const ps = document.getElementById('rl_preset'); if(ps) ps.value = k;
       const r = repPresetRange(k);
       if(r){ fEl.value = r.from; tEl.value = r.to; try{ refreshDateView(fEl); refreshDateView(tEl); }catch(e){} }
       drawSummary();
     };
-    box.querySelectorAll('[data-preset]').forEach(b=>b.onclick = ()=>setPreset(b.dataset.preset));
+    document.getElementById('rl_preset').onchange = e=>setPreset(e.target.value);
     [fEl,tEl].forEach(el=>el.addEventListener('change', ()=>{
       if(fEl.value && tEl.value && fEl.value > tEl.value){ const x = fEl.value; fEl.value = tEl.value; tEl.value = x; }
       preset = 'custom'; try{ localStorage.setItem('rep_preset','custom'); localStorage.setItem('rep_custom', JSON.stringify({from:fEl.value, to:tEl.value})); }catch(e){}
-      box.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on', b.dataset.preset==='custom'));
+      document.getElementById('rl_preset').value = 'custom';
       drawSummary();
     }));
 
@@ -809,10 +807,10 @@ function renderReportsPage(c){
       const trs = new Set(L.flatMap(o=>o.trainerIds||[])).size;
       const pct = L.length ? Math.round(done.length/L.length*100) : 0;
       const K = [
-        {k:'periodSum', l:'الفعاليات', v:L.length, s:'الملغاة لا تُحتسب', ic:'clipboard', ...PK_KC.all, t:'فتح: الفعاليات حسب الفترة'},
+        {k:'monthly', l:'الفعاليات', v:L.length, s:'الملغاة لا تُحتسب', ic:'clipboard', ...PK_KC.all, t:'فتح: الفعاليات حسب الفترة'},
         {k:'eval', l:'المكتملة', v:done.length, s:`${pct}% نسبة الإنجاز`, ic:'checkCircle', ...PK_KC.done, t:'فتح: النتائج والإنجازات'},
         {k:'monthly', l:'المستفيدون', v:benef.toLocaleString('en'), s:'مجموع المستهدفين', ic:'users', ...PK_KC.new, t:'فتح: التقرير الشهري'},
-        {k:'trainer', l:'الساعات', v:hrs, s:`${trs} مقدّم مبادرة`, ic:'clock', ...PK_KC.gold, t:'فتح: تقرير مقدم الفعالية'},
+        {k:'statsTop', l:'الساعات', v:hrs, s:`${trs} مقدّم مبادرة`, ic:'clock', ...PK_KC.gold, t:'فتح: تقرير مقدم الفعالية'},
         {k:'venue', l:'الجهات والأماكن', v:places, s:'أماكن تنفيذ مختلفة', ic:'school', ...PK_KC.run, t:'فتح: مكان التنفيذ الفعلي'},
       ];
       /* الرسم 1: الفعاليات شهريًا (حتى ١٢ شهرًا) */
@@ -854,18 +852,15 @@ function renderReportsPage(c){
       document.querySelectorAll('#rl_summary [data-kopen]').forEach(b=>b.onclick = ()=>openRep(b.dataset.kopen));
       /* بطاقات «الأكثر استخدامًا» مع رقم حيّ للفترة */
       const schoolsN = new Set(L.map(o=>o.schoolId).filter(Boolean)).size;
-      const STAT = { monthly:[L.length,'فعالية'], periodSum:[L.length,'فعالية'], trainer:[trs,'مقدّم'], school:[schoolsN,'جهة'],
-        venue:[places,'مكان'], eval:[done.length,'مكتملة'], stats:[L.length,'فعالية'], targets:[pct+'%','إنجاز'],
-        adminReq:[L.filter(o=>(o.adminRequests||[]).length).length,'فعالية بطلبات'], dist:[trs,'مقدّم'], bypath:[Object.keys(byP).length,'مسار'],
-        fieldSum:[new Set(L.map(o=>o.fieldId).filter(Boolean)).size,'مجال'], topPrograms:[topP.length,'مسار'], stageType:[schoolsN,'جهة'],
-        quran:[(state.quranActivities||[]).length,'سجل'], schoolStages:[(state.schools||[]).length,'مدرسة'], custom:['+','فلاتر وأعمدة'] };
-      const u = repUsage();
-      const used = Object.entries(u).filter(([k])=>repItemOf(k)).sort((a,b)=>b[1].n-a[1].n).map(x=>x[0]);
-      const keys = [...new Set([...used, 'monthly','trainer','school','custom'])].slice(0,4);
+      const STAT = { monthly:[L.length,'فعالية'], school:[schoolsN,'جهة'], venue:[places,'مكان'], eval:[done.length,'مكتملة'],
+        statsTop:[L.length,'فعالية'], adminReq:[L.filter(o=>(o.adminRequests||[]).length).length,'فعالية بطلبات'],
+        bypath:[Object.keys(byP).length,'مسار'], fieldSum:[new Set(L.map(o=>o.fieldId).filter(Boolean)).size,'مجال'],
+        stageType:[schoolsN,'جهة'], quran:[(state.quranActivities||[]).length,'سجل'], schoolStages:[(state.schools||[]).length,'مدرسة'] };
       const fb = document.getElementById('rl_feat');
-      if(fb){ fb.innerHTML = keys.map(k=>{ const it = repItemOf(k); const st = STAT[k] || [L.length,'فعالية'];
-          return `<button type="button" class="rp2-fc" data-fopen="${k}"><span class="rt-ic">${icon(it[2],18)}</span>
-            <b>${escapeHtml(it[1])}</b><span class="v">${st[0]}<small>${st[1]}</small></span><i>${escapeHtml(it[3])}</i></button>`; }).join('');
+      if(fb){ fb.innerHTML = REP_FEATURED.map(k=>{ const it = repItemOf(k); if(!it) return ''; const st = STAT[k] || [L.length,'فعالية'];
+          return `<button type="button" class="rp3-fc" data-fopen="${k}"><span class="rt-ic">${icon(it[2],20)}</span>
+            <span class="tx"><b>${escapeHtml(it[1])}</b><span class="v">${st[0]} <small>${st[1]}</small></span><i>${escapeHtml(it[3])}</i></span>
+            <span class="rt-go">${icon('chevronLeft',15)}</span></button>`; }).join('');
         fb.querySelectorAll('[data-fopen]').forEach(b=>b.onclick = ()=>openRep(b.dataset.fopen)); }
     }
     /* الوصول السريع: الأخيرة والأكثر استخدامًا */
@@ -901,8 +896,8 @@ function renderReportsPage(c){
         g.style.display = k ? '' : 'none';
       });
       none.style.display = n ? 'none' : 'block';
+      const fw = document.getElementById('rl_featWrap'); if(fw) fw.style.display = (cat==='all' && !v) ? '' : 'none';
     };
-    window.__repCat = 'all';
     q.addEventListener('input', upd);
     box.querySelectorAll('[data-cat]').forEach(b=>b.onclick = ()=>{
       window.__repCat = b.dataset.cat; box.querySelectorAll('[data-cat]').forEach(x=>x.classList.toggle('on', x===b)); upd(); });
@@ -914,7 +909,8 @@ function renderReportsPage(c){
       const type = document.getElementById('rl_type').value;
       repTrack(type);
       try{ window.scrollTo({top:0, behavior:'smooth'}); }catch(e){}
-      if(type==='custom'){ mode='custom'; drawCustom(from, to); setActive(); return; }
+      window.__repRange = {from, to};
+      if(type==='statsTop'){ mode='statsTop'; setActive(); drawStatsTop(from, to); return; }
       if(type==='monthly' && !['month','prev','custom'].includes(preset)) from = '';
       if(type==='monthly'){ mode='monthly'; drawMonthly(from); setActive(); }
       else if(type==='schoolStages'){ mode='schoolStages'; setActive(); drawSchoolStagesReport(document.getElementById('reportContent'), ()=>{ mode='start'; drawStart(); setActive(); }); }
@@ -930,165 +926,37 @@ function renderReportsPage(c){
         bindStageReport(card, ords, rng, {});
         card.querySelectorAll('.stg-from,.stg-to').forEach(i=>i.addEventListener('change', ()=>card.__stageDraw()));
       }
-      else if(type==='targets'){ mode='targets'; drawTargetsReport(document.getElementById('reportContent'), ()=>{ mode='start'; drawStart(); setActive(); }); setActive(); }
-      else if(type==='trainer'){ mode='trainer'; drawTrainer(); setActive(); if(from) document.getElementById('rp_from').value=from; if(to) document.getElementById('rp_to').value=to; }
       else if(type==='school'){ mode='school'; drawSchool(); setActive(); if(from) document.getElementById('rp_from2').value=from; if(to) document.getElementById('rp_to2').value=to; }
       else if(type==='venue'){ mode='venue'; drawVenues(); setActive(); if(from) document.getElementById('vn_from').value=from; if(to) document.getElementById('vn_to').value=to; document.getElementById('vn_go').click(); }
       else if(type==='bypath'){ mode='bypath'; drawByPath(); setActive(); if(from) document.getElementById('bp_from').value=from; if(to) document.getElementById('bp_to').value=to; }
       else if(type==='fieldSum'){ mode='fieldSum'; drawFieldSummary(); setActive(); if(from) document.getElementById('fs_from').value=from; if(to) document.getElementById('fs_to').value=to; document.getElementById('fs_go').click(); }
-      else if(type==='pptMonthly'){ mode='pptMonthly'; setActive(); drawPptMonthly(document.getElementById('reportContent'), ()=>{ mode='start'; drawStart(); setActive(); }); }
       else if(type==='quran'){ currentPage='quranActivities'; quranSubTab='report'; render(); }
-      else if(type==='periodSum'){ mode='periodSum'; drawPeriodSum(); setActive(); if(from) document.getElementById('ps_from').value=from; if(to) document.getElementById('ps_to').value=to; document.getElementById('ps_go').click(); }
       else if(type==='topPrograms'){ mode='topPrograms'; drawTopPrograms(); setActive(); if(from) document.getElementById('tp_from').value=from; if(to) document.getElementById('tp_to').value=to; document.getElementById('tp_go').click(); }
       else if(type==='stats'){ mode='stats'; renderStatsPage(document.getElementById('reportContent')); setActive(); }
       else if(type==='eval'){ mode='eval'; drawEval(); setActive(); if(from) document.getElementById('ev_from').value=from; if(to) document.getElementById('ev_to').value=to; }
       else if(type==='adminReq'){ currentPage='distributions'; distSubTab='adminReq'; render(); }
-      else if(type==='dist'){ currentPage='distributions'; distSubTab='dist'; render(); }
     };
   }
-  /* ══════ التقرير المخصّص: اختيار الفلاتر والأعمدة والتجميع قبل الإنشاء ══════ */
-  function drawCustom(from, to){
+  /* ══════ الإحصائيات وأكثر البرامج طلبًا: بطاقة واحدة ثم اختيار ══════ */
+  function drawStatsTop(from, to){
     const box = document.getElementById('reportContent');
-    const COLS = [
-      ['serial','رقم التكليف',1, o=>o.serial],
-      ['title','عنوان المبادرة',1, o=>o.title||''],
-      ['date','التاريخ',1, o=>{ const e=orderEnd(o); return e&&e!==o.date?`${fmtDate(o.date)} — ${fmtDate(e)}`:fmtDate(o.date); }],
-      ['time','الوقت',1, o=>fullTimeRange(o.timeFrom,o.timeTo)],
-      ['days','الأيام',0, o=>daysCount(o.date,o.dateTo)],
-      ['hours','الساعات',0, o=>computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo)],
-      ['school','الجهة',1, o=>{ const s=state.schools.find(x=>x.id===o.schoolId); return s?s.name:'—'; }],
-      ['venue','مكان التنفيذ الفعلي',0, o=>o.venue||'—'],
-      ['sup','المشرف وهاتفه',0, o=>{ const s=state.schools.find(x=>x.id===o.schoolId); const v=s?(s.supervisors||[]).find(x=>x.id===o.supervisorId):null; return v?[v.name,v.phone].filter(Boolean).join(' — '):'—'; }],
-      ['trainers','مقدم المبادرة',1, o=>trainerNames(o)||'—'],
-      ['field','المجال',1, o=>{ const f=state.fields.find(x=>x.id===o.fieldId); return f?f.name:'—'; }],
-      ['path','المسار',1, o=>{ const p=state.programTypes.find(x=>x.id===o.programTypeId); return p?p.name:'—'; }],
-      ['count','المستهدفون',0, o=>o.participantsCount||0],
-      ['state','الحالة',1, o=>orderState(o, todayStr()).l],
-    ];
-    let saved = {}; try{ saved = JSON.parse(localStorage.getItem('rep_custom_cfg')||'{}')||{}; }catch(e){}
-    const colOn = k=>saved.cols ? saved.cols.includes(k) : !!(COLS.find(c=>c[0]===k)||[])[2];
-    const opt = (arr, v)=>arr.map(x=>`<option value="${escapeHtml(x.id)}" ${v===x.id?'selected':''}>${escapeHtml(x.name)}</option>`).join('');
-    const byName = (a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar');
-    box.innerHTML = `<div class="pk-card">
-      <div class="pk-head">
-        <h2 class="pk-title">${icon('filter',18)} تقرير مخصّص <span class="pk-sub">اختر الفلاتر والأعمدة ثم أنشئ التقرير</span></h2>
-        <span class="sp"><button class="pk-btn" type="button" id="cu_back">${icon('chevronRight',14)} كل التقارير</button></span>
-      </div>
-      <div class="cu-body">
-        <div class="cu-sec"><div class="cu-t">${icon('calendar',14)} الفترة</div>
-          <div class="cu-grid">
-            <label class="cu-f"><span>من تاريخ</span><input id="cu_from" type="date" lang="en-GB" value="${from||''}"></label>
-            <label class="cu-f"><span>إلى تاريخ</span><input id="cu_to" type="date" lang="en-GB" value="${to||''}"></label>
-          </div></div>
-        <div class="cu-sec"><div class="cu-t">${icon('filter',14)} الفلاتر</div>
-          <div class="cu-grid">
-            <label class="cu-f"><span>المسار</span><select id="cu_path"><option value="">الكل</option>${opt(state.programTypes.slice().sort(byName), saved.path)}</select></label>
-            <label class="cu-f"><span>المجال</span><select id="cu_field"><option value="">الكل</option>${opt(state.fields.slice().sort(byName), saved.field)}</select></label>
-            <label class="cu-f"><span>مقدم المبادرة</span><select id="cu_tr"><option value="">الكل</option>${opt(state.trainers.slice().sort(byName), saved.tr)}</select></label>
-            <label class="cu-f"><span>الجهة</span><select id="cu_school"><option value="">الكل</option>${opt(state.schools.slice().sort(byName), saved.school)}</select></label>
-            <label class="cu-f"><span>الحالة</span><select id="cu_state">
-              ${[['','الكل (عدا الملغاة)'],['done','مكتملة'],['new','قادمة'],['run','اليوم'],['late','بانتظار الإجراء / لم تُنجز'],['hold','مؤجّلة'],['draft','ملغاة'],['any','الكل مع الملغاة']]
-                .map(x=>`<option value="${x[0]}" ${saved.st===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label>
-            <label class="cu-f"><span>بحث في العنوان</span><input id="cu_q" placeholder="جزء من عنوان المبادرة" value="${escapeHtml(saved.q||'')}"></label>
-          </div></div>
-        <div class="cu-sec"><div class="cu-t">${icon('list',14)} الأعمدة <a href="#" id="cu_allCols" class="cu-lnk">تحديد الكل</a></div>
-          <div class="cu-cols">${COLS.map(c=>`<label class="pill-opt"><input type="checkbox" class="cu-col" value="${c[0]}" ${colOn(c[0])?'checked':''}><span class="dot">${icon('check',12)}</span><span>${escapeHtml(c[1])}</span></label>`).join('')}</div></div>
-        <div class="cu-sec"><div class="cu-t">${icon('layers',14)} التجميع والترتيب</div>
-          <div class="cu-grid">
-            <label class="cu-f"><span>تجميع حسب</span><select id="cu_grp">
-              ${[['','بلا تجميع'],['path','المسار'],['field','المجال'],['trainer','مقدم المبادرة'],['school','الجهة'],['month','الشهر']]
-                .map(x=>`<option value="${x[0]}" ${saved.grp===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label>
-            <label class="cu-f"><span>الترتيب</span><select id="cu_sort">
-              ${[['dateAsc','التاريخ تصاعديًا'],['dateDesc','التاريخ تنازليًا'],['serial','رقم التكليف']]
-                .map(x=>`<option value="${x[0]}" ${saved.sort===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label>
-          </div></div>
-        <div class="cu-acts">
-          <button class="pk-btn pri" type="button" id="cu_go">${icon('barChart',15)} إنشاء التقرير</button>
-          <button class="pk-btn" type="button" id="cu_print">${icon('printer',15)} طباعة</button>
-          <button class="pk-btn" type="button" id="cu_pdf">${icon('download',15)} PDF</button>
-          <button class="pk-btn" type="button" id="cu_xls">${icon('sheet',15)} Excel</button>
-          <button class="pk-btn" type="button" id="cu_reset" style="margin-inline-start:auto;">${icon('refresh',14)} إعادة الضبط</button>
-        </div>
-      </div>
-      <div id="cu_result"></div>
-    </div>`;
-    document.getElementById('cu_back').onclick = ()=>{ mode='start'; drawStart(); setActive(); };
-    document.getElementById('cu_allCols').onclick = e=>{ e.preventDefault(); const all = box.querySelectorAll('.cu-col'); const on = !Array.from(all).every(c=>c.checked); all.forEach(c=>c.checked=on); };
-    document.getElementById('cu_reset').onclick = ()=>{ try{ localStorage.removeItem('rep_custom_cfg'); }catch(e){} drawCustom(from, to); };
-    const V = id=>(document.getElementById(id)||{}).value||'';
-    function gen(){
-      const cfg = {path:V('cu_path'), field:V('cu_field'), tr:V('cu_tr'), school:V('cu_school'), st:V('cu_state'), q:V('cu_q').trim(),
-        grp:V('cu_grp'), sort:V('cu_sort'), cols:Array.from(box.querySelectorAll('.cu-col:checked')).map(c=>c.value)};
-      try{ localStorage.setItem('rep_custom_cfg', JSON.stringify(cfg)); }catch(e){}
-      const F = V('cu_from'), T = V('cu_to'), td = todayStr(), nq = _pnz(cfg.q);
-      let L = (state.orders||[]).filter(o=>{
-        const k = orderState(o, td).k;
-        if(cfg.st==='any'){} else if(cfg.st){ if(k!==cfg.st) return false; } else if(k==='draft') return false;
-        if(F && orderEnd(o) < F) return false; if(T && (o.date||'') > T) return false;
-        if(cfg.path && o.programTypeId!==cfg.path) return false;
-        if(cfg.field && o.fieldId!==cfg.field) return false;
-        if(cfg.tr && !(o.trainerIds||[]).includes(cfg.tr)) return false;
-        if(cfg.school && o.schoolId!==cfg.school) return false;
-        if(nq && !_pnz(o.title||'').includes(nq)) return false;
-        return true;
-      });
-      L.sort((a,b)=> cfg.sort==='serial' ? (a.serial||0)-(b.serial||0)
-        : cfg.sort==='dateDesc' ? (b.date||'').localeCompare(a.date||'') : (a.date||'').localeCompare(b.date||''));
-      const cols = COLS.filter(c=>cfg.cols.includes(c[0]));
-      const gName = o=>{
-        if(cfg.grp==='path'){ const p=state.programTypes.find(x=>x.id===o.programTypeId); return [p?p.name:'غير محدد']; }
-        if(cfg.grp==='field'){ const f=state.fields.find(x=>x.id===o.fieldId); return [f?f.name:'غير محدد']; }
-        if(cfg.grp==='school'){ const s=state.schools.find(x=>x.id===o.schoolId); return [s?s.name:'غير محدد']; }
-        if(cfg.grp==='trainer'){ const n=(o.trainerIds||[]).map(id=>{const t=state.trainers.find(x=>x.id===id); return t?t.name:'';}).filter(Boolean); return n.length?n:['بلا مقدّم']; }
-        if(cfg.grp==='month'){ const d=o.date||''; return [d?new Date(Number(d.slice(0,4)), Number(d.slice(5,7))-1, 1).toLocaleDateString('ar-QA-u-nu-latn',{month:'long',year:'numeric'}):'بلا تاريخ']; }
-        return ['']; };
-      const groups = []; const gm = {};
-      L.forEach(o=>gName(o).forEach(n=>{ if(!gm[n]){ gm[n] = {name:n, list:[]}; groups.push(gm[n]); } gm[n].list.push(o); }));
-      if(cfg.grp && cfg.grp!=='month') groups.sort((a,b)=>b.list.length-a.list.length);
-      const parts = [];
-      [['cu_path',state.programTypes,'المسار'],['cu_field',state.fields,'المجال'],['cu_tr',state.trainers,'المقدّم'],['cu_school',state.schools,'الجهة']].forEach(([id,arr,l])=>{
-        const v = V(id); if(v){ const x = arr.find(y=>y.id===v); if(x) parts.push(`${l}: ${x.name}`); } });
-      if(cfg.st){ const el = document.getElementById('cu_state'); parts.push(`الحالة: ${el.selectedOptions[0].textContent}`); }
-      if(cfg.q) parts.push(`العنوان يحوي: ${cfg.q}`);
-      return {L, cols, groups, F, T, desc:parts.join(' · '), cfg};
-    }
-    const kpisOf = L=>[{v:L.length,l:'الفعاليات'},{v:L.filter(o=>o.completionStatus==='تم').length,l:'المكتملة'},
-      {v:L.reduce((s,o)=>s+(Number(o.participantsCount)||0),0),l:'المستهدفون'},
-      {v:Math.round(L.reduce((s,o)=>s+(Number(computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo))||0),0)*10)/10,l:'الساعات'}];
-    function show(){
-      const R = gen(), out = document.getElementById('cu_result');
-      if(!R.cols.length){ toast('اختر عمودًا واحدًا على الأقل'); return; }
-      if(!R.L.length){ out.innerHTML = `<div class="pk-empty">${icon('inbox',34)}لا توجد فعاليات مطابقة للفلاتر المختارة</div>`; return; }
-      const tbl = list=>`<div class="pk-tblwrap"><table class="pk-tbl"><thead><tr><th class="c" style="width:40px;">م</th>${R.cols.map(c=>`<th>${escapeHtml(c[1])}</th>`).join('')}</tr></thead><tbody>
-        ${list.map((o,i)=>`<tr data-oid="${o.id}"><td class="c">${i+1}</td>${R.cols.map(c=>`<td${c[0]==='title'?' class="pk-ttl"':''}>${c[0]==='state'?pkStatePill(o):c[0]==='title'?`<b data-act="view" role="button" tabindex="0">${escapeHtml(String(c[3](o)))}</b>`:escapeHtml(String(c[3](o)))}</td>`).join('')}</tr>`).join('')}
-        </tbody></table></div>`;
-      out.innerHTML = `<div class="cu-kpis">${kpisOf(R.L).map(k=>`<span><b>${k.v}</b>${k.l}</span>`).join('')}${R.desc?`<span class="d">${icon('filter',13)} ${escapeHtml(R.desc)}</span>`:''}</div>
-        ${R.cfg.grp ? R.groups.map(g=>`<div class="cu-gh">${escapeHtml(g.name)} <i>${g.list.length} ${eventWord(g.list.length)}</i></div>${tbl(g.list)}`).join('') : tbl(R.L)}`;
-      if(!out.__b){ out.__b = true; bindOrdersTable(out, ()=>show()); }
-    }
-    function docOf(){
-      const R = gen();
-      if(!R.cols.length){ toast('اختر عمودًا واحدًا على الأقل'); return null; }
-      if(!R.L.length){ toast('لا توجد فعاليات مطابقة'); return null; }
-      const head = `<tr><th>م</th>${R.cols.map(c=>`<th>${escapeHtml(c[1])}</th>`).join('')}</tr>`;
-      const rows = list=>list.map((o,i)=>`<tr><td>${i+1}</td>${R.cols.map(c=>`<td>${escapeHtml(String(c[3](o)))}</td>`).join('')}</tr>`).join('');
-      const body = R.cfg.grp
-        ? R.groups.map(g=>`<div class="sec-t">${escapeHtml(g.name)} (${g.list.length} ${eventWord(g.list.length)})</div><table class="rep-tbl"><thead>${head}</thead><tbody>${rows(g.list)}</tbody></table>`).join('')
-        : `<table class="rep-tbl"><thead>${head}</thead><tbody>${rows(R.L)}</tbody></table>`;
-      return buildReportDoc({ titleAr:'تقرير مخصّص', subtitle:[R.F||R.T?`الفترة ${R.F?fmtDate(R.F):'—'} — ${R.T?fmtDate(R.T):'—'}`:'', R.desc].filter(Boolean).join(' · '),
-        kpis:kpisOf(R.L), extraHtml: body });
-    }
-    document.getElementById('cu_go').onclick = show;
-    document.getElementById('cu_print').onclick = ()=>{ const d = docOf(); if(d) doPrintDoc(d, gen().cols.length>6, 'A4'); };
-    document.getElementById('cu_pdf').onclick = ()=>{ const d = docOf(); if(d) doPrintDoc(d, gen().cols.length>6, 'A4'); };
-    document.getElementById('cu_xls').onclick = ()=>{
-      const R = gen(); if(!R.cols.length){ toast('اختر عمودًا واحدًا على الأقل'); return; }
-      if(!R.L.length){ toast('لا توجد فعاليات مطابقة'); return; }
-      const hdr = ['م', ...R.cols.map(c=>c[1])], title = `تقرير مخصّص${R.F||R.T?` (${R.F?fmtDate(R.F):'—'} — ${R.T?fmtDate(R.T):'—'})`:''}${R.desc?' — '+R.desc:''}`;
-      if(R.cfg.grp) exportToExcelMultiSheet('تقرير_مخصص.xlsx', R.groups.map(g=>({name:String(g.name).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,30)||'—', headers:hdr, rows:g.list.map((o,i)=>[i+1, ...R.cols.map(c=>c[3](o))])})), title);
-      else exportToExcel('تقرير_مخصص.xlsx', hdr, R.L.map((o,i)=>[i+1, ...R.cols.map(c=>c[3](o))]), title);
-    };
-    show();
+    const back = ()=>{ mode='start'; drawStart(); setActive(); };
+    box.innerHTML = `<div class="rp3 rp3-pick">
+      <div class="rp3-hero"><span class="rp3-hic">${icon('barChart',22)}</span>
+        <div><h2>الإحصائيات وأكثر البرامج طلبًا</h2><p>اختر التقرير</p></div>
+        <button type="button" class="rp3-back" id="stp_back">${icon('chevronRight',14)} كل التقارير</button></div>
+      <div class="rp3-feat rp3-two">
+        <button type="button" class="rp3-fc" data-pick="stats"><span class="rt-ic">${icon('barChart',20)}</span>
+          <span class="tx"><b>الإحصائيات</b><i>مؤشرات عامة ورسوم بيانية</i></span><span class="rt-go">${icon('chevronLeft',15)}</span></button>
+        <button type="button" class="rp3-fc" data-pick="topPrograms"><span class="rt-ic">${icon('trendingUp',20)}</span>
+          <span class="tx"><b>أكثر البرامج طلبًا</b><i>المجال والمسار والعناوين المتشابهة</i></span><span class="rt-go">${icon('chevronLeft',15)}</span></button>
+      </div></div>`;
+    document.getElementById('stp_back').onclick = back;
+    box.querySelectorAll('[data-pick]').forEach(b=>b.onclick = ()=>{
+      if(b.dataset.pick==='stats'){ mode='stats'; renderStatsPage(box); setActive(); return; }
+      mode='topPrograms'; drawTopPrograms(); setActive();
+      if(from) document.getElementById('tp_from').value=from; if(to) document.getElementById('tp_to').value=to; document.getElementById('tp_go').click();
+    });
   }
   bindPageHeader(c, 'reports');
   document.getElementById('rt_start').onclick=()=>{mode='start'; drawStart(); setActive();};
@@ -1131,11 +999,17 @@ function renderReportsPage(c){
         <label class="pill-opt"><input type="checkbox" id="mr_done" checked><span class="dot">${icon('check',12)}</span><span>المنجزة</span></label>
         <label class="pill-opt"><input type="checkbox" id="mr_notDone" checked><span class="dot">${icon('check',12)}</span><span>غير المنجزة</span></label>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary" id="mr_go">عرض</button>
-        <button class="icon-btn rect" id="mr_print" data-tip="طباعة" title="طباعة" aria-label="طباعة">${icon('printer',17)}</button>
-        <button class="icon-btn rect" id="mr_pdf" data-tip="تنزيل PDF" title="تنزيل PDF" aria-label="تنزيل PDF">${icon('download',17)}</button>
-        <button class="icon-btn rect" id="mr_excel" data-tip="تنزيل Excel" title="تنزيل Excel" aria-label="تنزيل Excel">${icon('sheet',17)}</button>
+      <div class="mr-one">
+        <details class="mr-menu" id="mr_menu">
+          <summary class="btn btn-primary">${icon('fileText',16)} عرض / طباعة / PowerPoint ${icon('chevronDown',14)}</summary>
+          <div class="mr-pop" role="menu">
+            <button type="button" role="menuitem" id="mr_go">${icon('eye',15)} عرض</button>
+            <button type="button" role="menuitem" id="mr_print">${icon('printer',15)} طباعة</button>
+            <button type="button" role="menuitem" id="mr_pdf">${icon('download',15)} تنزيل PDF</button>
+            <button type="button" role="menuitem" id="mr_excel">${icon('sheet',15)} تنزيل Excel</button>
+            <button type="button" role="menuitem" id="mr_ppt">${icon('layers',15)} عرض PowerPoint</button>
+          </div>
+        </details>
       </div>
       <div class="helper" style="margin-top:8px;">الفعاليات الملغاة لا تُحتسب. الفعالية الممتدة على شهرين تُحسب أيامها وساعاتها داخل الشهر المختار فقط.
         المكان = مكان التنفيذ الفعلي إن وُجد، وإلا الجهة الطالبة. <span class="mr-rep-key">المكان المكرر</span> = تكرر أكثر من مرة في نفس الصف.
@@ -1143,6 +1017,8 @@ function renderReportsPage(c){
       <div id="mr_result" style="margin-top:14px;"></div>
     </div>`;
     document.getElementById('mr_back').onclick = ()=>{ mode='start'; drawStart(); setActive(); };
+    document.getElementById('mr_ppt').onclick = ()=>{ mode='pptMonthly'; drawPptMonthly(box, ()=>{ mode='monthly'; drawMonthly(fromHint); setActive(); }); };
+    box.querySelectorAll('#mr_menu .mr-pop button').forEach(b=>b.addEventListener('click', ()=>{ const d=document.getElementById('mr_menu'); if(d) d.open=false; }));
 
     const placeOf = o => { if(o.venue) return o.venue; const sc = state.schools.find(x=>x.id===o.schoolId); return sc ? sc.name : ''; };
     const nameOf = (arr,id) => { const x=(arr||[]).find(y=>y.id===id); return x ? x.name : 'غير محدد'; };
@@ -1369,163 +1245,6 @@ function renderReportsPage(c){
     };
     ['mr_month','mr_group','mr_cmp','mr_done','mr_notDone'].forEach(id=>document.getElementById(id).addEventListener('change', show));
     show();
-  }
-
-  /* ══════════════════════════════════════════════════════════════════
-     الفعاليات والطلبات حسب الفترة — تجميع يومي/أسبوعي/شهري/ربع/سنوي
-     ══════════════════════════════════════════════════════════════════ */
-  function drawPeriodSum(){
-    const box = document.getElementById('reportContent');
-    box.innerHTML = `<div class="card">
-      <h2>الفعاليات والطلبات حسب الفترة</h2>
-      <div class="rp-dates" style="margin-bottom:12px;">
-        <div class="rp-date"><label>من تاريخ</label><input id="ps_from" type="date" lang="en-GB"></div>
-        <div class="rp-date"><label>إلى تاريخ</label><input id="ps_to" type="date" lang="en-GB"></div>
-        <div class="rp-date"><label>التجميع</label>
-          <select id="ps_group">
-            <option value="day">يومي</option>
-            <option value="week">أسبوعي</option>
-            <option value="month" selected>شهري</option>
-            <option value="quarter">ربع سنوي</option>
-            <option value="year">سنوي</option>
-          </select></div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <button class="btn btn-primary" id="ps_go">${icon('barChart',14)} عرض</button>
-        <button class="icon-btn" id="ps_print" title="طباعة" aria-label="طباعة" style="width:28px;height:28px;padding:0;">${icon('printer',14)}</button>
-        <button class="icon-btn" id="ps_pdf" title="تنزيل PDF" aria-label="تنزيل PDF" style="width:28px;height:28px;padding:0;">${icon('download',14)}</button>
-        <button class="icon-btn" id="ps_excel" title="تنزيل Excel" aria-label="تنزيل Excel" style="width:28px;height:28px;padding:0;">${icon('sheet',14)}</button>
-      </div>
-      <div id="ps_result" style="margin-top:14px;"></div>
-    </div>`;
-
-    const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-    function keyOf(iso, g){
-      if(!iso) return '—';
-      const y = iso.slice(0,4), m = Number(iso.slice(5,7)), d = Number(iso.slice(8,10));
-      if(g==='year')    return y;
-      if(g==='quarter') return `${y} — الربع ${Math.ceil(m/3)}`;
-      if(g==='month')   return `${MONTHS[m-1]} ${y}`;
-      if(g==='week'){
-        const dt = new Date(iso+'T00:00:00');
-        const day = dt.getDay();                 // الأحد = 0 (بداية الأسبوع)
-        const s = addDaysISO(iso, -day), e = addDaysISO(s, 6);
-        return `${fmtDate(s)} — ${fmtDate(e)}`;
-      }
-      return fmtDate(iso);
-    }
-    function sortKey(iso, g){
-      if(!iso) return 'zzz';
-      if(g==='week'){ const dt=new Date(iso+'T00:00:00'); return addDaysISO(iso, -dt.getDay()); }
-      if(g==='month')   return iso.slice(0,7);
-      if(g==='quarter') return `${iso.slice(0,4)}-Q${Math.ceil(Number(iso.slice(5,7))/3)}`;
-      if(g==='year')    return iso.slice(0,4);
-      return iso;
-    }
-    function gather(){
-      const from = document.getElementById('ps_from').value;
-      const to   = document.getElementById('ps_to').value;
-      const g    = document.getElementById('ps_group').value;
-      const list = (state.orders||[]).filter(o=>{
-        const s=o.date||''; if(!s) return false;
-        const e=orderEnd(o);
-        if(from && e<from) return false;
-        if(to && s>to) return false;
-        return true;
-      });
-      const map = new Map();
-      list.forEach(o=>{
-        const k = keyOf(o.date, g), sk = sortKey(o.date, g);
-        if(!map.has(k)) map.set(k, {k, sk, n:0, days:0, hours:0, people:0,
-          reqs:0, schools:new Set(), trainers:new Set(), done:0, cancelled:0, postponed:0, items:[]});
-        const r = map.get(k);
-        if(isCancelledOrder(o)){ r.cancelled++; return; }
-        r.n++; r.items.push(o);
-        r.days   += daysCount(o.date, o.dateTo);
-        r.hours  += computeHours(o.timeFrom, o.timeTo, o.date, o.dateTo);
-        r.people += Number(o.participantsCount)||0;
-        r.reqs   += (o.adminRequests||[]).length;
-        if(o.schoolId) r.schools.add(o.schoolId);
-        (o.trainerIds||[]).forEach(t=>r.trainers.add(t));
-        if(o.completionStatus==='تم') r.done++;
-        if(o.status==='postponed') r.postponed++;
-      });
-      const rows = Array.from(map.values()).sort((a,b)=>a.sk.localeCompare(b.sk));
-      rows.forEach(r=>{ r.hours = Math.round(r.hours*10)/10; });
-      const tot = rows.reduce((a,r)=>({
-        n:a.n+r.n, days:a.days+r.days, hours:a.hours+r.hours, people:a.people+r.people,
-        reqs:a.reqs+r.reqs, done:a.done+r.done, cancelled:a.cancelled+r.cancelled, postponed:a.postponed+r.postponed
-      }), {n:0,days:0,hours:0,people:0,reqs:0,done:0,cancelled:0,postponed:0});
-      tot.hours = Math.round(tot.hours*10)/10;
-      tot.schools  = new Set(list.map(o=>o.schoolId).filter(Boolean)).size;
-      tot.trainers = new Set(list.flatMap(o=>o.trainerIds||[])).size;
-      return {rows, tot, from, to, g, list};
-    }
-    const HDR = ['الفترة','الفعاليات','الأيام','الساعات','المستهدفون','الطلبات الإدارية','الجهات','المنفذون','منجزة','مؤجلة','ملغاة','أماكن التنفيذ الفعلية'];
-    function rowsOf(d){ return d.rows.map(r=>[r.k, r.n, r.days, r.hours, r.people, r.reqs,
-      r.schools.size, r.trainers.size, r.done, r.postponed, r.cancelled, venuesSummaryText(r.items)]); }
-    function render(){
-      const d = gather();
-      const el = document.getElementById('ps_result');
-      if(!d.rows.length){ el.innerHTML = `<div class="empty-state">لا توجد فعاليات ضمن هذه الفترة</div>`; return; }
-      const maxN = Math.max(...d.rows.map(r=>r.n), 1);
-      el.innerHTML = `
-        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px;">
-          ${[['clipboard','الفعاليات',d.tot.n],['calendar','الأيام',d.tot.days],['clock','الساعات',d.tot.hours],
-             ['users','المستهدفون',d.tot.people],['clipboard','طلبات إدارية',d.tot.reqs],
-             ['school','الجهات',d.tot.schools],['users','المنفذون',d.tot.trainers],['checkCircle','منجزة',d.tot.done]]
-            .map(([ic,l,v])=>`<div style="background:#fff;border:1px solid var(--border-c);border-radius:12px;padding:11px;text-align:center;">
-              <div style="width:30px;height:30px;margin:0 auto 6px;border-radius:9px;background:var(--gold-l);
-                color:var(--gold-d);display:flex;align-items:center;justify-content:center;">${icon(ic,15)}</div>
-              <div style="font-family:'IBM Plex Sans Arabic',sans-serif;font-size:20px;font-weight:800;color:var(--heading-text);">${v}</div>
-              <div style="font-size:11px;color:var(--muted-text);margin-top:2px;">${escapeHtml(l)}</div>
-            </div>`).join('')}
-        </div>
-        <table class="rep-table" style="font-size:12.5px;"><thead><tr>
-          <th style="text-align:right;">الفترة</th><th>التوزيع</th>
-          ${HDR.slice(1).map(x=>`<th>${escapeHtml(x)}</th>`).join('')}
-        </tr></thead><tbody>
-          ${d.rows.map(r=>`<tr>
-            <td style="text-align:right;white-space:nowrap;">${escapeHtml(r.k)}</td>
-            <td style="width:20%;"><div style="height:7px;background:var(--sand-200);border-radius:999px;overflow:hidden;">
-              <div style="width:${Math.round(r.n/maxN*100)}%;height:100%;background:var(--gold);border-radius:999px;"></div></div></td>
-            <td><b>${r.n}</b></td><td>${r.days}</td><td>${r.hours}</td><td>${r.people}</td><td>${r.reqs}</td>
-            <td>${r.schools.size}</td><td>${r.trainers.size}</td>
-            <td>${r.done}</td><td>${r.postponed}</td><td>${r.cancelled}</td>
-            <td style="text-align:right;">${venuesSummary(r.items)}</td>
-          </tr>`).join('')}
-        </tbody><tfoot><tr style="font-weight:700;background:var(--sand-100);">
-          <td style="text-align:right;">الإجمالي</td><td></td>
-          <td>${d.tot.n}</td><td>${d.tot.days}</td><td>${d.tot.hours}</td><td>${d.tot.people}</td>
-          <td>${d.tot.reqs}</td><td>${d.tot.schools}</td><td>${d.tot.trainers}</td>
-          <td>${d.tot.done}</td><td>${d.tot.postponed}</td><td>${d.tot.cancelled}</td>
-          <td style="text-align:right;">${venuesSummary(d.list)}</td>
-        </tr></tfoot></table>`;
-      enhanceReportTable(el);
-    }
-    document.getElementById('ps_go').onclick = render;
-    ['ps_from','ps_to','ps_group'].forEach(id=>document.getElementById(id).addEventListener('change', render));
-    function printIt(){
-      const d = gather();
-      if(!d.rows.length){ toast('لا توجد بيانات ضمن هذه الفترة'); return; }
-      doPrintDoc(buildReportDoc({
-        titleAr:'الفعاليات والطلبات حسب الفترة',
-        subtitle:`من ${d.from?fmtDate(d.from):'—'} إلى ${d.to?fmtDate(d.to):'—'}`,
-        kpis:[{v:d.tot.n,l:'📋 الفعاليات'},{v:d.tot.hours,l:'⏱ الساعات'},
-              {v:d.tot.people,l:'👥 المستهدفون'},{v:d.tot.reqs,l:'📄 الطلبات الإدارية'}],
-        headers:HDR,
-        rows: d.rows.map((r,i)=>rowsOf(d)[i].slice(0,11).map(v=>escapeHtml(String(v))).concat([venuesSummary(r.items)]))
-      }), true, 'A4');
-    }
-    document.getElementById('ps_print').onclick = printIt;
-    document.getElementById('ps_pdf').onclick   = printIt;
-    document.getElementById('ps_excel').onclick = ()=>{
-      const d = gather();
-      if(!d.rows.length){ toast('لا توجد بيانات ضمن هذه الفترة'); return; }
-      exportToExcel('الفعاليات_حسب_الفترة.xlsx', HDR, rowsOf(d),
-        `الفعاليات والطلبات حسب الفترة (من ${d.from?fmtDate(d.from):'—'} إلى ${d.to?fmtDate(d.to):'—'})`);
-    };
-    render();
   }
 
   /* ══════════════════════════════════════════════════════════════════
@@ -2592,5 +2311,12 @@ function renderReportsPage(c){
     };
     document.getElementById('hr_pdf').onclick=()=>document.getElementById('hr_print').onclick();
   }
-  drawStart();
+  if(window.__openRep==='trainer'){
+    /* تقرير مقدم الفعالية: يُفتح من «جدول المقدّمين» فقط */
+    window.__openRep = null; mode='trainer'; drawTrainer(); setActive();
+    const rr = window.__repRange || {}; if(rr.from) document.getElementById('rp_from').value=rr.from; if(rr.to) document.getElementById('rp_to').value=rr.to;
+    const h = document.querySelector('#reportContent .sp-main h2');
+    if(h){ h.insertAdjacentHTML('beforeend', ` <button class="btn btn-outline btn-sm" type="button" id="tr_backSc">${icon('chevronRight',14)} جدول المقدّمين</button>`);
+      document.getElementById('tr_backSc').onclick = ()=>{ currentPage='schedule'; render(); }; }
+  } else drawStart();
 }

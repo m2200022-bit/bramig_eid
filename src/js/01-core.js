@@ -1168,7 +1168,6 @@ const PAGE_HEADS = {
 const SUBPAGES = {
   reports: [],
   distributions: [
-    {key:'dist',     label:'التوزيعات',        icon:'🗂️'},
     {key:'results',  label:'النتائج',          icon:'🏁'},
     {key:'adminReq', label:'الطلبات الإدارية', icon:'📋'},
   ],

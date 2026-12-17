@@ -340,6 +340,7 @@ function renderSchedulePage(c){
           <button type="button" class="pk-btn ic sm" id="av_next" title="الفترة التالية" aria-label="الفترة التالية">${icon('chevronLeft',15)}</button>
         </span>
         <button type="button" class="pk-btn" id="av_group" title="جمع مقدّمين محددين في جدول واحد وطباعة كشف للجهات">${icon('users',15)} مجموعة المقدّمين</button>
+        <button type="button" class="pk-btn" onclick="window.__openRep='trainer';currentPage='reports';render();" title="فعاليات مقدّم أو أكثر خلال فترة — عرض وطباعة وExcel">${icon('users',15)} تقرير مقدم الفعالية</button>
         <button type="button" class="pk-btn" onclick="openAvailReport()" title="الأيام والأوقات المتاحة لمقدّمين تختارهم خلال فترة — للإرسال إلى المدارس">${icon('calendar',15)} تقرير الأيام المتاحة</button>
         <button type="button" class="pk-btn" id="av_print">${icon('printer',15)} طباعة</button>
         <button type="button" class="pk-btn pri" id="av_export" aria-haspopup="menu">${icon('download',15)} تصدير ${icon('chevronDown',13,'caret')}</button>

@@ -232,222 +232,23 @@ function renderResultsPage(c){
 
 /* ============ Distributions Page (التوزيعات) ============ */
 /* ============ Combined Page: الطلبات والتوزيعات والإداريات ============ */
-let distSubTab = 'dist';
+let distSubTab = 'adminReq';
 let reportsSubTab = 'rep';
 function renderDistributionsPage(c){
   c.innerHTML = `
   ${pageHeader('distributions')}
   <div class="tabs page-tabs-moved" style="display:none;">
-    <button class="tab-btn" id="distTabDist">التوزيعات</button>
     <button class="tab-btn" id="distTabResults">النتائج</button>
     <button class="tab-btn" id="distTabAdminReq">الطلبات الإدارية</button>
   </div>
   <div id="distSubContent"></div>`;
   const sub = document.getElementById('distSubContent');
   bindPageHeader(c, 'distributions');
-  document.getElementById('distTabDist').onclick=()=>{distSubTab='dist'; render();};
   document.getElementById('distTabResults').onclick=()=>{distSubTab='results'; render();};
   document.getElementById('distTabAdminReq').onclick=()=>{distSubTab='adminReq'; render();};
   if(distSubTab==='results'){ renderResultsPage(sub); return; }
-  if(distSubTab==='adminReq'){ renderAdminRequestsReportPage(sub); return; }
-  renderDistributionsTabContent(sub);
+  renderAdminRequestsReportPage(sub);
 }
-function renderDistributionsTabContent(c){
-  const today = todayStr();
-  c.innerHTML = `
-  <div class="card">
-    <h2>توزيع الفعاليات على مقدمي المبادرة</h2>
-    <div class="grid">
-      <div class="field"><label>الفترة</label><select id="dist_period"><option value="week">أسبوع</option><option value="month">شهر</option><option value="year">سنة</option></select></div>
-      <div class="field"><label>تاريخ ضمن الفترة</label><input id="dist_date" type="date" lang="en-GB" value="${today}"></div>
-      <div class="field"><label>أو من تاريخ (فترة مخصصة)</label><input id="dist_customFrom" type="date" lang="en-GB"></div>
-      <div class="field"><label>إلى تاريخ (فترة مخصصة)</label><input id="dist_customTo" type="date" lang="en-GB"></div>
-    </div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
-      <label class="checkbox-chip"><input type="checkbox" id="dist_showList" checked> قائمة (تفاصيل الفعاليات)</label>
-      <label class="checkbox-chip"><input type="checkbox" id="dist_showSummary" checked> ملخّص لكل مقدم مبادرة</label>
-    </div>
-    <div id="dist_modeWrap" style="display:none;margin-bottom:10px;">
-      <div class="helper" style="margin-bottom:6px;">اخترت القائمة والملخص معًا — كيف تريد عرض التقرير عند الطباعة/التصدير؟</div>
-      <label class="checkbox-chip"><input type="radio" name="dist_mode" value="combined" checked> الكل في تقرير واحد</label>
-      <label class="checkbox-chip"><input type="radio" name="dist_mode" value="separate"> كل قسم في تقرير منفصل</label>
-    </div>
-    <button class="btn btn-primary" id="dist_go">عرض</button>
-    <button class="icon-btn rect" id="dist_print" title="طباعة">🖨️ طباعة</button>
-    <button class="icon-btn rect" id="dist_pdf" title="تنزيل PDF">📄 تنزيل PDF</button>
-    <button class="btn btn-outline" id="dist_excel">📊 تنزيل Excel</button>
-  </div>
-  <div id="dist_result" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"></div>`;
-
-  function syncDistModeVisibility(){
-    const both = document.getElementById('dist_showList').checked && document.getElementById('dist_showSummary').checked;
-    document.getElementById('dist_modeWrap').style.display = both ? 'block' : 'none';
-  }
-  document.getElementById('dist_showList').addEventListener('change', syncDistModeVisibility);
-  document.getElementById('dist_showSummary').addEventListener('change', syncDistModeVisibility);
-
-  function periodBounds(period, dateStr){
-    const customFrom = document.getElementById('dist_customFrom').value, customTo = document.getElementById('dist_customTo').value;
-    if(customFrom && customTo) return {start:customFrom, end:customTo};
-    const d = new Date(dateStr+'T00:00:00');
-    if(period==='week') return getWeekBounds(dateStr);
-    if(period==='month'){
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth()+1, 0);
-      return {start:dateToISO(start), end:dateToISO(end)};
-    }
-    const start = new Date(d.getFullYear(),0,1), end = new Date(d.getFullYear(),11,31);
-    return {start:dateToISO(start), end:dateToISO(end)};
-  }
-  const LEVEL_ORDER = LOCATION_TYPES;
-  function sortedLevels(allLevels){
-    const known = LEVEL_ORDER.filter(l=>allLevels.includes(l));
-    const extra = allLevels.filter(l=>!LEVEL_ORDER.includes(l));
-    return [...known, ...extra];
-  }
-  function statsFor(list){
-    const daysTotal = list.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0);
-    const hoursTotal = list.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0);
-    const schoolsTotal = new Set(list.map(o=>o.schoolId).filter(Boolean)).size;
-    const byPath = state.programTypes.map(pt=>({name:pt.name, count:list.filter(o=>o.programTypeId===pt.id).length})).filter(x=>x.count>0);
-    const pathsCount = byPath.length;
-    const allLevels = Array.from(new Set(state.schools.map(s=>s.level).filter(Boolean)));
-    const byLevel = allLevels.map(lvl=>({
-      level: lvl,
-      count: list.filter(o=>{ const s=state.schools.find(x=>x.id===o.schoolId); return s && s.level===lvl; }).length
-    })).filter(x=>x.count>0);
-    // توضيح لتصنيف "غير ذلك": اسم المدرسة ورقم التكليف لكل فعالية ضمن هذا التصنيف
-    const otherDetails = list.filter(o=>{ const s=state.schools.find(x=>x.id===o.schoolId); return s && s.level==='غير ذلك'; })
-      .map(o=>{ const s=state.schools.find(x=>x.id===o.schoolId); return {serial:o.serial, school:s?s.name:''}; });
-    return {events:list.length, daysTotal, hoursTotal:Math.round(hoursTotal*100)/100, schoolsTotal, byPath, pathsCount, byLevel, otherDetails};
-  }
-  document.getElementById('dist_excel').onclick=()=>{
-    const period=document.getElementById('dist_period').value, dateStr=document.getElementById('dist_date').value || today;
-    const {start,end} = periodBounds(period, dateStr);
-    const sheets = state.trainers.map(t=>{
-      const list = state.orders.filter(o=>isLiveOrder(o) && (o.trainerIds||[]).includes(t.id) && o.date>=start && o.date<=end).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-      return {name:t.name, headers:['العنوان','من تاريخ','إلى تاريخ','عدد الأيام','الوقت','عدد الساعات','المدرسة','الإنجاز'], rows:list.map(o=>{ const s=state.schools.find(x=>x.id===o.schoolId); return [o.title, fmtDate(o.date), fmtDate(orderEnd(o)), daysCount(o.date,o.dateTo), fullTimeRange(o.timeFrom,o.timeTo), computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo), s?s.name:'', o.completionStatus||'لم تنجز']; })};
-    });
-    exportToExcelMultiSheet('التوزيعات.xlsx', sheets, `التوزيعات (${fmtDate(start)} إلى ${fmtDate(end)})`);
-  };
-  function trainerGroups(){
-    const period=document.getElementById('dist_period').value, dateStr=document.getElementById('dist_date').value || today;
-    const {start,end} = periodBounds(period, dateStr);
-    return {start, end, groups: state.trainers.map(t=>{
-      const list = state.orders.filter(o=>isLiveOrder(o) && (o.trainerIds||[]).includes(t.id) && o.date>=start && o.date<=end).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-      return {t, list, stats: statsFor(list)};
-    })};
-  }
-  function summaryTableHtml(groups){
-    const activeGroups = groups.filter(g=>g.list.length>0);
-    if(!activeGroups.length) return '';
-    /* لا نعرض أعمدة أنواع الأماكن التي قيمتها صفر لدى الجميع — كانت تُزحم الجدول */
-    const allLevelsRaw = sortedLevels(Array.from(new Set(state.schools.map(s=>s.level).filter(Boolean))));
-    const allLevels = allLevelsRaw.filter(lvl =>
-      activeGroups.some(g => {
-        const f = (g.stats.byLevel||[]).find(x=>x.level===lvl);
-        return f && f.count > 0;
-      })
-    );
-    const totals = {
-      events: activeGroups.reduce((s,g)=>s+g.stats.events,0),
-      daysTotal: activeGroups.reduce((s,g)=>s+g.stats.daysTotal,0),
-      hoursTotal: Math.round(activeGroups.reduce((s,g)=>s+g.stats.hoursTotal,0)*100)/100,
-      pathsCount: activeGroups.reduce((s,g)=>s+g.stats.pathsCount,0),
-      schoolsTotal: activeGroups.reduce((s,g)=>s+g.stats.schoolsTotal,0),
-    };
-    const otherNoteRows = activeGroups.filter(g=>g.stats.otherDetails.length>0);
-    const otherNote = otherNoteRows.length ? `<div class="helper" style="margin-top:8px;line-height:1.9;">
-        <strong>توضيح تصنيف "غير ذلك":</strong><br>
-        ${otherNoteRows.map(({t,stats})=>`${escapeHtml(t.name)}: ${stats.otherDetails.map(d=>`${escapeHtml(d.school)} (رقم التكليف ${d.serial})`).join('، ')}`).join('<br>')}
-      </div>` : '';
-    return `<table style="text-align:center;"><thead><tr>
-        <th>اسم مقدم المبادرة</th><th>عدد الفعاليات</th><th>عدد الأيام</th><th>عدد الساعات</th><th>عدد المسارات المقدَّمة</th><th>عدد المدارس</th>
-        ${allLevels.map(lvl=>`<th>${escapeHtml(lvl)}</th>`).join('')}
-      </tr></thead><tbody>
-        ${activeGroups.map(({t,stats})=>`<tr>
-          <td>${escapeHtml(t.name)}</td><td>${stats.events}</td><td>${stats.daysTotal}</td><td>${stats.hoursTotal}</td><td>${stats.pathsCount}</td><td>${stats.schoolsTotal}</td>
-          ${allLevels.map(lvl=>{ const found = stats.byLevel.find(x=>x.level===lvl); return `<td>${found?found.count:0}</td>`; }).join('')}
-        </tr>`).join('')}
-      </tbody>
-      <tfoot><tr style="font-weight:700;background:#F8F5F3;">
-        <td>الإجمالي</td><td>${totals.events}</td><td>${totals.daysTotal}</td><td>${totals.hoursTotal}</td><td>${totals.pathsCount}</td><td>${totals.schoolsTotal}</td>
-        ${allLevels.map(lvl=>{ const sum = activeGroups.reduce((s,g)=>{ const found=g.stats.byLevel.find(x=>x.level===lvl); return s+(found?found.count:0); },0); return `<td>${sum}</td>`; }).join('')}
-      </tr></tfoot>
-      </table>${otherNote}`;
-  }
-  function draw(){
-    const {groups} = trainerGroups();
-    const showList = document.getElementById('dist_showList').checked;
-    const showSummary = document.getElementById('dist_showSummary').checked;
-    const box = document.getElementById('dist_result');
-    let html = '';
-    if(showSummary){
-      html += `<div class="card" style="grid-column:1/-1;"><h2>جدول ملخّص لكل مقدم مبادرة
-          <span style="display:flex;gap:6px;">
-            <button class="icon-btn rect" id="dist_summary_print" title="طباعة الجدول الملخّص">🖨️</button>
-            <button class="icon-btn rect" id="dist_summary_pdf" title="تنزيل PDF للجدول الملخّص">📄</button>
-          </span>
-        </h2>${summaryTableHtml(groups) || '<div class="empty-state">لا توجد بيانات ضمن هذه الفترة</div>'}</div>`;
-    }
-    if(showList){
-      html += (groups.map(({t,list,stats})=>`<div class="card" style="margin-bottom:0;">
-        <h2 style="font-size:16px;">${escapeHtml(t.name)} <span class="badge">${list.length}</span></h2>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <span class="stat-box" style="min-width:70px;"><div class="num">${stats.events}</div><div class="lbl">فعاليات</div></span>
-          <span class="stat-box" style="min-width:70px;"><div class="num">${stats.daysTotal}</div><div class="lbl">أيام</div></span>
-          <span class="stat-box" style="min-width:70px;"><div class="num">${stats.hoursTotal}</div><div class="lbl">ساعات</div></span>
-          <span class="stat-box" style="min-width:70px;"><div class="num">${stats.schoolsTotal}</div><div class="lbl">مدارس</div></span>
-        </div>
-        ${stats.byPath.length?`<div class="helper" style="margin-bottom:8px;">${stats.byPath.map(p=>`${escapeHtml(p.name)}: ${p.count}`).join(' — ')}</div>`:''}
-        ${list.length? list.map(o=>{
-          const school=state.schools.find(s=>s.id===o.schoolId);
-          const field=state.fields.find(f=>f.id===o.fieldId);
-          const dateRange = o.dateTo && o.dateTo!==o.date ? `${fmtDate(o.date)} — إلى — ${fmtDate(o.dateTo)}` : fmtDate(o.date);
-          return `<div style="border-bottom:1px dashed var(--line); padding:8px 0; font-size:13px; line-height:1.8;">
-            <strong>${escapeHtml(o.title)}</strong> ${field?`<span class="badge">${escapeHtml(field.name)}</span>`:''}<br>
-            📅 ${dateRange} (${daysCount(o.date,o.dateTo)} يوم) — ⏰ ${o.timeFrom||''}-${o.timeTo||''} (${computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo)} ساعة)<br>
-            🏫 ${school?escapeHtml(school.name):''} — الإنجاز: ${o.completionStatus||'لم تنجز'}
-          </div>`;
-        }).join('') : `<div class="empty-state" style="padding:16px;">لا توجد فعاليات ضمن هذه الفترة</div>`}
-      </div>`).join('') || `<div class="empty-state">لا يوجد مقدمو فعاليات</div>`);
-    }
-    box.innerHTML = html || `<div class="empty-state">اختر "قائمة" أو "ملخّص" لعرض البيانات</div>`;
-    enhanceReportTable(box);
-    if(showSummary){
-      document.getElementById('dist_summary_print').onclick = printSummaryOnly;
-      document.getElementById('dist_summary_pdf').onclick = printSummaryOnly;
-    }
-  }
-  function printSummaryOnly(){
-    const {start, end, groups} = trainerGroups();
-    doPrintDoc(buildReportDoc({
-      titleAr:'جدول ملخّص لكل مقدم مبادرة', subtitle:`من ${fmtDate(start)} إلى ${fmtDate(end)}`,
-      extraHtml: summaryTableHtml(groups) || '<div>لا توجد بيانات</div>'
-    }), true, 'A4');
-  }
-  function printIt(){
-    const {start, end, groups} = trainerGroups();
-    const summaryHtml = `<div class="sec-t">جدول ملخّص لكل مقدم مبادرة</div>${summaryTableHtml(groups) || '<div>لا توجد بيانات</div>'}`;
-    const extraHtml = summaryHtml + groups.filter(g=>g.list.length>0).map(({t,list,stats})=>`
-      <div class="sec-t">${escapeHtml(t.name)} (${stats.events} فعالية)</div>
-      <div style="font-size:9.5pt;margin-bottom:2mm;">عدد الأيام: ${stats.daysTotal} — عدد الساعات: ${stats.hoursTotal} — عدد المدارس: ${stats.schoolsTotal}${stats.byPath.length?' — '+stats.byPath.map(p=>`${escapeHtml(p.name)}: ${p.count}`).join('، '):''}</div>
-      ${repTableHtml(['#','الفعالية','التاريخ','الوقت','الأيام','الساعات','المكان / هاتف المشرف'],
-        list.map(o=>[String(o.serial||'—'), escapeHtml(o.title||''), repPeriodCell(o),
-          escapeHtml(fullTimeRange(o.timeFrom,o.timeTo)||'—'),
-          String(daysCount(o.date,o.dateTo)), String(computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo)),
-          repPlacePhone(o)]))}`).join('');
-    doPrintDoc(buildReportDoc({
-      titleAr:'توزيع الفعاليات على مقدمي المبادرة', subtitle:`من ${fmtDate(start)} إلى ${fmtDate(end)}`,
-      extraHtml
-    }), true, 'A4');
-  }
-  document.getElementById('dist_print').onclick=printIt;
-  document.getElementById('dist_pdf').onclick=printIt;
-  document.getElementById('dist_go').onclick=draw;
-  draw();
-}
-
 /* ============ Trainer Portal ============ */
 /* ══ تقويم إتاحة مقدمي الفعاليات — مستقل عن تسجيل دخول المقدّم ══ */
 function renderAvailabilityCalendar(box){

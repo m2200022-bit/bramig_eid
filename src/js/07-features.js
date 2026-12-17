@@ -531,43 +531,6 @@ function appendHomeTargets(c){
     <div class="tg-legend"><span><i class="d mid"></i> منجزة</span><span><i class="p"></i> مجدولة</span></div>`;
   c.appendChild(card);
 }
-function drawTargetsReport(box, back){
-  if(!targetsYear) targetsYear = acadYearOf(todayStr());
-  const COLS = ['المجال','المستهدف','المنجزة','المجدولة','المتبقي','نسبة الإنجاز','مستفيدو المنجز'];
-  const gen = ()=>targetsProgress(targetsYear).filter(r=>r.target||r.total);
-  const arr = r => [r.name, r.target||'—', r.done, r.planned, r.target?Math.max(0,r.target-r.done):'—', r.pct===null?'—':r.pct+'%', r.people];
-  box.innerHTML = `<div class="card"><h2>${icon('flag',15)} المستهدفات السنوية
-      <button class="btn btn-outline btn-sm" type="button" id="tgr_back">${icon('chevronRight',14)} كل التقارير</button></h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
-      <div class="rp-date"><label>السنة الدراسية</label><select id="tgr_year">${yearOptions(targetsYear)}</select></div>
-      <button class="icon-btn rect" id="tgr_print" title="طباعة" aria-label="طباعة">${icon('printer',17)}</button>
-      <button class="icon-btn rect" id="tgr_excel" title="تنزيل Excel" aria-label="تنزيل Excel">${icon('sheet',17)}</button>
-      ${currentRole==='admin'?`<button class="btn btn-outline btn-sm" id="tgr_edit">${icon('edit',14)} تعديل المستهدفات</button>`:''}
-    </div><div id="tgr_res"></div></div>`;
-  const draw = ()=>{
-    const rows = gen(); const b = box.querySelector('#tgr_res');
-    if(!rows.length){ b.innerHTML = `<div class="empty-state">لا توجد مستهدفات ولا فعاليات لهذه السنة</div>`; return; }
-    b.innerHTML = repTableHtml(COLS.concat(['التقدّم']), rows.map(r=>({cells: arr(r).map(String).map(escapeHtml).concat([progressBarHtml(r)]),
-      tdAttr:{0:' style="text-align:right;font-weight:700;"'}})), {});
-    enhanceReportTable(b);
-  };
-  box.querySelector('#tgr_back').onclick = back;
-  box.querySelector('#tgr_year').onchange = e=>{ targetsYear = e.target.value; draw(); };
-  const ed = box.querySelector('#tgr_edit'); if(ed) ed.onclick = ()=>{ currentPage='settings'; settingsTab='targets'; render(); };
-  box.querySelector('#tgr_print').onclick = ()=>{
-    const rows = gen(); if(!rows.length){ toast('لا توجد بيانات'); return; }
-    const T = rows.reduce((s,r)=>({t:s.t+(r.target||0), d:s.d+r.done, p:s.p+r.planned}),{t:0,d:0,p:0});
-    doPrintDoc(buildReportDoc({ titleAr:'المستهدفات السنوية', subtitle:`السنة الدراسية ${acadYearLabel(targetsYear)}`,
-      kpis:[{v:T.t,l:'📋 المستهدف'},{v:T.d,l:'✅ المنجزة'},{v:T.p,l:'⏳ المجدولة'},{v:T.t?Math.round(T.d/T.t*100)+'%':'—',l:'📈 الإنجاز'}],
-      headers: COLS, rows: rows.map(r=>arr(r).map(String)) }), false, 'A4');
-  };
-  box.querySelector('#tgr_excel').onclick = ()=>{
-    const rows = gen(); if(!rows.length){ toast('لا توجد بيانات'); return; }
-    exportToExcel(`المستهدفات_${targetsYear}.xlsx`, COLS, rows.map(arr), `المستهدفات السنوية — ${acadYearLabel(targetsYear)}`);
-  };
-  draw();
-}
-
 /* ══════════════════════════════════════════════════════════════════
    أرشفة السنوات الدراسية السابقة — تنزيل ملف ثم إزالة من النظام
    ══════════════════════════════════════════════════════════════════ */
@@ -638,81 +601,7 @@ function viewArchiveFile(file){
   rd.readAsText(file);
 }
 
-/* ══════════════════════════════════════════════════════════════════
-   التقويم الشهري للفعاليات — السحب لتغيير التاريخ
-   ══════════════════════════════════════════════════════════════════ */
-let ordersView = (function(){ try{ return localStorage.getItem('ordersView') || 'list'; }catch(e){ return 'list'; } })();
-let ordCalMonth = '';
-function renderOrdersCalendar(box, list){
-  const today = todayStr();
-  if(!ordCalMonth) ordCalMonth = today.slice(0,7);
-  const [Y,M] = ordCalMonth.split('-').map(Number);
-  const first = `${ordCalMonth}-01`, lastDay = new Date(Y, M, 0).getDate();
-  const startDow = new Date(Y, M-1, 1).getDay();             /* الأحد = 0 */
-  const gridStart = addDaysISO(first, -startDow);
-  const weeks = Math.ceil((startDow + lastDay)/7);
-  const canEdit = currentRole==='admin' || currentRole==='user';
-  const byDay = {};
-  list.forEach(o=>{
-    if(!o.date) return;
-    const e = orderEnd(o); let d = o.date, g = 0;
-    while(d <= e && g < 62){ (byDay[d] = byDay[d] || []).push({o, start:d===o.date, end:d===e}); d = addDaysISO(d,1); g++; }
-  });
-  const monthLabel = new Date(Y, M-1, 1).toLocaleDateString('ar-QA-u-nu-latn',{month:'long', year:'numeric'});
-  let occMap = {}; try{ ensureOccasions(); occMap = occasionsOnDays(gridStart, addDaysISO(gridStart, weeks*7)); }catch(e){}
-  const DOW = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-  let cells = '';
-  for(let i=0;i<weeks*7;i++){
-    const d = addDaysISO(gridStart, i), inM = d.slice(0,7)===ordCalMonth, dow = i%7;
-    const items = (byDay[d]||[]).sort((a,b)=>(a.o.timeFrom||'').localeCompare(b.o.timeFrom||''));
-    const MAX = 3;
-    cells += `<div class="oc-day${inM?'':' out'}${d===today?' today':''}${dow>=5?' wkend':''}" data-day="${d}">
-      <div class="oc-dh"><span class="oc-num">${Number(d.slice(8,10))}</span>
-        ${canEdit?`<button type="button" class="oc-add" data-new="${d}" title="طلب جديد بتاريخ ${fmtDateRaw(d)}" aria-label="طلب جديد">${icon('plus',12)}</button>`:''}</div>
-      ${(occMap[d]||[]).map(n=>`<div class="oc-occ" title="${escapeHtml(n)}">${icon('flag',10)} ${escapeHtml(n)}</div>`).join('')}
-      ${items.slice(0,MAX).map(({o,start,end})=>{ const st = orderState(o, today);
-        return `<div class="oc-ev st-${st.k}${start?' s':''}${end?' e':''}" data-id="${o.id}" ${canEdit && st.k!=='draft' && start?'draggable="true"':''}
-          title="${escapeHtml(`${o.serial} — ${o.title||''} · ${o.timeFrom||''}-${o.timeTo||''} · ${ST_NAMES[st.k]||st.l}`)}">
-          ${start?`<b>${o.serial}</b> ${escapeHtml(o.title||'')}${o.seriesId?` ${icon('refresh',10)}`:''}`:`<span class="oc-cont">↤ ${escapeHtml(o.title||'')}</span>`}</div>`; }).join('')}
-      ${items.length>MAX?`<button type="button" class="oc-more" data-more="${d}">+${items.length-MAX} أخرى</button>`:''}
-    </div>`;
-  }
-  box.innerHTML = `<div class="oc-wrap">
-    <div class="oc-bar">
-      <div class="oc-nav">
-        <button type="button" class="icon-btn" id="oc_prev" title="الشهر السابق" aria-label="الشهر السابق">${icon('chevronRight',16)}</button>
-        <b class="oc-title">${monthLabel}</b>
-        <button type="button" class="icon-btn" id="oc_next" title="الشهر التالي" aria-label="الشهر التالي">${icon('chevronLeft',16)}</button>
-        <button type="button" class="btn btn-outline btn-sm" id="oc_today">اليوم</button>
-      </div>
-      <div class="oc-legend">${['new','run','done','late','hold','draft'].map(k=>`<span><i style="background:${ST_TOKENS[k]}"></i>${ST_NAMES[k]}</span>`).join('')}</div>
-    </div>
-    ${canEdit?`<div class="helper" style="margin:-2px 0 8px;">${icon('info',13)} اسحب الفعالية إلى يوم آخر لتغيير تاريخها، أو اضغط + لإنشاء طلب بذلك اليوم.</div>`:''}
-    <div class="oc-grid">${DOW.map((n,i)=>`<div class="oc-dow${i>=5?' wkend':''}">${n}</div>`).join('')}${cells}</div>
-  </div>`;
-  const redraw = ()=>renderOrdersCalendar(box, list);
-  box.querySelector('#oc_prev').onclick = ()=>{ const d=new Date(Y,M-2,1); ordCalMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; redraw(); };
-  box.querySelector('#oc_next').onclick = ()=>{ const d=new Date(Y,M,1); ordCalMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; redraw(); };
-  box.querySelector('#oc_today').onclick = ()=>{ ordCalMonth = today.slice(0,7); redraw(); };
-  box.querySelectorAll('.oc-ev').forEach(el=>{
-    el.onclick = ()=>viewOrderReadOnly(el.dataset.id);
-    el.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', el.dataset.id); e.dataTransfer.effectAllowed='move'; el.classList.add('dragging'); box.classList.add('oc-dragging'); });
-    el.addEventListener('dragend', ()=>{ el.classList.remove('dragging'); box.classList.remove('oc-dragging'); });
-  });
-  box.querySelectorAll('.oc-add').forEach(b=>b.onclick = e=>{ e.stopPropagation(); newOrderOnDate(b.dataset.new); });
-  box.querySelectorAll('.oc-more').forEach(b=>b.onclick = ()=>showDayList(b.dataset.more, byDay[b.dataset.more]||[]));
-  /* على الجوال الشرائط صغيرة: لمس اليوم يعرض فعالياته */
-  box.querySelectorAll('.oc-day').forEach(day=>day.addEventListener('click', e=>{
-    if(window.innerWidth > 760 || e.target.closest('.oc-add')) return;
-    const it = byDay[day.dataset.day]||[]; if(it.length){ e.stopPropagation(); e.preventDefault(); showDayList(day.dataset.day, it); }
-  }, true));
-  if(canEdit) box.querySelectorAll('.oc-day').forEach(day=>{
-    day.addEventListener('dragover', e=>{ e.preventDefault(); day.classList.add('drop'); });
-    day.addEventListener('dragleave', ()=>day.classList.remove('drop'));
-    day.addEventListener('drop', e=>{ e.preventDefault(); day.classList.remove('drop');
-      const id = e.dataTransfer.getData('text/plain'); if(id) moveOrderToDate(id, day.dataset.day); });
-  });
-}
+let ordersView = (function(){ try{ const v = localStorage.getItem('ordersView') || 'list'; return v==='cal' ? 'list' : v; }catch(e){ return 'list'; } })();
 function newOrderOnDate(d){
   currentPage='newOrder'; editingOrderId=null; render();
   setTimeout(()=>{ const f=document.getElementById('f_date'); if(f){ f.value=d; f.dispatchEvent(new Event('change')); f.dispatchEvent(new Event('input')); } }, 30);
