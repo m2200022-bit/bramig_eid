@@ -3457,16 +3457,59 @@ function orderFileName(o){
   const d = o.date ? o.date.split('-').reverse().join('-') : '';
   return [t, s, d].filter(Boolean).join(' - ');
 }
-async function printOrderSchoolCopy(id){
-  const o=state.orders.find(x=>x.id===id); if(!o) return;
-  const html = await buildOrderPrintDoc(o, {showAdminNote:false}, 'نسخة الجهة الطالبة');
-  doPrintDoc(html, true, 'A4', orderFileName(o));
+/* ══ أمر تكليف لكل أسبوع: الفعالية الممتدة أكثر من أسبوع تُقسَّم أسابيع (الأحد–السبت)،
+      والفعالية الأسبوعية المتكررة تُطبع مواعيد سلسلتها؛ كل أسبوع في ورقة، والأوراق معًا في ملف واحد ══ */
+function orderWeekChunks(o){
+  const s = o.date, e = (typeof orderEnd==='function' ? orderEnd(o) : o.dateTo) || s;
+  if(!s || !e || e<=s) return [];
+  const out = []; let cur = s;
+  while(cur <= e){
+    const dow = new Date(cur+'T00:00:00').getDay();
+    let we = addDaysISO(cur, 6-dow); if(we > e) we = e;
+    out.push([cur, we]); cur = addDaysISO(we, 1);
+  }
+  return out.length > 1 ? out : [];
 }
-async function printOrderAdminCopy(id){
-  const o=state.orders.find(x=>x.id===id); if(!o) return;
-  const html = await buildOrderPrintDoc(o, {}, 'نسخة الإدارة (كاملة)');
-  doPrintDoc(html, true, 'A4', orderFileName(o));
+function orderSeriesOf(o){
+  if(!o.seriesId) return [];
+  const L = (state.orders||[]).filter(x=>x.seriesId===o.seriesId && isLiveOrder(x)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  return L.length > 1 ? L : [];
 }
+function mergePrintDocs(docs){
+  if(docs.length===1) return docs[0];
+  const bodyOf = h => { const a = h.indexOf('<body'); const b = h.lastIndexOf('</body>'); return h.slice(h.indexOf('>', a)+1, b); };
+  const first = docs[0];
+  const extra = docs.slice(1).map(h=>`<div style="break-before:page;page-break-before:always;height:0"></div>`+bodyOf(h)).join('');
+  return first.slice(0, first.lastIndexOf('</body>')) + extra + first.slice(first.lastIndexOf('</body>'));
+}
+async function printOrderCopyMulti(id, kind){
+  const o=state.orders.find(x=>x.id===id); if(!o) return;
+  const opts = kind==='school' ? {showAdminNote:false} : {};
+  const label = kind==='school' ? 'نسخة الجهة الطالبة' : 'نسخة الإدارة (كاملة)';
+  const one = async x => buildOrderPrintDoc(x, opts, label + (x.__weekNo ? ` — الأسبوع ${x.__weekNo}` : ''));
+  const weeks = orderWeekChunks(o), series = orderSeriesOf(o);
+  const go = async list => doPrintDoc(mergePrintDocs(await Promise.all(list.map(one))), true, 'A4', orderFileName(o) + (list.length>1?` (${list.length} أسابيع)`:''));
+  if(!weeks.length && !series.length) return go([o]);
+  const multi = weeks.length
+    ? weeks.map(([a,b],i)=>Object.assign({}, o, {date:a, dateTo:b, __weekNo:i+1}))
+    : series.map((x,i)=>Object.assign({}, x, {__weekNo:i+1}));
+  const desc = weeks.length
+    ? weeks.map(([a,b],i)=>`الأسبوع ${i+1}: ${fmtDate(a)} — ${fmtDate(b)}`).join('<br>')
+    : series.map((x,i)=>`الموعد ${i+1}: ${fmtDate(x.date)}`).join('<br>');
+  const overlay=document.getElementById('modalOverlay'); const box=document.getElementById('modalBox');
+  box.innerHTML = `<h3>${icon('printer',18)} طباعة ${escapeHtml(label)}</h3>
+    <p style="margin:6px 0 10px;">${weeks.length?'هذه الفعالية تمتد أكثر من أسبوع':'هذه الفعالية ضمن سلسلة أسبوعية'} — يمكن إصدار أمر تكليف لكل أسبوع في ورقة مستقلة، والأوراق معًا في ملف واحد:</p>
+    <div class="helper" style="line-height:1.9;margin-bottom:12px;">${desc}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+      <button class="btn btn-primary" id="pw_multi">${icon('layers',15)} ورقة لكل أسبوع (${multi.length})</button>
+      <button class="btn btn-outline" id="pw_one">${weeks.length?'ورقة واحدة للفترة كاملة':'هذا الموعد فقط'}</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button></div>`;
+  overlay.classList.add('open');
+  document.getElementById('pw_multi').onclick = ()=>{ closeModal(); go(multi); };
+  document.getElementById('pw_one').onclick = ()=>{ closeModal(); go([o]); };
+}
+async function printOrderSchoolCopy(id){ return printOrderCopyMulti(id, 'school'); }
+async function printOrderAdminCopy(id){ return printOrderCopyMulti(id, 'admin'); }
 async function openQrCodeModal(id){
   const o = state.orders.find(x=>x.id===id); if(!o) return;
   const overlay=document.getElementById('modalOverlay'); const box=document.getElementById('modalBox');
