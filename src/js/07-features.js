@@ -1090,7 +1090,7 @@ function renderSecurityTab(c){
       <li class="${locked?'ok':''}"><b>مسح كلمات المرور من قاعدة البيانات</b>
         ${locked?' — تم':`<div><button class="btn btn-outline btn-sm" id="sec_strip" ${done<users.length?'disabled':''}>${icon('trash',14)} مسح كلمات المرور</button>
         <span class="helper">يتاح بعد ترحيل الجميع. بعده لا تُحفظ أي كلمة مرور في النظام.</span></div>`}</li>
-      <li><b>تفعيل قواعد الحماية في Firebase Console</b> — تُلصق في Firestore ← Rules:
+      <li><b>تفعيل قواعد الحماية في Firebase Console</b> — في Firestore ← Rules استبدل قسم «نظام طلبات الفعاليات والبرامج» فقط بهذا النص (لا تمسّ أقسام الأنظمة الأخرى)، ثم اضغط «نشر»:
         <pre class="sec-rules" dir="ltr">${escapeHtml(rules)}</pre>
         <button class="btn btn-outline btn-sm" id="sec_copy">${icon('copy',14)} نسخ القواعد</button></li>
     </ol>
@@ -1125,23 +1125,50 @@ function renderSecurityTab(c){
   c.querySelector('#sec_copy').onclick = ()=>{ navigator.clipboard.writeText(rules).then(()=>toast('تم نسخ القواعد')); };
 }
 function securityRulesText(){
-  return `// Events system (طلبات الفعاليات والبرامج) rules
-function isMember() {
-  return request.auth != null &&
-    request.auth.uid in get(/databases/$(database)/documents/appAccess/members).data.uids;
-}
-match /appState/{doc} {
-  allow read, write: if isMember();
-}
-match /appAccess/{doc} {
-  allow read: if request.auth != null;
-  allow write: if isMember();
-}
-match /appLogin/{doc} {
-  allow get: if true;      // قراءة مستند معروف فقط
-  allow list: if false;    // منع سرد المستندات
-  allow write: if isMember();
-}`;
+  return `    // ===== نظام طلبات الفعاليات والبرامج =====
+    function isEventsMember() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/appAccess/members) &&
+        request.auth.uid in get(/databases/$(database)/documents/appAccess/members).data.uids;
+    }
+    match /appState/{doc=**} {
+      allow read, write: if isEventsMember();
+    }
+    match /appAccess/{doc=**} {
+      allow read: if request.auth != null;
+      allow write: if isEventsMember();
+    }
+    // أرقام «الجيل» فقط: قراءة مستند معروف، ومنع سرد المستندات
+    match /appLogin/{doc} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isEventsMember();
+    }
+    // بوابة الحجز العامة (book.html): قراءة الكتالوج فقط دون دخول
+    match /bookingPublic/{doc} {
+      allow get: if doc == 'catalog';
+      allow list: if false;
+      allow write: if isEventsMember();
+    }
+    // طلبات الحجز: الزائر ينشئ طلبًا جديدًا محدود الحقول والأحجام، ويتابعه برابطه السري فقط
+    match /bookingRequests/{id} {
+      allow get: if true;
+      allow list, update, delete: if isEventsMember();
+      allow create: if isEventsMember() || (
+        id.matches('[a-z0-9]{18,32}')
+        && request.resource.data.keys().hasOnly(['status','programId','programName','date','timeFrom','timeTo','trainerId',
+             'schoolId','schoolName','contact','phone','count','placeType','note','alt','createdAt'])
+        && request.resource.data.status == 'new'
+        && request.resource.data.programName is string && request.resource.data.programName.size() <= 150
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.schoolName is string && request.resource.data.schoolName.size() >= 2 && request.resource.data.schoolName.size() <= 120
+        && request.resource.data.contact is string && request.resource.data.contact.size() >= 2 && request.resource.data.contact.size() <= 70
+        && request.resource.data.phone is string && request.resource.data.phone.matches('[+]?[0-9]{8,12}')
+        && request.resource.data.note is string && request.resource.data.note.size() <= 900
+        && request.resource.data.alt is string && request.resource.data.alt.size() <= 120
+        && request.resource.data.count is number && request.resource.data.count >= 0 && request.resource.data.count <= 5000
+      );
+    }`;
 }
 
 /* ══════════════════════════════════════════════════════════════════
