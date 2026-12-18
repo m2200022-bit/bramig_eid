@@ -1090,7 +1090,7 @@ function renderSecurityTab(c){
       <li class="${locked?'ok':''}"><b>مسح كلمات المرور من قاعدة البيانات</b>
         ${locked?' — تم':`<div><button class="btn btn-outline btn-sm" id="sec_strip" ${done<users.length?'disabled':''}>${icon('trash',14)} مسح كلمات المرور</button>
         <span class="helper">يتاح بعد ترحيل الجميع. بعده لا تُحفظ أي كلمة مرور في النظام.</span></div>`}</li>
-      <li><b>تفعيل قواعد الحماية في Firebase Console</b> — في Firestore ← Rules استبدل قسم «نظام طلبات الفعاليات والبرامج» فقط بهذا النص (لا تمسّ أقسام الأنظمة الأخرى)، ثم اضغط «نشر»:
+      <li class="ok"><b>قواعد الحماية في Firebase</b> — منشورة ومطابقة لهذا النص (تحقق 18/12/2026). يُستخدم عند الحاجة لإعادة قسم نظام الفعاليات في Firestore ← Rules دون المساس بأقسام الأنظمة الأخرى:
         <pre class="sec-rules" dir="ltr">${escapeHtml(rules)}</pre>
         <button class="btn btn-outline btn-sm" id="sec_copy">${icon('copy',14)} نسخ القواعد</button></li>
     </ol>
@@ -1125,7 +1125,8 @@ function renderSecurityTab(c){
   c.querySelector('#sec_copy').onclick = ()=>{ navigator.clipboard.writeText(rules).then(()=>toast('تم نسخ القواعد')); };
 }
 function securityRulesText(){
-  return `    // ===== نظام طلبات الفعاليات والبرامج =====
+  /* مطابق للقواعد المنشورة في Firebase (آخر نشر 1 ديسمبر 2026) — تحقق 18 ديسمبر */
+  return `    // نظام طلبات الفعاليات والبرامج: الأعضاء المسجّلون فقط
     function isEventsMember() {
       return request.auth != null &&
         exists(/databases/$(database)/documents/appAccess/members) &&
@@ -1138,36 +1139,33 @@ function securityRulesText(){
       allow read: if request.auth != null;
       allow write: if isEventsMember();
     }
-    // أرقام «الجيل» فقط: قراءة مستند معروف، ومنع سرد المستندات
-    match /appLogin/{doc} {
+    match /appLogin/{doc=**} {
       allow get: if true;
       allow list: if false;
       allow write: if isEventsMember();
     }
-    // بوابة الحجز العامة (book.html): قراءة الكتالوج فقط دون دخول
+
+    // ===== بوابة الحجز للجهات (نظام الفعاليات والبرامج) =====
+    // المواعيد المنشورة: يقرؤها الجميع، ويكتبها أعضاء نظام الفعاليات فقط
     match /bookingPublic/{doc} {
-      allow get: if doc == 'catalog';
-      allow list: if false;
+      allow read: if true;
       allow write: if isEventsMember();
     }
-    // طلبات الحجز: الزائر ينشئ طلبًا جديدًا محدود الحقول والأحجام، ويتابعه برابطه السري فقط
+    // طلبات الحجز: الجهة تنشئ طلبًا جديدًا فقط، وتتابعه برابطه السري (get)
+    // ولا يستعرض القائمة أو يعدّل أو يحذف إلا أعضاء نظام الفعاليات
     match /bookingRequests/{id} {
       allow get: if true;
       allow list, update, delete: if isEventsMember();
-      allow create: if isEventsMember() || (
-        id.matches('[a-z0-9]{18,32}')
+      allow create: if id.size() >= 16
         && request.resource.data.keys().hasOnly(['status','programId','programName','date','timeFrom','timeTo','trainerId',
              'schoolId','schoolName','contact','phone','count','placeType','note','alt','createdAt'])
         && request.resource.data.status == 'new'
-        && request.resource.data.programName is string && request.resource.data.programName.size() <= 150
-        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-        && request.resource.data.schoolName is string && request.resource.data.schoolName.size() >= 2 && request.resource.data.schoolName.size() <= 120
-        && request.resource.data.contact is string && request.resource.data.contact.size() >= 2 && request.resource.data.contact.size() <= 70
-        && request.resource.data.phone is string && request.resource.data.phone.matches('[+]?[0-9]{8,12}')
-        && request.resource.data.note is string && request.resource.data.note.size() <= 900
-        && request.resource.data.alt is string && request.resource.data.alt.size() <= 120
-        && request.resource.data.count is number && request.resource.data.count >= 0 && request.resource.data.count <= 5000
-      );
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.contact is string && request.resource.data.contact.size() > 1 && request.resource.data.contact.size() < 80
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 8 && request.resource.data.phone.size() < 20
+        && request.resource.data.schoolName is string && request.resource.data.schoolName.size() < 130
+        && request.resource.data.note is string && request.resource.data.note.size() < 1000
+        && request.resource.data.alt is string && request.resource.data.alt.size() < 130;
     }`;
 }
 
