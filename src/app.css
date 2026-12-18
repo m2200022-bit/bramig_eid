@@ -4448,3 +4448,94 @@ html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#
   }
 }
 /* purgecss end ignore */
+/* purgecss start ignore */
+/* ══════════════════════════════════════════════════════════════════
+   النمط الزجاجي العنابي — المرحلة 2: الأيقونات والأشكال على كل الصفحات
+   (الهوية الموحّدة، القسم 7 — للشاشة فقط). لا يمسّ المستندات المطبوعة
+   (نسخة الجهة الطالبة، نسخة الإدارة، سندات الإلغاء والتأجيل، التقارير المطبوعة
+   تُفتح في نافذة/إطار مستقل) ولا ألوان الحالات ولا بوابة حجز المدارس.
+   ══════════════════════════════════════════════════════════════════ */
+@media screen{
+  body:not(.dark){
+    --g2-m1:#94304C; --g2-m2:#6C1A2F; --g2-mt:#7D2037; --g2-gold:#CFAE6E; --g2-sep:#DCC8A0; --g2-ink:#2E2327;
+    --g2-glass:linear-gradient(150deg,rgba(255,255,255,.80),rgba(255,255,255,.46));
+    --g2-sh:0 16px 32px rgba(90,25,45,.16),0 2px 5px rgba(90,25,45,.07);
+    --g2-icbg:linear-gradient(160deg,#94304C,#6C1A2F);
+  }
+  /* ── 1) اللوح الزجاجي لبقية الألواح ── */
+  body:not(.dark) #content .dcard, body:not(.dark) #content .panel, body:not(.dark) #content .ops-col,
+  body:not(.dark) #content .stat-box, body:not(.dark) #content .mr-kpi, body:not(.dark) #content .sch-card,
+  body:not(.dark) #content .acc-card, body:not(.dark) #content .wz-stepper, body:not(.dark) #content .ord-nav,
+  body:not(.dark) #content .rp-ch, body:not(.dark) #content .qa2-side, body:not(.dark) #content .qa2-sec, body:not(.dark) #content .mr-trend{
+    background:var(--g2-glass)!important; -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border:1.5px solid rgba(255,255,255,.9)!important; border-radius:22px!important; box-shadow:var(--g2-sh)!important; }
+  body:not(.dark) #content .stat-box, body:not(.dark) #content .mr-kpi{border-radius:18px!important;}
+  /* البطاقات الصغيرة داخل الألواح: أبيض صافٍ بحد بيج (لا زجاج فوق زجاج) */
+  body:not(.dark) #content .ops-card, body:not(.dark) #content .occ-item, body:not(.dark) #content .att{
+    background:rgba(255,255,255,.92)!important; border:1px solid var(--g2-sep)!important; border-radius:16px!important;
+    box-shadow:0 4px 10px rgba(90,25,45,.06)!important; }
+
+  /* ── 2) مربعات الأيقونات: عنابي متدرج بأيقونة بيضاء خطية (الشكل «أيقونة») ── */
+  body:not(.dark) #content .kpi-ic, body:not(.dark) #content .pk-kpi .ic, body:not(.dark) #content .stat-icon,
+  body:not(.dark) #content .stat-box .ic, body:not(.dark) #content .mr-kpi .ic, body:not(.dark) #content .ms-ic,
+  body:not(.dark) #content .sch-ic, body:not(.dark) #content .wz-sh .ic, body:not(.dark) #content .acc-head .ic, body:not(.dark) #content .mr-kpi > span:first-child{
+    background:var(--g2-icbg)!important; color:#fff!important; border:0!important; border-radius:14px!important;
+    box-shadow:0 6px 14px rgba(90,25,45,.20)!important; }
+  body:not(.dark) #content .kpi-ic *, body:not(.dark) #content .pk-kpi .ic *, body:not(.dark) #content .stat-icon *,
+  body:not(.dark) #content .stat-box .ic *, body:not(.dark) #content .mr-kpi .ic *, body:not(.dark) #content .ms-ic *,
+  body:not(.dark) #content .sch-ic *, body:not(.dark) #content .mr-kpi > span:first-child *{color:#fff!important; stroke:#fff!important;}
+  body:not(.dark) #content .lu{stroke-width:1.6;}
+  /* أيقونات رؤوس الألواح */
+  body:not(.dark) #content .dcard-h .t .lu, body:not(.dark) #content .panel-heading .lu,
+  body:not(.dark) #content .pk-head .pk-title .lu{color:var(--g2-mt)!important;}
+
+  /* ── 3) الشكل «شريط»: رأس عنابي بخط ذهبي لرؤوس الألواح ── */
+  body:not(.dark) #content .dcard > .dcard-h, body:not(.dark) #content .panel > .panel-heading,
+  body:not(.dark) #content .sch-card > .sch-hd{
+    background:linear-gradient(160deg,var(--g2-m1),var(--g2-m2))!important; color:#fff!important;
+    border-bottom:2px solid var(--g2-gold)!important; margin:-1px -1px 12px!important; padding:12px 18px!important;
+    border-radius:20px 20px 0 0!important; }
+  body:not(.dark) #content .dcard > .dcard-h *, body:not(.dark) #content .panel > .panel-heading *{color:#fff!important;}
+  body:not(.dark) #content .dcard > .dcard-h .lu, body:not(.dark) #content .panel > .panel-heading .lu{color:#F0D7A2!important;}
+  body:not(.dark) #content .dcard > .dcard-h .btn, body:not(.dark) #content .panel > .panel-heading .btn{
+    background:rgba(255,255,255,.14)!important; border:1px solid rgba(255,255,255,.45)!important; color:#fff!important;}
+  body:not(.dark) #content .dcard > .dcard-h .badge{background:#F0D7A2!important; color:#4A1425!important;}
+  body:not(.dark) #content .dcard{overflow:hidden;}
+  body:not(.dark) #content .dcard > .dcard-h + *{padding-top:4px;}
+
+  /* ── 4) الشكل «بارز»: كبسولة ذهبية نصفها خارج الحافة العلوية (أعمدة مركز التشغيل) ── */
+  body:not(.dark) #content .ops-col{position:relative; margin-top:16px; padding-top:26px!important; overflow:visible!important;}
+  body:not(.dark) #content .ops-col-title{position:absolute; top:-15px; right:18px; margin:0!important;
+    background:linear-gradient(160deg,#F4DFB2,#D9B468)!important; color:#4A1425!important; font-family:'Tajawal',Arial,sans-serif;
+    font-weight:800!important; font-size:15px!important; padding:6px 18px!important; border-radius:999px!important;
+    box-shadow:0 6px 14px rgba(90,25,45,.16)!important; border:1.5px solid rgba(255,255,255,.9)!important; white-space:nowrap;}
+  body:not(.dark) #content .ops-col-head{position:static!important;}
+
+  /* ── 6) العناوين والنصوص ── */
+  body:not(.dark) #content .pk-title, body:not(.dark) #content .sn-h1, body:not(.dark) #content .sec-title,
+  body:not(.dark) #content .ops-col-title, body:not(.dark) #content .kpi-l, body:not(.dark) #content .stat-label{font-family:'Tajawal',Arial,sans-serif;}
+  body:not(.dark) #content .kpi-v, body:not(.dark) #content .pk-kpi .v, body:not(.dark) #content .stat-value,
+  body:not(.dark) #content .stat-box .num, body:not(.dark) #content .mr-kpi .v{color:var(--g2-mt)!important;}
+
+  /* ── 7) شاشة الدخول: خلفية وردية فاتحة + دائرتان + لوح زجاجي ── */
+  body:not(.dark) .lgw{background:#F1E9E7!important; background-image:none!important; position:relative; isolation:isolate; overflow:hidden;}
+  /* الدائرتان خلف اللوح (خارج طبقته) فتظهران ضبابيتين من خلال الزجاج */
+  body:not(.dark) .lgw::before, body:not(.dark) .lgw::after{content:""!important; position:absolute!important; width:150px!important; height:150px!important;
+    border-radius:50%!important; z-index:0!important; pointer-events:none; opacity:1!important; filter:none!important; inset:auto!important; transform:none!important; animation:none!important;}
+  body:not(.dark) .lgw::before{top:calc(50% - 235px)!important; right:calc(50% - 275px)!important; background:linear-gradient(200deg,#D98BA0,#A23F5C)!important;}
+  body:not(.dark) .lgw::after{bottom:calc(50% - 235px)!important; left:calc(50% - 275px)!important; background:linear-gradient(200deg,#F0D7A2,#D0A552)!important;}
+  body:not(.dark) .lgw > *{position:relative; z-index:1;}
+  body:not(.dark) .lgcard{overflow:visible!important;
+    background:linear-gradient(150deg,rgba(255,255,255,.80),rgba(255,255,255,.46))!important; -webkit-backdrop-filter:blur(12px)!important; backdrop-filter:blur(12px)!important;
+    border:1.5px solid rgba(255,255,255,.9)!important; border-radius:26px!important; box-shadow:0 16px 32px rgba(90,25,45,.16),0 2px 5px rgba(90,25,45,.07)!important;}
+  body:not(.dark) .lgcard h1{color:var(--g2-mt)!important; font-family:'Tajawal',Arial,sans-serif;}
+  body:not(.dark) .lglogo{background:linear-gradient(160deg,#94304C,#6C1A2F)!important; border-radius:18px!important;}
+  body:not(.dark) .lgcard .btn-primary, body:not(.dark) .lgcard button[type="submit"], body:not(.dark) .lgcard .lgbtn{
+    background:linear-gradient(160deg,#94304C,#6C1A2F)!important; box-shadow:0 6px 14px rgba(90,25,45,.20)!important;}
+
+  /* ── 8) الجوال ── */
+  @media (max-width:760px){
+    body:not(.dark) .lgw::before, body:not(.dark) .lgw::after{width:100px!important; height:100px!important;}
+  }
+}
+/* purgecss end ignore */
