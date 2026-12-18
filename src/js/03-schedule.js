@@ -1248,9 +1248,7 @@ function renderOperationsCenter(c){
   </section>` : '';
 
   const _tab = window.__opsTab || 'decide';
-  if(!window.__opsView){ try{ window.__opsView = localStorage.getItem('opsView')||'list'; }catch(e){ window.__opsView='list'; } }
-  const _view = window.__opsView;
-  const VIEWS = [['list','list','قائمة'],['cards','layoutGrid','بطاقات'],['table','table','جدول']];
+  const _view = 'table';   /* الشكل المعتمد لمربعات المراحل: جدول بعمود للحالة */
   const TABS = [['all','الكل',groups.decide.length+groups.preparing.length+groups.documented.length],['decide','يحتاج قرار',groups.decide.length],['preparing','قيد التجهيز',groups.preparing.length],['documented','أثر موثق',groups.documented.length]];
   const _ins = window.__opsIns || '';
   const INS = [['focus','barChart','توزيع الجهد','أين يتركز العمل؟',byPath.length],
@@ -1268,9 +1266,6 @@ function renderOperationsCenter(c){
       <div class="ops-tabs" role="tablist" aria-label="مراحل المبادرات">
         ${TABS.map(([k,l,n])=>`<button type="button" role="tab" class="ops-tab ops-t-${k}${_tab===k?' on':''}" data-tab="${k}" aria-selected="${_tab===k}">
           <span class="ops-dot"></span>${l}<b>${n}</b></button>`).join('')}
-      </div>
-      <div class="ops-views" role="group" aria-label="طريقة العرض">
-        ${VIEWS.map(([k,ic,l])=>`<button type="button" data-view="${k}" class="${_view===k?'on':''}" title="عرض ${l}" aria-label="عرض ${l}" aria-pressed="${_view===k}">${icon(ic,14)}<span>${l}</span></button>`).join('')}
       </div>
       </div>
       ${column('يحتاج قرار', groups.decide, 'مبادرات انتهت ولم تُوثَّق نتيجتها بعد', 'decide')}
@@ -1304,12 +1299,6 @@ function renderOperationsCenter(c){
     c.querySelectorAll('[data-tab]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); });
     c.querySelectorAll('[data-pane]').forEach(p=>p.hidden = b.dataset.tab!=='all' && p.dataset.pane!==b.dataset.tab);
     const bx = c.querySelector('.ops-tabsbox'); if(bx) bx.classList.toggle('ops-showall', b.dataset.tab==='all');
-  });
-  c.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
-    const v = b.dataset.view; window.__opsView = v; try{ localStorage.setItem('opsView', v); }catch(e){}
-    const bx = c.querySelector('.ops-tabsbox'); if(!bx) return;
-    bx.classList.remove('ops-v-list','ops-v-cards','ops-v-table'); bx.classList.add('ops-v-'+v);
-    c.querySelectorAll('[data-view]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on); });
   });
   c.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{
     const k = window.__opsIns===b.dataset.ins ? '' : b.dataset.ins; window.__opsIns = k;
