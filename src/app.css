@@ -4392,3 +4392,59 @@ html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#
 /* purgecss start ignore */
 .rp5-pane #mr_back,.rp5-pane #stp_back,.rp5-pane #stg_back,.rp5-pane #ss_back{display:none!important;}
 /* purgecss end ignore */
+/* purgecss start ignore */
+/* ══════════════════════════════════════════════════════════════════
+   النمط الزجاجي العنابي — ملف الهوية الموحّدة، القسم 7 (للشاشة فقط)
+   لا يمسّ المستندات المطبوعة (تُفتح في نافذة مستقلة) ولا ألوان الحالات
+   ══════════════════════════════════════════════════════════════════ */
+@media screen{
+  :root{--gl-bg:#F1E9E7;--gl-m1:#94304C;--gl-m2:#6C1A2F;--gl-mt:#7D2037;--gl-gold:#CFAE6E;--gl-sep:#DCC8A0;--gl-ink:#2E2327;}
+  html:not([data-theme="dark"]) body,html:not([data-theme="dark"]) #mainCol,html:not([data-theme="dark"]) .content,html:not([data-theme="dark"]) #content{background:var(--gl-bg)!important;}
+  /* الشريط الجانبي */
+  #sideNav{background:linear-gradient(180deg,#8A2A44,#6C1A2F 60%,#561326)!important;}
+  #sideNav .sn-item.active{background:rgba(255,255,255,.10)!important;box-shadow:inset 0 0 0 1.5px #CFAE6E!important;border-radius:12px;}
+  #sideNav .sn-item.active .sn-ic,#sideNav .sn-item.active .lu{color:#F0D7A2!important;}
+  #sideNav .nv-badge{background:#F0D7A2!important;color:#4A1425!important;}
+  /* الدوائر الزخرفية خلف الألواح */
+  #content{position:relative;isolation:isolate;}
+  #content::before,#content::after{content:"";position:absolute;width:140px;height:140px;border-radius:50%;z-index:-1;pointer-events:none;}
+  #content::before{top:-20px;right:-24px;background:linear-gradient(200deg,#D98BA0,#A23F5C);}
+  #content::after{bottom:-10px;left:-24px;background:linear-gradient(200deg,#F0D7A2,#D0A552);}
+  /* اللوح الزجاجي */
+  html:not([data-theme="dark"]) #content .card,html:not([data-theme="dark"]) #content .pk-card,html:not([data-theme="dark"]) #content .kpi,html:not([data-theme="dark"]) #content .pk-kpi,
+  html:not([data-theme="dark"]) #content .stat-card,html:not([data-theme="dark"]) #content .rp5-nav,html:not([data-theme="dark"]) #content .rp5-empty,html:not([data-theme="dark"]) #content .rp4-col,
+  html:not([data-theme="dark"]) #content .sn-nav,html:not([data-theme="dark"]) #content .frx-fr,html:not([data-theme="dark"]) .modal-box{
+    background:linear-gradient(150deg,rgba(255,255,255,.80),rgba(255,255,255,.46))!important;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    border:1.5px solid rgba(255,255,255,.9)!important;border-radius:26px!important;
+    box-shadow:0 16px 32px rgba(90,25,45,.16),0 2px 5px rgba(90,25,45,.07)!important;}
+  html:not([data-theme="dark"]) #content .kpi,html:not([data-theme="dark"]) #content .pk-kpi,html:not([data-theme="dark"]) #content .stat-card{border-radius:20px!important;}
+  html:not([data-theme="dark"]) #content .kpi::before,html:not([data-theme="dark"]) #content .pk-kpi::before{opacity:.9;}
+  /* صندوق «شريط»: رأس عنابي متدرج + خط ذهبي */
+  #content .card > h2{background:linear-gradient(160deg,var(--gl-m1),var(--gl-m2))!important;color:#fff!important;border-bottom:2px solid var(--gl-gold)!important;font-family:'Tajawal',Arial,sans-serif;font-weight:800;}
+  #content .card > h2 svg,#content .card > h2 .lu{color:#F0D7A2!important;}
+  #content .pk-card .pk-head{background:transparent!important;border-bottom:2px solid var(--gl-gold)!important;}
+  #content .pk-title{color:var(--gl-mt)!important;font-family:'Tajawal',Arial,sans-serif;}
+  /* مربعات الأيقونات: عنابي متدرج بأيقونة بيضاء */
+  #content .rt-ic,#content .rp3-hic,#content .rp5-nav h2 svg{background:linear-gradient(160deg,var(--gl-m1),var(--gl-m2))!important;color:#fff!important;border:0!important;box-shadow:0 6px 14px rgba(90,25,45,.18);}
+  #content .rp5-nav h2 svg{width:34px;height:34px;padding:7px;border-radius:11px;}
+  #content .rp5-it.on .rt-ic{background:rgba(255,255,255,.16)!important;box-shadow:none;}
+  /* الجداول */
+  #content table{border-collapse:separate;border-spacing:0;}
+  #content table thead th{background:linear-gradient(180deg,var(--gl-m1),var(--gl-m2))!important;color:#fff!important;font-weight:800!important;text-align:center;border:0!important;border-bottom:2px solid var(--gl-gold)!important;}
+  #content table thead th *{color:#fff;}
+  #content table tbody td{border-bottom:1px solid var(--gl-sep)!important;color:var(--gl-ink);}
+  #content table tbody tr:nth-child(even) > td{background-color:rgba(201,168,106,.13)!important;}
+  #content table tbody td:first-child{font-weight:700;color:var(--gl-mt);}
+  #content .frx table.frx-t td.ev{background:#f5e9da!important;}
+  #content .frx table.frx-t th,#content .frx table.frx-g th{border-bottom:2px solid var(--gl-gold)!important;}
+  /* الأزرار */
+  #content .btn-primary,#content .pk-btn.pri,.modal-box .btn-primary{background:linear-gradient(160deg,var(--gl-m1),var(--gl-m2))!important;color:#fff!important;border:0!important;box-shadow:0 6px 14px rgba(90,25,45,.20)!important;}
+  #content .pk-seg button.on,#content .pk-seg button.active,#content .rp5-it.on,#content .rp3-tabs button.on{background:var(--gl-mt)!important;color:#fff!important;box-shadow:inset 0 0 0 1.5px #D9B9C2!important;}
+  /* الجوال: تُخفى الدوائر، والجدول العريض يتمرر داخل إطاره */
+  @media (max-width:760px){
+    #content::before,#content::after{display:none;}
+    #content .card,#content .pk-card{border-radius:20px!important;}
+  }
+}
+/* purgecss end ignore */
