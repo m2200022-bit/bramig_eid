@@ -1153,6 +1153,16 @@ match /appLogin/{doc} {
 const ARCH_CHUNK = 700000;
 let __archMode = null;     /* {key,label,savedOrders,savedAudit} أثناء عرض أرشيف */
 function stateBytes(){ try{ return new TextEncoder().encode(JSON.stringify(state)).length; }catch(e){ return 0; } }
+/* حجم كل مستند على حدة — حد Firestore (1 MiB) ينطبق على كل مستند منفصلًا:
+   الرئيسي appState/main (الطلبات وغيرها) و cfg (الشعار والمدارس) */
+function docBytes(){
+  const enc = s => { try{ return new TextEncoder().encode(s).length; }catch(e){ return 0; } };
+  const main = __mainPart(state), cfg = __cfgPart(state);
+  const parts = Object.keys(main).map(k=>[k, enc(JSON.stringify(main[k]))]).sort((a,b)=>b[1]-a[1]);
+  return { main: enc(JSON.stringify({json: JSON.stringify(main)})), cfg: enc(JSON.stringify({json: JSON.stringify(cfg)})), parts };
+}
+const DOC_KEY_AR = { orders:'الطلبات', trainers:'المقدّمون', audit:'سجل العمليات', auditLog:'سجل العمليات', tasks:'المهام', quranActivities:'الأنشطة القرآنية',
+  programTypes:'البرامج', occasions:'المناسبات', fields:'المجالات', venues:'أماكن التنفيذ', users:'المستخدمون', notifications:'الإشعارات', orderDrafts:'المسودات', archives:'فهرس الأرشيف' };
 function fmtKB(n){ return (n/1024).toLocaleString('en',{maximumFractionDigits:0}) + ' KB'; }
 async function archiveWrite(meta, payload){
   const txt = JSON.stringify(payload);
@@ -1177,10 +1187,12 @@ function openYearArchive(){
   const archives = state.archives || [];
   const preset = {key:'2025-2026', label:'2025/2026', to:'2026-05-31'};
   const isAdmin = currentRole==='admin';
-  const bytes = stateBytes(), pct = Math.round(bytes/1048576*100);
+  const D = docBytes(), pct = Math.round(D.main/1048576*100), cpct = Math.round(D.cfg/1048576*100);
+  const top = D.parts.slice(0,4).map(([k,b])=>`${escapeHtml(DOC_KEY_AR[k]||k)} ${fmtKB(b)}`).join(' · ');
   showInfoModal(`${icon('inbox',17)} أرشيف الأعوام الدراسية`, `<div class="ya">
-    <div class="ya-size ${pct>=75?'warn':''}"><span>حجم بيانات العام الحالي</span><b>${fmtKB(bytes)}</b><span>من 1024 KB (${pct}%)</span>
+    <div class="ya-size ${pct>=75?'warn':''}"><span>حجم بيانات العام الحالي</span><b>${fmtKB(D.main)}</b><span>من 1024 KB (${pct}%)</span>
       <i style="--p:${Math.min(pct,100)}%"></i></div>
+    <div class="helper" style="margin:6px 2px 2px;line-height:1.8">الأكبر: ${top}<br>الشعار والمدارس في مستند مستقل: ${fmtKB(D.cfg)} من 1024 KB (${cpct}%)</div>
     <h4>الأعوام المؤرشفة</h4>
     ${archives.length ? `<div class="ya-list">${archives.map(a=>`<div class="ya-row"><div><b>العام ${escapeHtml(a.label)}</b><small>${a.count} طلب · حتى ${fmtDate(a.to)} · أُرشف ${fmtDate(String(a.archivedAt||'').slice(0,10))}</small></div>
         <button class="pk-btn pri" data-open="${a.key}">${icon('eye',14)} عرض</button></div>`).join('')}</div>`
@@ -1212,7 +1224,7 @@ function openYearArchive(){
         await backupNow();
         btn.textContent = 'جارٍ حفظ الأرشيف…';
         await archiveRun({key, label, to});
-        alert(`تمت أرشفة ${list.length} طلب في «أرشيف العام ${label}».\nحجم بيانات العام الحالي الآن: ${fmtKB(stateBytes())}`);
+        alert(`تمت أرشفة ${list.length} طلب في «أرشيف العام ${label}».\nحجم بيانات العام الحالي الآن: ${fmtKB(docBytes().main)}`);
         closeModal(); render();
       }catch(e){ console.error(e); alert('تعذّرت الأرشفة: '+(e.message||e.code)+'\nلم يُحذف أي طلب من العام الحالي.'); btn.disabled=false; btn.textContent='أرشفة الآن'; }
     };
@@ -2558,7 +2570,7 @@ async function autoOnLogin(){
         await new Promise(r=>showInfoModal(`${icon('inbox',17)} أرشفة تلقائية`, `<div class="dbk">
           <p>انتهى العام الدراسي <b>${ey.label}</b>، فنُقلت طلباته (<b>${n}</b> طلب حتى ${fmtDate(ey.to)}) إلى «أرشيف العام ${ey.label}» بأرقامها كما هي.</p>
           <div class="dbk-st">العام الحالي يبدأ الآن بطلباته فقط. يمكنك عرض الأرشيف وطباعته في أي وقت من زر «الأرشيف» في صفحة الطلبات.</div>
-          <p class="helper">حجم بيانات العام الحالي: ${fmtKB(stateBytes())} من 1024 KB.</p></div>`, box=>{ box.style.maxWidth='480px';
+          <p class="helper">حجم بيانات العام الحالي: ${fmtKB(docBytes().main)} من 1024 KB.</p></div>`, box=>{ box.style.maxWidth='480px';
             const ov=document.getElementById('modalOverlay'); const t=setInterval(()=>{ if(!ov.classList.contains('open')){ clearInterval(t); r(); } }, 400); }));
       }
     }catch(e){ console.error('auto archive', e); toast('تعذّرت الأرشفة التلقائية — ستُعاد المحاولة عند الدخول القادم'); }
