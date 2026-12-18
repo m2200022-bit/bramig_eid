@@ -1090,7 +1090,8 @@ function renderOperationsCenter(c){
         <span class="ops-title">${escapeHtml(o.title)}</span>
         <span class="ops-meta">${icon('mapPin',11)} ${sc?escapeHtml(sc.name):'—'}</span>
         <span class="ops-meta ops-when">${icon('calendar',11)} ${fmtDate(o.date)}${o.timeFrom?' · '+o.timeFrom:''}</span>
-        ${pt?`<span class="ops-meta ops-pt">${escapeHtml(pt.name)}</span>`:''}
+        <span class="ops-meta ops-pt">${pt?escapeHtml(pt.name):''}</span>
+        <span class="ops-st ops-st-${st}">${badgeTx}</span>
       </button>
       ${canAdvance?`<button type="button" class="ops-next" data-next="${o.id}"
         aria-label="نقل ${escapeHtml(o.title)} للمرحلة التالية" title="نقل للمرحلة التالية">${icon('arrowLeft',13)}</button>`:'<span class="ops-next-sp"></span>'}
@@ -1116,10 +1117,12 @@ function renderOperationsCenter(c){
         </div>
       </div>` : '';
     const lim = stage==='decide' ? list.length : 12;
-    return `<section class="ops-pane" data-pane="${stage}" ${(window.__opsTab||'decide')===stage?'':'hidden'}>
+    const _t0 = window.__opsTab||'decide';
+    return `<section class="ops-pane ops-p-${stage}" data-pane="${stage}" ${(_t0==='all'||_t0===stage)?'':'hidden'}>
       <p class="ops-col-hint">${escapeHtml(hint)}</p>
       ${bulk}
-      <div class="ops-col-body">${
+      <p class="ops-pane-t"><span class="ops-dot"></span>${escapeHtml(title)} <b>${list.length}</b></p>
+      <div class="ops-col-body">${list.length?`<div class="ops-thead" aria-hidden="true"><span></span><span>رقم</span><span>المبادرة</span><span>الجهة</span><span>التاريخ والوقت</span><span>المسار</span><span>الحالة</span><span></span></div>`:''}${
         list.slice(0,lim).map(opsCard).join('') ||
         `<div class="empty-state" style="padding:16px;font-size:12px;">لا توجد مبادرات في هذه المرحلة</div>`}
         ${list.length>lim?`<div style="text-align:center;font-size:11px;color:var(--muted-text);padding:6px;">+ ${list.length-lim} أخرى</div>`:''}
@@ -1245,7 +1248,10 @@ function renderOperationsCenter(c){
   </section>` : '';
 
   const _tab = window.__opsTab || 'decide';
-  const TABS = [['decide','يحتاج قرار',groups.decide.length],['preparing','قيد التجهيز',groups.preparing.length],['documented','أثر موثق',groups.documented.length]];
+  if(!window.__opsView){ try{ window.__opsView = localStorage.getItem('opsView')||'list'; }catch(e){ window.__opsView='list'; } }
+  const _view = window.__opsView;
+  const VIEWS = [['list','list','قائمة'],['cards','layoutGrid','بطاقات'],['table','table','جدول']];
+  const TABS = [['all','الكل',groups.decide.length+groups.preparing.length+groups.documented.length],['decide','يحتاج قرار',groups.decide.length],['preparing','قيد التجهيز',groups.preparing.length],['documented','أثر موثق',groups.documented.length]];
   const _ins = window.__opsIns || '';
   const INS = [['focus','barChart','توزيع الجهد','أين يتركز العمل؟',byPath.length],
                ['alerts','alert','يحتاج انتباهك','تنبيهات التدخل',alerts.length],
@@ -1257,10 +1263,15 @@ function renderOperationsCenter(c){
       <span class="ops-hero-hint">لا تبحث عن الطلب المتعثر؛ ستراه أمامك.</span>
     </section>
     <div class="ops-kps">${kpis}</div>
-    <section class="ops-tabsbox fade-up delay-2">
+    <section class="ops-tabsbox ops-v-${_view}${_tab==='all'?' ops-showall':''} fade-up delay-2">
+      <div class="ops-tabsrow">
       <div class="ops-tabs" role="tablist" aria-label="مراحل المبادرات">
         ${TABS.map(([k,l,n])=>`<button type="button" role="tab" class="ops-tab ops-t-${k}${_tab===k?' on':''}" data-tab="${k}" aria-selected="${_tab===k}">
           <span class="ops-dot"></span>${l}<b>${n}</b></button>`).join('')}
+      </div>
+      <div class="ops-views" role="group" aria-label="طريقة العرض">
+        ${VIEWS.map(([k,ic,l])=>`<button type="button" data-view="${k}" class="${_view===k?'on':''}" title="عرض ${l}" aria-label="عرض ${l}" aria-pressed="${_view===k}">${icon(ic,14)}<span>${l}</span></button>`).join('')}
+      </div>
       </div>
       ${column('يحتاج قرار', groups.decide, 'مبادرات انتهت ولم تُوثَّق نتيجتها بعد', 'decide')}
       ${column('قيد التجهيز', groups.preparing, 'مبادرات قادمة قيد الإعداد والتنسيق', 'preparing')}
@@ -1291,7 +1302,14 @@ function renderOperationsCenter(c){
   c.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
     window.__opsTab = b.dataset.tab;
     c.querySelectorAll('[data-tab]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); });
-    c.querySelectorAll('[data-pane]').forEach(p=>p.hidden = p.dataset.pane!==b.dataset.tab);
+    c.querySelectorAll('[data-pane]').forEach(p=>p.hidden = b.dataset.tab!=='all' && p.dataset.pane!==b.dataset.tab);
+    const bx = c.querySelector('.ops-tabsbox'); if(bx) bx.classList.toggle('ops-showall', b.dataset.tab==='all');
+  });
+  c.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+    const v = b.dataset.view; window.__opsView = v; try{ localStorage.setItem('opsView', v); }catch(e){}
+    const bx = c.querySelector('.ops-tabsbox'); if(!bx) return;
+    bx.classList.remove('ops-v-list','ops-v-cards','ops-v-table'); bx.classList.add('ops-v-'+v);
+    c.querySelectorAll('[data-view]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on); });
   });
   c.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{
     const k = window.__opsIns===b.dataset.ins ? '' : b.dataset.ins; window.__opsIns = k;

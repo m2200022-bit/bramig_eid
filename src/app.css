@@ -4615,3 +4615,72 @@ html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#
 }
 @media screen{ table.av-tbl th.sum.ld, table.av-tbl td.sum.ld{ width:150px!important; max-width:150px!important; min-width:130px!important; } }
 @media screen{ #content .tbl-scroll > table.dtbl{ width:100%!important; min-width:100%!important; } }
+/* ══ مركز التشغيل: طرق العرض (قائمة / بطاقات / جدول) + تبويب «الكل» ══ */
+@media screen{
+  .ops-tabsrow{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .ops-tabsrow .ops-tabs{ flex:1; margin:0; min-width:0; }
+  .ops-views{ display:inline-flex; gap:2px; padding:3px; background:#F4ECE6; border-radius:12px; flex:none; }
+  .ops-views button{ all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:6px 9px; border-radius:9px;
+    font-size:11.5px; font-weight:700; color:#5A3A44; }
+  .ops-views button svg{ width:14px; height:14px; }
+  .ops-views button:hover{ background:rgba(255,255,255,.7); }
+  .ops-views button.on{ background:#fff; color:#7D2037; box-shadow:0 2px 6px rgba(90,25,45,.12); }
+  .ops-views button:focus-visible{ outline:2px solid #C9A46A; outline-offset:1px; }
+  .ops-t-all .ops-dot{ background:#7D2037; }
+  .ops-pane-t{ display:none; align-items:center; gap:7px; margin:10px 4px 6px; font-weight:800; font-size:13px; color:#3A2A30; }
+  .ops-pane-t b{ font-size:11px; background:#F6EAEE; color:#7D2037; border-radius:9px; padding:0 7px; }
+  .ops-p-decide .ops-pane-t .ops-dot{ background:#C77A2E; } .ops-p-preparing .ops-pane-t .ops-dot{ background:#2F7F86; } .ops-p-documented .ops-pane-t .ops-dot{ background:#3D8B5A; }
+  .ops-showall .ops-pane-t{ display:flex; }
+  .ops-showall .ops-pane .ops-col-hint{ display:none; }
+  .ops-thead{ display:none; }
+  .ops-st{ display:none; flex:none; font-size:11px; font-weight:800; border-radius:999px; padding:2px 9px; white-space:nowrap; }
+  .ops-st-decide{ background:#FBEBDA; color:#9A5A1C; } .ops-st-preparing{ background:#E3F1F1; color:#24676D; }
+  .ops-st-documented{ background:#E3F2E8; color:#2F6E46; } .ops-st-postponed{ background:#F5E6D6; color:#8A5A2A; }
+  .ops-v-list .ops-row .ops-pt:empty, .ops-v-cards .ops-row .ops-pt:empty{ display:none; }
+  /* بطاقات أفقية تتمرر */
+  .ops-v-cards .ops-col-body{ flex-direction:row!important; overflow-x:auto; gap:10px!important; padding:2px 2px 10px; scroll-snap-type:x proximity; }
+  #content .ops-v-cards .ops-card.ops-row{ flex:0 0 230px; flex-direction:column; align-items:stretch; gap:6px; padding:12px!important;
+    min-height:150px; position:relative; scroll-snap-align:start; border-top:4px solid #C9A46A!important; }
+  #content .ops-v-cards .ops-r-decide{ border-top-color:#C77A2E!important; } #content .ops-v-cards .ops-r-preparing{ border-top-color:#2F7F86!important; }
+  #content .ops-v-cards .ops-r-documented{ border-top-color:#3D8B5A!important; }
+  .ops-v-cards .ops-row > .ops-dot{ display:none; }
+  .ops-v-cards .ops-row .ops-pick{ position:absolute!important; top:10px; inset-inline-end:10px; }
+  .ops-v-cards .ops-row .ops-open{ flex-direction:column; align-items:flex-start; white-space:normal; gap:5px; padding:0; }
+  .ops-v-cards .ops-row .ops-title{ font-size:13.5px; white-space:normal; line-height:1.35; }
+  .ops-v-cards .ops-row .ops-meta{ white-space:normal; }
+  .ops-v-cards .ops-row .ops-when{ margin:0!important; }
+  .ops-v-cards .ops-row .ops-st{ display:inline-block; margin-top:2px; }
+  .ops-v-cards .ops-row .ops-next{ width:auto; height:28px; margin-top:auto!important; }
+  .ops-v-cards .ops-next-sp{ display:none; }
+  .ops-v-cards .ops-row.can-pick .ops-open{ padding-inline-end:22px!important; }
+  /* جدول بعمود للحالة */
+  .ops-v-table .ops-col-body{ gap:0!important; border:1px solid #E6D6C4; border-radius:12px; overflow:hidden; background:#fff; }
+  .ops-v-table .ops-thead{ display:grid; }
+  .ops-v-table .ops-thead, .ops-v-table .ops-row{ grid-template-columns:28px 64px minmax(140px,1.4fr) minmax(130px,1.4fr) 150px minmax(90px,.8fr) 104px 34px; }
+  .ops-v-table .ops-thead{ background:linear-gradient(180deg,#94304C,#6C1A2F); color:#fff; font-size:11.5px; font-weight:800; padding:8px 6px;
+    border-bottom:2px solid #CFAE6E; align-items:center; }
+  #content .ops-v-table .ops-card.ops-row{ display:grid!important; border:0!important; border-radius:0!important; border-bottom:1px solid #EFE4DA!important;
+    padding:0 6px!important; min-height:38px; background:#fff!important; }
+  #content .ops-v-table .ops-card.ops-row:nth-of-type(odd){ background:#FBF6EE!important; }
+  #content .ops-v-table .ops-card.ops-row:last-child{ border-bottom:0!important; }
+  .ops-v-table .ops-row > .ops-dot{ display:none; }
+  .ops-v-table .ops-row .ops-pick{ grid-column:1; }
+  .ops-v-table .ops-row:not(.can-pick)::before{ content:""; grid-column:1; }
+  .ops-v-table .ops-row .ops-open{ grid-column:2 / 8; display:grid; grid-template-columns:subgrid; align-items:center; padding:0; }
+  .ops-v-table .ops-row .ops-open > *{ cursor:pointer; padding:8px 4px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:0!important; }
+  .ops-v-table .ops-row .ops-no{ justify-self:start; padding:1px 7px; }
+  .ops-v-table .ops-row .ops-st{ display:inline-block; justify-self:start; padding:2px 9px; }
+  .ops-v-table .ops-row .ops-pt{ background:none; padding:8px 4px; color:#7A6A70; }
+  .ops-v-table .ops-row .ops-next, .ops-v-table .ops-next-sp{ grid-column:8; justify-self:center; }
+  .ops-v-table .ops-row .ops-meta svg{ display:none; }
+  @media (max-width:900px){
+    .ops-tabsrow{ flex-wrap:wrap; } .ops-views{ margin-inline-start:auto; } .ops-views button span{ display:none; }
+    .ops-v-table .ops-col-body{ overflow-x:auto; } .ops-v-table .ops-thead, #content .ops-v-table .ops-card.ops-row{ min-width:760px; }
+  }
+  @media (max-width:760px){ .ops-v-table .ops-row .ops-meta:not(.ops-when){ display:block; } }
+}
+@media screen and (max-width:900px){
+  .ops-tabsrow .ops-tabs{ flex:1 1 100%; }
+  .ops-tabsrow .ops-tab{ padding:7px 3px; gap:4px; font-size:11.5px; white-space:nowrap; }
+  .ops-tabsrow .ops-tab .ops-dot{ display:none; }
+}
