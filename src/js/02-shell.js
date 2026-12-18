@@ -116,7 +116,7 @@ function render(){
     results:['النتائج','إدخال وعرض نتائج وتقييمات الفعاليات'],
     distributions:['الطلبات الإدارية','تقرير مفرز بكل الطلبات الإدارية للبرامج'],
     approvals:['الموافقات','مراجعة طلبات تنفيذ المبادرات المقدَّمة من مقدمي الفعاليات'],
-    settings:['الإعدادات','القوائم والموافقات وبوابة المقدّمين وسجل التعديلات'],
+    settings:['الإعدادات','القوائم والبيانات والأمان وسجل التعديلات'],
     quickSheet:['تعديل سريع','عدّل الفعاليات مباشرة في جدول واحد']};
   document.body.classList.toggle('page-neworder', currentPage==='newOrder');
   if(!(currentPage==='newOrder' || (currentPage==='order' && orderSubTab==='new'))) window.__wzLeft = true;

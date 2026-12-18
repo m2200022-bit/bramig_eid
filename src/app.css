@@ -4472,3 +4472,21 @@ html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#
   }
 }
 /* purgecss end ignore */
+/* purgecss start ignore */
+/* ══ الإعدادات: خط 10pt، وكل نص في سطر واحد ممدود ══ */
+#content .sn{font-size:10pt;}
+#content .sn .sn-main,#content .sn .sn-main p,#content .sn .sn-main label,#content .sn .sn-main input,#content .sn .sn-main select,#content .sn .sn-main textarea,
+#content .sn .sn-main button,#content .sn .sn-main td,#content .sn .sn-main th,#content .sn .sn-main li,#content .sn .sn-main .helper,#content .sn .sn-main small{font-size:10pt!important;}
+#content .sn .sn-main h2{font-size:11.5pt!important;}
+#content .sn .sn-h1{font-size:16pt!important;}
+#content .sn #snSel{font-size:10pt!important;}
+#content .sn .sn-main table td,#content .sn .sn-main table th{white-space:nowrap!important;}
+#content .sn .sn-main table td small,#content .sn .sn-main table td.nm small{display:inline!important;margin-inline-start:6px;}
+#content .sn .sn-main table{width:100%;}
+#content .sn .sn-main .table-wrap,#content .sn .sn-main .sn-tblwrap,#content .sn .sn-main .sec{overflow-x:auto;}
+/* purgecss end ignore */
+/* purgecss start ignore */
+#content .sn-nav .sn-title,#content .sn-nav .sn-title span{color:#7D2037!important;}
+#content .sn-nav .sn-grp{color:#5B4F55!important;}
+#content .sn-nav .sn-grp svg{color:#B08D57!important;}
+/* purgecss end ignore */

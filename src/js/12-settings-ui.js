@@ -32,7 +32,7 @@ function setNotebookHtml(grp, cur, pending){
   return `<div class="sn-nav">
     <div class="sn-title">${icon('settings',22)}<span>الإعدادات</span></div>
     <label class="sn-dd"><span class="sr-only">اختر قسم الإعدادات</span>
-      <select id="snSel">${SET_GROUPS.map(g=>`<optgroup label="${escapeHtml(g.l)}">${g.subs.map(x=>`<option value="${x[0]}" ${x[0]===cur?'selected':''}>${escapeHtml(x[1])}${x[0]==='approvals'&&pending?` (${pending} معلّقة)`:''}</option>`).join('')}</optgroup>`).join('')}</select>
+      <select id="snSel">${SET_GROUPS.flatMap(g=>g.subs).map(x=>`<option value="${x[0]}" ${x[0]===cur?'selected':''}>${escapeHtml(x[1])}</option>`).join('')}</select>
       ${icon('chevronDown',18)}</label>
     <span class="sn-grp">${icon(grp.ic,14)} ${escapeHtml(grp.l)}</span>
   </div>`;

@@ -212,7 +212,7 @@ document.addEventListener('keydown', e=>{
    ══════════════════════════════════════════════════════════════════ */
 /* الإعدادات: 5 مجموعات، لكل مجموعة أقسام فرعية — إعادة ترتيب للشاشة فقط دون حذف أي قائمة أو صلاحية */
 const SET_GROUPS = [
-  {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['approvals','الموافقات','checkCircle'],['portal','بوابة مقدّم الفعالية','users'],['users','المستخدمون وحسابات الدخول','shield']]},
+  {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['users','المستخدمون وحسابات الدخول','shield']]},
   {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
   {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
   {id:'plan', l:'التخطيط', ic:'flag', subs:[['targets','المستهدفات السنوية','flag'],['occasions','تقويم المناسبات','calendar']]},
