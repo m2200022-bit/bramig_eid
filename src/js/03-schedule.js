@@ -311,7 +311,7 @@ function renderSchedulePage(c){
           </div>
         </div>
       </div>
-      <span class="sp" style="margin-inline-start:auto;display:inline-flex;gap:6px;">
+      <span class="sp pk-icgrp" role="group" aria-label="أدوات الفحص">
         <button class="pk-btn ic" type="button" id="sc_stage" title="فرز حسب نوع المدرسة" aria-label="فرز حسب نوع المدرسة">${icon('school',16)}</button>
         <button class="pk-btn ic mt-btn" type="button" id="sc_multi" title="فعاليات يشارك فيها أكثر من مقدّم" aria-label="فعاليات يشارك فيها أكثر من مقدّم">${icon('users',16)}<span class="mt-badge bdg" hidden></span></button>
         <button class="pk-btn ic" type="button" id="sc_check" title="فحص التضارب خلال الفترة" aria-label="فحص التضارب">${icon('alert',16)}${clashCount?`<span class="bdg">${clashCount}</span>`:''}</button>
@@ -362,30 +362,6 @@ function renderSchedulePage(c){
       <div id="av_grid" class="av-grid-wrap"></div>
       <div id="av_clash"></div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>${icon('clipboard',15)} الطلبات المقدَّمة لكل مقدّم مبادرة</h2>
-    ${trainers.map(t=>{
-      const mine = list.filter(o=>(o.trainerIds||[]).includes(t.id));
-      if(!mine.length) return '';
-      const reqs = {};
-      mine.forEach(o=>(o.adminRequests||[]).forEach(rid=>{
-        const r = state.adminRequestsList.find(x=>x.id===rid); if(!r) return;
-        reqs[r.name] = (reqs[r.name]||0)+1;
-      }));
-      const sorted = Object.entries(reqs).sort((a,b)=>a[0].localeCompare(b[0],'ar'));
-      return `<div style="border-top:1px solid var(--border-light);padding:11px 0;">
-        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
-          <b style="font-size:13px;">${escapeHtml(t.name)}</b>
-          ${t.phone?`<span class="helper" style="direction:ltr;">${escapeHtml(t.phone)}</span>`:''}
-          <span class="badge">${mine.length} ${eventWord(mine.length)}</span>
-        </div>
-        ${sorted.length ? `<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:5px;">
-          ${sorted.map(([n,cnt])=>`<span class="req-chip">${escapeHtml(n)}${cnt>1?` ×${cnt}`:''}</span>`).join('')}
-        </div>` : `<div class="helper" style="margin-top:5px;">لا توجد طلبات إدارية</div>`}
-      </div>`;
-    }).join('') || `<div class="empty-state">لا توجد بيانات</div>`}
   </div>`;
 
   /* التفاعل */
@@ -624,7 +600,7 @@ function renderSchedulePage(c){
           ${days.map((d,i)=>{ const dd = new Date(d+'T00:00:00'); const newM = i===0 || d.slice(8)==='01';
             return `<th class="${isOff(d)?'off':''}${d===td?' today':''}" title="${escapeHtml(dayNameOf(d))} ${fmtDate(d)}">
               ${newM?`<em>${AV_MN[dd.getMonth()]}</em>`:''}<i>${DW[dd.getDay()]}</i><b>${dd.getDate()}</b></th>`; }).join('')}
-          <th class="sum">مشغول</th><th class="sum">متاح</th>
+          <th class="sum ld">الإشغال</th>
         </tr></thead><tbody>
         ${rows.map(r=>`<tr>
           <th class="nm" scope="row"><button type="button" class="av-who" data-tp="${r.t.id}">
@@ -635,8 +611,8 @@ function renderSchedulePage(c){
             const tip = x.k==='off'?'عطلة أسبوعية': x.k==='leave'?`إجازة: ${leaveTxt(x.lv)}`: x.k==='free'?'متاح'
               : x.evs.map(o=>`#${o.serial} ${o.title||''}`).join(' + ');
             return `<td class="c ${x.k}${d===td?' today':''}"><button type="button" data-avc="${r.t.id}|${d}" aria-label="${escapeHtml(r.t.name+' — '+fmtDate(d)+' — '+tip)}" title="${escapeHtml(tip)}">${
-              x.k==='clash'?`${icon('alert',13)}<small>${x.evs.length}</small>`: x.k==='busy'?'<span class="dot"></span>': x.k==='leave'?'إ':''}</button></td>`; }).join('')}
-          <td class="sum b">${r.busy}</td><td class="sum f">${r.free}</td>
+              x.k==='clash'?`${icon('alert',13)}<small>${x.evs.length}</small>`: x.k==='busy'?`<span class="avsn">${x.evs[0]?x.evs[0].serial:''}</span>`: x.k==='leave'?'إ':''}</button></td>`; }).join('')}
+          <td class="sum ld" title="مشغول ${r.busy} · متاح ${r.free}"><span class="av-load"><i style="width:${(r.busy+r.free)?Math.round(r.busy/(r.busy+r.free)*100):0}%"></i></span><small><b>${r.busy}</b> مشغول · <b>${r.free}</b> متاح</small></td>
         </tr>`).join('')}
         </tbody></table></div>
         ${spanTruncated?`<div class="helper" style="padding:6px 2px;">${icon('info',13)} عُرض أول ${days.length} يومًا من الفترة.</div>`:''}`;
@@ -1090,11 +1066,7 @@ function renderOperationsCenter(c){
     {label:'أثر موثق',      value:groups.documented.length, ic:'checkCircle', tone:'green'},
     {label:'مؤجلة',         value:groups.postponed.length,  ic:'bell',        tone:'blue'},
   ].map((s,i)=>`
-    <article class="stat-card card-hover fade-up delay-${i+1}">
-      <div class="stat-icon stat-icon-${s.tone}">${icon(s.ic,18)}</div>
-      <p class="stat-label">${escapeHtml(s.label)}</p>
-      <strong class="stat-value" data-countup="${s.value}">0</strong>
-    </article>`).join('');
+    <span class="ops-kp ops-kp-${s.tone}"><i>${icon(s.ic,13)}</i><b data-countup="${s.value}">0</b><em>${escapeHtml(s.label)}</em></span>`).join('');
 
   /* بطاقة طلب داخل مرحلة */
   function opsCard(o){
@@ -1110,17 +1082,18 @@ function renderOperationsCenter(c){
            <input type="checkbox" class="ops-chk" value="${o.id}"
              aria-label="تحديد ${escapeHtml(o.title)}"></label>`
       : '';
-    return `<article class="ops-card${st==='decide'?' can-pick':''}">
+    return `<article class="ops-card ops-row ops-r-${st}${st==='decide'?' can-pick':''}">
       ${pick}
-      <button type="button" class="ops-open" data-open="${o.id}" aria-label="فتح تفاصيل ${escapeHtml(o.title)}">
+      <span class="ops-dot" aria-hidden="true"></span>
+      <button type="button" class="ops-open" data-open="${o.id}" aria-label="فتح تفاصيل ${escapeHtml(o.title)}" title="${escapeHtml(badgeTx)}">
+        <span class="ops-no">${o.serial}</span>
         <span class="ops-title">${escapeHtml(o.title)}</span>
-        <span class="ops-meta">${o.serial} · ${sc?escapeHtml(sc.name):'—'}</span>
-        <span class="ops-meta">${fmtDate(o.date)} · ${o.timeFrom||''}${pt?' · '+escapeHtml(pt.name):''}</span>
-        <span class="status-badge ${badgeCls}" style="margin-top:8px;">${badgeTx}</span>
+        <span class="ops-meta">${icon('mapPin',11)} ${sc?escapeHtml(sc.name):'—'}</span>
+        <span class="ops-meta ops-when">${icon('calendar',11)} ${fmtDate(o.date)}${o.timeFrom?' · '+o.timeFrom:''}</span>
+        ${pt?`<span class="ops-meta ops-pt">${escapeHtml(pt.name)}</span>`:''}
       </button>
       ${canAdvance?`<button type="button" class="ops-next" data-next="${o.id}"
-        aria-label="نقل ${escapeHtml(o.title)} للمرحلة التالية" title="نقل للمرحلة التالية">
-        نقل للمرحلة التالية ${icon('arrowLeft',14)}</button>`:''}
+        aria-label="نقل ${escapeHtml(o.title)} للمرحلة التالية" title="نقل للمرحلة التالية">${icon('arrowLeft',13)}</button>`:'<span class="ops-next-sp"></span>'}
     </article>`;
   }
   function column(title, list, hint, stage){
@@ -1142,17 +1115,14 @@ function renderOperationsCenter(c){
           <button class="btn btn-sm btn-outline" id="opsClear">إلغاء التحديد</button>
         </div>
       </div>` : '';
-    return `<section class="ops-col">
-      <div class="ops-col-head">
-        <span class="ops-col-title">${escapeHtml(title)}</span>
-        <span class="ops-count">${list.length}</span>
-      </div>
+    const lim = stage==='decide' ? list.length : 12;
+    return `<section class="ops-pane" data-pane="${stage}" ${(window.__opsTab||'decide')===stage?'':'hidden'}>
       <p class="ops-col-hint">${escapeHtml(hint)}</p>
       ${bulk}
       <div class="ops-col-body">${
-        (stage==='decide' ? list : list.slice(0,8)).map(opsCard).join('') ||
-        `<div class="empty-state" style="padding:18px;font-size:12px;">لا توجد مبادرات في هذه المرحلة</div>`}
-        ${(stage!=='decide' && list.length>8)?`<div style="text-align:center;font-size:11px;color:var(--muted);padding:6px;">+ ${list.length-8} أخرى</div>`:''}
+        list.slice(0,lim).map(opsCard).join('') ||
+        `<div class="empty-state" style="padding:16px;font-size:12px;">لا توجد مبادرات في هذه المرحلة</div>`}
+        ${list.length>lim?`<div style="text-align:center;font-size:11px;color:var(--muted-text);padding:6px;">+ ${list.length-lim} أخرى</div>`:''}
       </div>
     </section>`;
   }
@@ -1274,43 +1244,60 @@ function renderOperationsCenter(c){
     </div>
   </section>` : '';
 
+  const _tab = window.__opsTab || 'decide';
+  const TABS = [['decide','يحتاج قرار',groups.decide.length],['preparing','قيد التجهيز',groups.preparing.length],['documented','أثر موثق',groups.documented.length]];
+  const _ins = window.__opsIns || '';
+  const INS = [['focus','barChart','توزيع الجهد','أين يتركز العمل؟',byPath.length],
+               ['alerts','alert','يحتاج انتباهك','تنبيهات التدخل',alerts.length],
+               ['top','list','الأكثر تكرارًا','أكثر عناوين المبادرات طلبًا',topT.length]];
   c.innerHTML = `
-    <section class="ops-hero fade-up">
+    <section class="ops-hero ops-line fade-up">
       <h2>مركز التشغيل</h2>
-      <p class="ops-hero-sub">رؤية واحدة لكل ما يحتاج قرارًا أو متابعة أو توثيقًا اليوم.</p>
-      <p class="ops-hero-hint">لا تبحث عن الطلب المتعثر؛ ستراه أمامك.</p>
+      <span class="ops-hero-sub">رؤية واحدة لكل ما يحتاج قرارًا أو متابعة أو توثيقًا اليوم.</span>
+      <span class="ops-hero-hint">لا تبحث عن الطلب المتعثر؛ ستراه أمامك.</span>
     </section>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:18px;">${kpis}</div>
-    <div class="ops-board fade-up delay-2">
+    <div class="ops-kps">${kpis}</div>
+    <section class="ops-tabsbox fade-up delay-2">
+      <div class="ops-tabs" role="tablist" aria-label="مراحل المبادرات">
+        ${TABS.map(([k,l,n])=>`<button type="button" role="tab" class="ops-tab ops-t-${k}${_tab===k?' on':''}" data-tab="${k}" aria-selected="${_tab===k}">
+          <span class="ops-dot"></span>${l}<b>${n}</b></button>`).join('')}
+      </div>
       ${column('يحتاج قرار', groups.decide, 'مبادرات انتهت ولم تُوثَّق نتيجتها بعد', 'decide')}
       ${column('قيد التجهيز', groups.preparing, 'مبادرات قادمة قيد الإعداد والتنسيق', 'preparing')}
       ${column('أثر موثق', groups.documented, 'مبادرات اكتملت وسُجِّل أثرها', 'documented')}
-    </div>
+    </section>
     ${postponedBox}
-    <div class="grid" style="grid-template-columns:1fr 1fr;gap:18px;align-items:start;margin-top:18px;">
-      <section class="panel fade-up delay-3">
-        <div class="panel-heading"><div>
-          <p class="section-eyebrow">توزيع الجهد</p><h3 class="panel-title">أين يتركز العمل؟</h3></div></div>
-        <div style="margin-top:18px;">${focusHtml}</div>
-      </section>
-      <section class="panel fade-up delay-4">
-        <div class="panel-heading"><div>
-          <p class="section-eyebrow">يحتاج انتباهك</p><h3 class="panel-title">تنبيهات التدخل</h3></div></div>
-        <div style="margin-top:14px;">${alertsHtml}</div>
-      </section>
+    <div class="ops-insbar" role="toolbar" aria-label="لوحات المتابعة">
+      ${INS.map(([k,ic,eb,tt,n])=>`<button type="button" class="ops-ins${_ins===k?' on':''}" data-ins="${k}" aria-expanded="${_ins===k}" title="${escapeHtml(tt)}">
+        <i>${icon(ic,14)}</i><span><em>${eb}</em><b>${tt}</b></span><small>${n}</small></button>`).join('')}
     </div>
-    <section class="panel fade-up delay-4" style="margin-top:18px;">
-      <div class="panel-heading" style="flex-wrap:wrap;gap:10px;"><div>
-        <p class="section-eyebrow">الأكثر تكرارًا</p>
-        <h3 class="panel-title">أكثر عناوين المبادرات طلبًا</h3>
-        <p class="helper" style="margin:4px 0 0;">
+    <section class="panel ops-inspane" data-insp="focus" ${_ins==='focus'?'':'hidden'}>
+      <div style="margin-top:4px;">${focusHtml}</div>
+    </section>
+    <section class="panel ops-inspane" data-insp="alerts" ${_ins==='alerts'?'':'hidden'}>
+      <div>${alertsHtml}</div>
+    </section>
+    <section class="panel ops-inspane" data-insp="top" ${_ins==='top'?'':'hidden'}>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;">
+        <p class="helper" style="margin:0;">
           ${topT.length ? `${orders.length} فعالية · ${topT.length} عنوان في الصدارة · العناوين المتشابهة مدموجة تلقائيًا` : ''}
-        </p></div>
-        <button class="btn btn-outline" id="opsTopReport" style="min-height:34px;font-size:12px;">
-          ${icon('barChart',14)} التقرير الكامل</button>
+        </p>
+        <button class="btn btn-outline" id="opsTopReport" style="min-height:30px;font-size:12px;">
+          ${icon('barChart',13)} التقرير الكامل</button>
       </div>
-      <div style="margin-top:14px;">${topTitlesHtml}</div>
+      <div style="margin-top:10px;">${topTitlesHtml}</div>
     </section>`;
+
+  c.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    window.__opsTab = b.dataset.tab;
+    c.querySelectorAll('[data-tab]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); });
+    c.querySelectorAll('[data-pane]').forEach(p=>p.hidden = p.dataset.pane!==b.dataset.tab);
+  });
+  c.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{
+    const k = window.__opsIns===b.dataset.ins ? '' : b.dataset.ins; window.__opsIns = k;
+    c.querySelectorAll('[data-ins]').forEach(x=>{ const on=x.dataset.ins===k; x.classList.toggle('on',on); x.setAttribute('aria-expanded',on); });
+    c.querySelectorAll('[data-insp]').forEach(p=>p.hidden = p.dataset.insp!==k);
+  });
 
   /* فتح التقرير الكامل */
   const _tr = document.getElementById('opsTopReport');
