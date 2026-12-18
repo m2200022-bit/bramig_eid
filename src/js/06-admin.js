@@ -788,6 +788,7 @@ function renderSettingsPage(c){
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
       <button class="btn btn-outline" id="dm_backup">💾 نسخة احتياطية${bkSupported()&&bkInfo()&&bkInfo().dir?` (مجلد «${escapeHtml(bkInfo().dir)}»)`:''}</button>
       ${bkSupported()?`<button class="btn btn-outline" type="button" onclick="backupNow({change:true})">${icon('folder',15)} تغيير مكان حفظ النسخ</button>`:''}
+      <button class="btn btn-outline" type="button" onclick="openCloudBackups()">${icon('shield',15)} النسخ السحابية اليومية</button>
       <button class="btn btn-outline" onclick="document.getElementById('dm_restoreFile').click()">📥 استيراد نسخة احتياطية</button>
       <input type="file" id="dm_restoreFile" accept=".json" style="display:none" onchange="restoreBackup(this.files[0])">
       <button class="btn btn-outline" id="dm_refresh">🔄 تحديث البيانات من الخادم</button>
