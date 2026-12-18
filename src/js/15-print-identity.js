@@ -66,39 +66,7 @@ const ID_CSS = `<style>
   table{border-collapse:separate;border-spacing:0;}
   thead{display:table-header-group;} tr{break-inside:avoid;page-break-inside:avoid;}
 </style>`;
-/* طبقة الهوية فوق تقارير صفحة التقارير (buildReportDoc) */
-const REP_ID_CSS = `<style>
-  .rep-doc.v2{background:#fff!important;border:0!important;padding:0 10mm!important;}
-  .rep-doc .v2-deco{display:none!important;}
-  .rep-doc, .rep-doc table{font-family:'Lusail','Tajawal',Arial,sans-serif;}
-  .rep-doc table thead th{background:${IDC.md}!important;color:#fff!important;font-family:'Tajawal',Arial;font-weight:700;border-color:${IDC.md}!important;}
-  .rep-doc table thead tr:first-child th:first-child{border-top-right-radius:8px;} .rep-doc table thead tr:first-child th:last-child{border-top-left-radius:8px;}
-  .rep-doc table tbody tr:nth-child(even) td{background:${IDC.zb};}
-  .rep-doc table td,.rep-doc table th{border-color:${IDC.ln}!important;}
-  .rep-doc .sec-t{color:${IDC.md}!important;font-family:'Tajawal',Arial;border-color:${IDC.g}!important;}
-  .rep-doc .v2-ftr, .rep-doc .v3-hdr, .rep-doc .v2-hdr{display:none!important;}
-</style>`;
-(function(){
-  if(typeof buildReportDoc!=='function') return;
-  buildReportDoc = function(opts){
-    const theme = opts.theme || PRINT_THEME;
-    let html = printDocOpen(theme);
-    html = html.replace('</head>', ID_FONTS + REPORT_STYLES + REP_V2_CSS + ID_CSS + REP_ID_CSS + IDP_MARK + '</head>');
-    html = html.replace('<div class="doc">', '<div class="doc rep-doc v2">');
-    const per = idPeriodFrom(opts.subtitle);
-    const sub = per ? String(opts.subtitle||'').replace(/(الفترة\s*)?(من\s*)?[^\d]{0,12}\d{1,2}\/\d{1,2}\/\d{4}\s*(إلى|—|-|–)\s*[^\d]{0,12}\d{1,2}\/\d{1,2}\/\d{4}/,'').replace(/^[\s—·\-]+|[\s—·\-]+$/g,'').trim() : (opts.subtitle||'');
-    html += idHeaderHtml(opts.titleAr, { period: per, sub });
-    html += idKpisHtml(opts.kpis);
-    let body = '';
-    if(opts.headers && opts.rows) body += repTableHtml(opts.headers, opts.rows, { colWidths: opts.colWidths, tableClass: opts.tableClass });
-    if(opts.extraHtml) body += opts.extraHtml;
-    html += repPhoneLinks(repV2ThIcons(body));
-    html += idFooterHtml(!!opts.sign);
-    html += REPORT_FIT_SCRIPT + ID_FIT_SCRIPT;
-    html += printDocClose();
-    return html;
-  };
-})();
+/* (طبقة buildReportDoc السابقة حُذفت — الشكل المعتمد في 18-frame-report.js) */
 
 /* ══ كشف إتاحة مقدّمي المبادرات — «المضغوط بعمودين» في صفحة A4 عمودية ══
    ids: معرّفات المقدّمين، rows: [{d, st:[{k}], free}] كما يحسبها grpCompute */

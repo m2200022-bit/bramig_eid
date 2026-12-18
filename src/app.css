@@ -4312,39 +4312,6 @@ html[data-theme="dark"] .rp3-bar,html[data-theme="dark"] .rp3-tabs button,html[d
 .inl-acts .plus-btn.mini:hover{background:#7A1F36!important;color:#fff!important;}
 /* purgecss end ignore */
 /* purgecss start ignore */
-/* ══ صفحة التقارير — الشكل ٣: أعمدة الأقسام ══ */
-.rp4{gap:14px;}
-.rp4-hd{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid var(--r3-ln);border-radius:18px;padding:14px 18px;}
-.rp4-hd h2{margin:0;font-size:22px;font-weight:800;color:var(--r3-m);}
-.rp4-hd p{margin:2px 0 0;font-size:13px;color:var(--r3-mu);}
-.rp4-hd .rp3-q{margin-inline-start:auto;flex:0 1 320px;}
-.rp4-per{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.rp4-per>b{display:inline-flex;align-items:center;gap:6px;color:var(--r3-m);font-size:15px;}
-.rp4-per>b svg{color:var(--r3-g);}
-.rp4-per select{min-width:170px;border:1px solid var(--r3-g)!important;background:var(--r3-gl)!important;color:var(--r3-m)!important;border-radius:12px!important;padding:8px 12px!important;font:inherit!important;font-weight:800!important;font-size:14px!important;cursor:pointer;}
-.rp4-cols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start;}
-.rp4-col{background:#fff;border:1px solid var(--r3-ln);border-radius:18px;overflow:hidden;}
-.rp4-col h3{display:flex;align-items:center;gap:7px;margin:0;padding:12px 16px;font-size:15px;font-weight:800;color:var(--r3-m);background:linear-gradient(180deg,var(--r3-iv),#fff);border-bottom:2px solid var(--r3-g);}
-.rp4-col h3 svg{color:var(--r3-g);}
-.rp4-row{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:12px 16px;border:0;border-bottom:1px solid #F3ECE8;background:transparent;cursor:pointer;font:inherit;color:inherit;transition:background .15s;}
-.rp4-row:last-child{border-bottom:0;}
-.rp4-row:hover{background:var(--r3-mll);}
-.rp4-row .rt-ic{width:34px;height:34px;border-radius:10px;}
-.rp4-row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
-.rp4-row b{font-size:14.5px;font-weight:800;line-height:1.35;}
-.rp4-row small{font-size:12px;color:var(--r3-mu);}
-@media (max-width:1100px){ .rp4-cols{grid-template-columns:repeat(2,1fr);} }
-@media (max-width:640px){ .rp4-cols{grid-template-columns:1fr;} .rp4-hd .rp3-q{flex:1 1 100%;margin:0;} .rp4-per select{flex:1;} .rp4-per .rp3-dates{width:100%;} }
-html[data-theme="dark"] .rp4-hd,html[data-theme="dark"] .rp4-col{background:#1F171B;}
-/* purgecss end ignore */
-/* purgecss start ignore */
-.rp4-per select{width:auto!important;flex:0 0 auto;max-width:240px;}
-.rp4-per .rp3-dates{flex:0 0 auto;}
-.rp4-per .rp3-dates label{flex-direction:row;align-items:center;gap:8px;padding:6px 10px;}
-.rp4-per .rp3-dates input{width:auto!important;min-width:130px;}
-@media (max-width:640px){ .rp4-per select{flex:1 1 auto;max-width:none;} .rp4-per .rp3-dates{flex:1 1 100%;} .rp4-per .rp3-dates input{min-width:0;flex:1;} }
-/* purgecss end ignore */
-/* purgecss start ignore */
 /* ══ صفحة التقارير — الشكل ٢: قائمة جانبية والتقرير بجانبها ══ */
 .rp5{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start;}
 .rp5-side{position:sticky;top:12px;}
@@ -4412,7 +4379,7 @@ html[data-theme="dark"] .rp5-nav,html[data-theme="dark"] .rp5-empty{background:#
   #content::after{bottom:-10px;left:-24px;background:linear-gradient(200deg,#F0D7A2,#D0A552);}
   /* اللوح الزجاجي */
   html:not([data-theme="dark"]) #content .card,html:not([data-theme="dark"]) #content .pk-card,html:not([data-theme="dark"]) #content .kpi,html:not([data-theme="dark"]) #content .pk-kpi,
-  html:not([data-theme="dark"]) #content .stat-card,html:not([data-theme="dark"]) #content .rp5-nav,html:not([data-theme="dark"]) #content .rp5-empty,html:not([data-theme="dark"]) #content .rp4-col,
+  html:not([data-theme="dark"]) #content .stat-card,html:not([data-theme="dark"]) #content .rp5-nav,html:not([data-theme="dark"]) #content .rp5-empty,
   html:not([data-theme="dark"]) #content .sn-nav,html:not([data-theme="dark"]) #content .frx-fr,html:not([data-theme="dark"]) .modal-box{
     background:linear-gradient(150deg,rgba(255,255,255,.80),rgba(255,255,255,.46))!important;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
