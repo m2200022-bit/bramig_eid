@@ -1680,6 +1680,16 @@ function renderReportsPage(c){
         <button class="icon-btn rect" id="fs_excel" data-tip="تنزيل Excel" title="تنزيل Excel" aria-label="تنزيل Excel">${icon('sheet',17)}</button>
       </div>
       <div id="fs_result" style="margin-top:14px;"></div>
+    </div>
+    <div class="card" id="st_card">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;flex:1;">الإحصائية الدورية للبرامج المقدَّمة <span class="helper" id="st_period" style="font-weight:500;"></span></h2>
+        ${currentRole==='admin'?`<button class="btn btn-outline" id="st_cfg" style="min-height:32px;font-size:12px;">${icon('settings',13)} تخصيص التصنيف</button>`:''}
+        <button class="icon-btn rect" id="st_print" title="طباعة / PDF" aria-label="طباعة الإحصائية">${icon('printer',16)}</button>
+        <button class="icon-btn rect" id="st_excel" title="تنزيل Excel" aria-label="تنزيل الإحصائية Excel">${icon('sheet',16)}</button>
+      </div>
+      <p class="helper" style="margin:6px 0 10px;">تُحسب من الفترة والخيارات أعلاه. الأعداد قابلة للتعديل يدويًا قبل الطباعة (لا تُحفظ).</p>
+      <div id="st_result"></div>
     </div>`;
 
     const COLS = ['مجال المبادرة','الأيام','الساعات','الفعاليات','المنفّذون','المستهدفون','الأماكن','أماكن التنفيذ الفعلية'];
@@ -1742,7 +1752,78 @@ function renderReportsPage(c){
       const {rows,tot}=gen();
       const b=document.getElementById('fs_result');
       b.innerHTML = tableHtml(rows,tot); enhanceReportTable(b);
+      drawStats();
     };
+    /* ── الإحصائية الدورية: 15 بندًا ── */
+    function statBase(){
+      const from=document.getElementById('fs_from').value, to=document.getElementById('fs_to').value;
+      const wDone=document.getElementById('fs_done').checked, wNot=document.getElementById('fs_notDone').checked;
+      const list = state.orders.filter(o=>{
+        if(!isLiveOrder(o)) return false;
+        const isDone=o.completionStatus==='تم';
+        if(isDone && !wDone) return false; if(!isDone && !wNot) return false;
+        const st=o.date||'', e=orderEnd(o); if(!st && !e) return false;
+        if(from && e && e<from) return false; if(to && st && st>to) return false;
+        return true;
+      });
+      return {list, from, to};
+    }
+    function statRows(){
+      const {list, from, to} = statBase();
+      const items = statItemsCfg();
+      const sch = list.map(o=>state.schools.find(x=>x.id===o.schoolId)).filter(Boolean);
+      const schoolsN = new Set(sch.filter(isSchoolEntity).map(x=>x.id)).size;
+      const sups = new Set(list.map(o=>o.supervisorId).filter(Boolean));
+      const trs = new Set(list.flatMap(o=>o.trainerIds||[]));
+      const counts = {}; const unk = [];
+      items.forEach(it=>counts[it.id]=0);
+      list.forEach(o=>{ const it = statClassify(o, items); if(it) counts[it.id]++; else unk.push(o); });
+      const rows = [
+        {name:'الطلاب', v:list.reduce((a,o)=>a+(Number(o.participantsCount)||0),0), hint:'مجموع أعداد المستهدفين'},
+        {name:'المدارس', v:schoolsN, hint:'المدارس المختلفة التي نُفِّذت فيها برامج'},
+        {name:'المشرفين والمدربين', v:sups.size+trs.size, hint:`${sups.size} مشرف · ${trs.size} مقدّم`},
+      ].concat(items.map(it=>({name:it.name, v:it.manual?'':counts[it.id], manual:!!it.manual,
+         hint: it.manual?'إدخال يدوي':'عدد البرامج'})));
+      return {rows, unk, total:list.length, from, to};
+    }
+    function drawStats(){
+      const box=document.getElementById('st_result'); if(!box) return;
+      const {rows, unk, total, from, to} = statRows();
+      document.getElementById('st_period').textContent = `(${from?fmtDate(from):'—'} — ${to?fmtDate(to):'—'})`;
+      box.innerHTML = `<div class="tbl-scroll"><table class="st-tbl">
+        <thead><tr><th style="width:44px;">م</th><th>البيان</th><th style="width:120px;">العدد</th></tr></thead>
+        <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td title="${escapeHtml(r.hint)}">${escapeHtml(r.name)}</td>
+          <td><input class="st-v" type="number" min="0" inputmode="numeric" value="${r.v}" aria-label="عدد ${escapeHtml(r.name)}" ${r.manual?'placeholder="أدخل"':''}></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>إجمالي البرامج المقدَّمة خلال الفترة</td><td><b>${total}</b></td></tr></tfoot>
+      </table></div>
+      ${unk.length?`<details class="st-unk"><summary>${icon('alert',13)} ${unk.length} برنامج لم يُطابق أي بند — لم يُحتسب في البنود (4–15)</summary>
+        <ul>${unk.slice(0,60).map(o=>`<li><b>${o.serial||''}</b> ${escapeHtml(o.title||'')} <span class="helper">${escapeHtml(state.programTypes.find(p=>p.id===o.programTypeId)?.name||'')}</span></li>`).join('')}</ul>
+        ${currentRole==='admin'?'<p class="helper">أضف كلمات من عناوينها أو اربط مساراتها ببند عبر «تخصيص التصنيف».</p>':''}</details>`:''}`;
+    }
+    function statCurrent(){
+      const r = statRows();
+      const vals = [...document.querySelectorAll('#st_result .st-v')].map(i=>i.value);
+      r.rows.forEach((x,i)=>{ if(vals[i]!=null) x.v = vals[i]; });
+      return r;
+    }
+    document.getElementById('st_print').onclick=()=>{
+      const {rows,total,from,to}=statCurrent();
+      doPrintDoc(buildReportDoc({
+        titleAr:'الإحصائية الدورية للبرامج المقدَّمة',
+        subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
+        kpis:[{v:total,l:'📋 البرامج المقدَّمة'},{v:rows[0].v||0,l:'👥 الطلاب'},{v:rows[1].v||0,l:'🏫 المدارس'}],
+        headers:['م','البيان','العدد'], colWidths:['14mm','auto','34mm'],
+        rows: rows.map((r,i)=>[String(i+1), escapeHtml(r.name), escapeHtml(String(r.v===''?'—':r.v))])
+              .concat([['', '<b>إجمالي البرامج المقدَّمة خلال الفترة</b>', `<b>${total}</b>`]])
+      }), true, 'A4');
+    };
+    document.getElementById('st_excel').onclick=()=>{
+      const {rows,total,from,to}=statCurrent();
+      exportToExcel('الإحصائية_الدورية.xlsx', ['م','البيان','العدد'],
+        rows.map((r,i)=>[i+1, r.name, r.v===''?'':Number(r.v)]).concat([['','إجمالي البرامج المقدَّمة خلال الفترة',total]]),
+        `الإحصائية الدورية للبرامج المقدَّمة (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
+    };
+    const stCfg=document.getElementById('st_cfg'); if(stCfg) stCfg.onclick=()=>openStatCfg(drawStats);
     function printIt(){
       const {rows,tot,from,to}=gen();
       if(!rows.length){ toast('لا توجد بيانات ضمن هذه الفترة'); return; }
@@ -2356,4 +2437,75 @@ function renderReportsPage(c){
     if(['adminReq','quran'].includes(k) || !repItemOf(k)) k = 'monthly';
     const sel = document.getElementById('rl_type'); if(sel){ sel.value = k; sel.onchange(); }
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   الإحصائية الدورية للبرامج المقدَّمة — بنود التصنيف (4–15)
+   كل برنامج يُحتسب في بند واحد فقط: أول بند يطابقه بالترتيب أدناه
+   (المسارات/المجالات المربوطة أولًا، ثم الكلمات في العنوان والمسار).
+   ══════════════════════════════════════════════════════════════════ */
+const STAT_DEFAULTS = [
+  {id:'st4',  ord:4,  name:'اللقاءات التربوية', kw:'لقاء،لقاءات،تربوي،تربوية'},
+  {id:'st5',  ord:5,  name:'الورش المهارية', kw:'ورشة،ورش،مهارة،مهارات،مهاري،مهارية'},
+  {id:'st6',  ord:6,  name:'المحاضرات التوعوية', kw:'محاضرة،محاضرات،توعوي،توعوية،توعية،ندوة'},
+  {id:'st7',  ord:7,  name:'ورش وفعاليات التعلم باللعب', kw:'باللعب،التعلم باللعب،ألعاب،العاب'},
+  {id:'st8',  ord:8,  name:'مهرجانات وملتقيات', kw:'مهرجان،مهرجانات،ملتقى،ملتقيات'},
+  {id:'st9',  ord:9,  name:'الرحلات', kw:'رحلة،رحلات'},
+  {id:'st10', ord:10, name:'المصلى المتنقل', kw:'المصلى المتنقل،مصلى'},
+  {id:'st11', ord:11, name:'زيارات ميدانية', kw:'زيارة،زيارات،ميدانية'},
+  {id:'st12', ord:12, name:'مسابقات وبرامج ثقافية', kw:'مسابقة،مسابقات،ثقافي،ثقافية،تنافسي،تحدي'},
+  {id:'st13', ord:13, name:'الدورات والجلسات القرآنية', kw:'قرآن،قران،قرآني،قرآنية،تحفيظ،تلاوة،تجويد'},
+  {id:'st14', ord:14, name:'جوائز مقدمة', kw:'', manual:true},
+  {id:'st15', ord:15, name:'منصة رواحل', kw:'رواحل'},
+];
+/* أولوية المطابقة: البنود الأدق أولًا حتى لا تبتلع «ورشة» أو «ثقافي» غيرها */
+const STAT_PRIORITY = ['st10','st15','st13','st7','st9','st11','st8','st6','st12','st5','st4','st14'];
+function statItemsCfg(){
+  const saved = Array.isArray(state.statItems) ? state.statItems : [];
+  return STAT_DEFAULTS.map(d=>{ const s=saved.find(x=>x.id===d.id)||{};
+    return {...d, ...s, pathIds:s.pathIds||[], fieldIds:s.fieldIds||[]}; });
+}
+function statNorm(t){ return String(t||'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').toLowerCase(); }
+function statClassify(o, items){
+  const byId = Object.fromEntries(items.map(i=>[i.id,i]));
+  const order = STAT_PRIORITY.map(id=>byId[id]).filter(Boolean);
+  for(const it of order){ if(it.manual) continue;
+    if(it.pathIds.includes(o.programTypeId) || it.fieldIds.includes(o.fieldId)) return it; }
+  const pt = state.programTypes.find(p=>p.id===o.programTypeId)?.name||'';
+  /* الكلمات تُطابق العنوان والمسار والأنشطة فقط؛ المجال يُربط صراحةً (أسماء المجالات عامة مثل «ثقافي …») */
+  const hay = statNorm([o.title, pt, o.activities].filter(Boolean).join(' '));
+  for(const it of order){ if(it.manual) continue;
+    const kws = String(it.kw||'').split(/[،,\n]+/).map(k=>statNorm(k.trim())).filter(Boolean);
+    if(kws.some(k=>hay.includes(k))) return it; }
+  return null;
+}
+function openStatCfg(after){
+  const overlay=document.getElementById('modalOverlay'); const box=document.getElementById('modalBox');
+  box.classList.remove('ev-modal'); box.style.maxWidth='760px';
+  const items = statItemsCfg();
+  const chips = (arr, sel, key, itId) => arr.map(x=>`<label class="st-chip"><input type="checkbox" data-it="${itId}" data-k="${key}" value="${x.id}" ${sel.includes(x.id)?'checked':''}><span>${escapeHtml(x.name)}</span></label>`).join('');
+  box.innerHTML = `<h3>تخصيص تصنيف بنود الإحصائية</h3>
+    <p class="helper">يُحتسب كل برنامج في بند واحد: المسار أو المجال المربوط بالبند أولًا، ثم الكلمات الموجودة في عنوان البرنامج أو مساره. افصل الكلمات بفاصلة.</p>
+    <div class="st-cfg">${items.map(it=>`<details class="st-cfg-it"${it.pathIds.length||it.fieldIds.length?' open':''}>
+      <summary><b>${it.ord}.</b> <input class="st-nm" data-it="${it.id}" value="${escapeHtml(it.name)}" aria-label="اسم البند ${it.ord}" onclick="event.stopPropagation()">
+        <label class="st-man" onclick="event.stopPropagation()"><input type="checkbox" data-it="${it.id}" data-k="manual" ${it.manual?'checked':''}> إدخال يدوي</label></summary>
+      <div class="field"><label>كلمات المطابقة</label><input class="st-kw" data-it="${it.id}" value="${escapeHtml(it.kw||'')}"></div>
+      <div class="st-sub">المسارات</div><div class="st-chips">${chips(state.programTypes, it.pathIds, 'pathIds', it.id)}</div>
+      <div class="st-sub">المجالات</div><div class="st-chips">${chips(state.fields, it.fieldIds, 'fieldIds', it.id)}</div>
+    </details>`).join('')}</div>
+    <div class="modal-actions"><button class="btn btn-outline" id="stReset">استرجاع الافتراضي</button><span style="flex:1"></span>
+      <button class="btn btn-outline" id="modalCancel">إلغاء</button><button class="btn btn-primary" id="modalSave">حفظ</button></div>`;
+  overlay.classList.add('open');
+  box.querySelector('#modalCancel').onclick=()=>closeModal();
+  box.querySelector('#stReset').onclick=async()=>{ if(!confirm('استرجاع التصنيف الافتراضي لكل البنود؟')) return;
+    state.statItems=[]; await saveState(); closeModal(); toast('تم الاسترجاع'); after&&after(); };
+  box.querySelector('#modalSave').onclick=async()=>{
+    state.statItems = items.map(it=>({ id:it.id,
+      name:(box.querySelector(`.st-nm[data-it="${it.id}"]`).value||it.name).trim(),
+      kw:box.querySelector(`.st-kw[data-it="${it.id}"]`).value.trim(),
+      manual:box.querySelector(`[data-it="${it.id}"][data-k="manual"]`).checked,
+      pathIds:[...box.querySelectorAll(`[data-it="${it.id}"][data-k="pathIds"]:checked`)].map(x=>x.value),
+      fieldIds:[...box.querySelectorAll(`[data-it="${it.id}"][data-k="fieldIds"]:checked`)].map(x=>x.value) }));
+    await saveState(); closeModal(); toast('تم حفظ التصنيف'); after&&after();
+  };
 }
