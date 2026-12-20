@@ -814,6 +814,11 @@ function renderOrderForm(sub){
             <input id="f_repUntil" type="date" lang="en-GB">
             <span class="rep-info" id="f_repInfo"></span>
           </span>
+          <span class="rep-days" id="f_repDays" hidden role="group" aria-label="أيام التكرار في الأسبوع">
+            <span class="rep-days-l">أيام التكرار:</span>
+            ${REP_WEEK.map(([n,l])=>`<label class="rep-day"><input type="checkbox" value="${n}"><span>${l}</span></label>`).join('')}
+            <span class="rep-days-h">الأيام المتتالية (مثل الجمعة والسبت) تُجمع في أمر تكليف واحد</span>
+          </span>
         </div>
       </td></tr>`}
       <tr><td colspan="7">
@@ -1613,7 +1618,7 @@ function renderOrderForm(sub){
         venue: ((document.getElementById('f_venue')||{}).value || '').trim(),
         requesterNote: document.getElementById('f_reqNote').value, adminNote: document.getElementById('f_adminNote').value,
         adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
-      }, until, printMode);
+      }, until, printMode, (window.repSelectedDays? window.repSelectedDays() : []));
       return;
     }
     // التحقق من التقويم المدرسي قبل الحفظ
@@ -1771,15 +1776,28 @@ function renderOrderForm(sub){
     const opts = document.getElementById('f_repOpts'), info = document.getElementById('f_repInfo'),
           until = document.getElementById('f_repUntil'), dEl = document.getElementById('f_date'),
           boxEl = document.getElementById('f_repBox');
+    const daysBox = document.getElementById('f_repDays');
+    const dayCbs = Array.from(daysBox.querySelectorAll('input'));
+    let lastStartDow = null;
     const upd = ()=>{
-      opts.hidden = !rp.checked; boxEl.classList.toggle('on', rp.checked);
+      opts.hidden = !rp.checked; daysBox.hidden = !rp.checked; boxEl.classList.toggle('on', rp.checked);
       const d = dEl.value, u = until.value;
       if(!rp.checked){ info.textContent=''; return; }
       if(!d){ info.textContent = 'حدّد تاريخ المبادرة أولًا'; return; }
-      if(!u){ info.textContent = `كل يوم ${dayNameOf(d)}`; return; }
-      let n=0; for(let x=d; x<=u && n<200; x=addDaysISO(x,7)) n++;
-      info.innerHTML = `كل يوم <b>${dayNameOf(d)}</b> · <b>${n}</b> ${n>10||n<3?'موعدًا':'مواعيد'}`;
+      /* يوم البداية محدَّد افتراضيًا ويتبع تغيير التاريخ */
+      const sd = isoDow(d);
+      if(lastStartDow!==sd){ dayCbs.forEach(c=>{ if(Number(c.value)===lastStartDow) c.checked=false; if(Number(c.value)===sd) c.checked=true; }); lastStartDow = sd; }
+      if(!dayCbs.some(c=>c.checked)){ const c=dayCbs.find(x=>Number(x.value)===sd); if(c) c.checked=true; }
+      const days = repSelectedDays();
+      const lbl = repDaysLabel(days, d);
+      if(!u){ info.innerHTML = `كل <b>${lbl}</b>`; return; }
+      const dTo = (document.getElementById('f_dateTo')||{}).value || d;
+      const runs = recurRuns(d, u, days, Math.max(0, daysCount(d, dTo)-1));
+      const nd = runs.reduce((a,r)=>a+daysCount(r.d, r.end),0);
+      info.innerHTML = `كل <b>${lbl}</b> · <b>${runs.length}</b> ${runs.length>10||runs.length<3?'موعدًا':'مواعيد'}${nd!==runs.length?` · <b>${nd}</b> يومًا`:''}`;
     };
+    window.repSelectedDays = ()=>dayCbs.filter(c=>c.checked).map(c=>Number(c.value));
+    dayCbs.forEach(c=>c.onchange=upd);
     rp.onchange = upd; until.onchange = upd; dEl.addEventListener('change', upd);
     /* اختيار مجال المصلى المتنقل يقترح التكرار تلقائيًا */
     const fEl = document.getElementById('f_field');
@@ -2213,7 +2231,7 @@ function wizardizeOrderForm(sub, editing){
     if(editing || !document.body.contains(wz)) return;
     if(!hasContent()){ if(manual) toast('لا توجد بيانات لحفظها بعد'); return; }
     const snap = snapshotOrderForm(); if(!snap) return;
-    snap.rep = $('f_repeat') ? {on:$('f_repeat').checked, until:val('f_repUntil')} : null;
+    snap.rep = $('f_repeat') ? {on:$('f_repeat').checked, until:val('f_repUntil'), days:(window.repSelectedDays?window.repSelectedDays():[])} : null;
     snap.notesOn = $('notesToggle') ? $('notesToggle').checked : false;
     const t = Date.now();
     try{ localStorage.setItem(WZ_DRAFT_KEY, JSON.stringify({t, step:window.__wzStep||0, snap})); }
@@ -2240,7 +2258,7 @@ function wizardizeOrderForm(sub, editing){
     const d = window.__openDraft; window.__openDraft = null; window.__draftId = d.id;
     restoreOrderForm(d.snap);
     setTimeout(()=>{
-      if(d.snap.rep && $('f_repeat')){ $('f_repeat').checked = !!d.snap.rep.on; if($('f_repUntil')) $('f_repUntil').value = d.snap.rep.until||''; $('f_repeat').dispatchEvent(new Event('change')); }
+      if(d.snap.rep && $('f_repeat')){ $('f_repeat').checked = !!d.snap.rep.on; if($('f_repUntil')) $('f_repUntil').value = d.snap.rep.until||''; $('f_repeat').dispatchEvent(new Event('change')); repRestoreDays(d.snap.rep.days); }
       if(d.snap.notesOn && $('notesToggle')){ $('notesToggle').checked = true; $('notesToggle').dispatchEvent(new Event('change')); }
       go(d.step||0); setSaveSt('مسودة محفوظة — اضغط «حفظ كمسودة» لتحديثها', true); toast('فُتحت المسودة'); }, 60);
   }
@@ -2256,7 +2274,7 @@ function wizardizeOrderForm(sub, editing){
       $('wzRestore').onclick = ()=>{
         restoreOrderForm(d.snap);
         setTimeout(()=>{
-          if(d.snap.rep && $('f_repeat')){ $('f_repeat').checked = !!d.snap.rep.on; if($('f_repUntil')) $('f_repUntil').value = d.snap.rep.until||''; $('f_repeat').dispatchEvent(new Event('change')); }
+          if(d.snap.rep && $('f_repeat')){ $('f_repeat').checked = !!d.snap.rep.on; if($('f_repUntil')) $('f_repUntil').value = d.snap.rep.until||''; $('f_repeat').dispatchEvent(new Event('change')); repRestoreDays(d.snap.rep.days); }
           if(d.snap.notesOn && $('notesToggle')){ $('notesToggle').checked = true; $('notesToggle').dispatchEvent(new Event('change')); }
           bn.remove(); go(d.step||0); toast('تم استرجاع المسودة'); }, 60);
       };

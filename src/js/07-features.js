@@ -311,13 +311,47 @@ function setRenderSub(body, id){
 function seriesTag(o){
   return o && o.seriesId ? ` <span class="series-tag" title="سلسلة أسبوعية — الموعد ${o.seriesIndex||'?'} من ${o.seriesTotal||'?'}">${icon('refresh',11)} ${o.seriesIndex||''}/${o.seriesTotal||''}</span>` : '';
 }
-function openRecurringPreview(base, until, printMode){
+/* أيام الأسبوع بترتيب الأسبوع المحلي (السبت أولًا) — القيم بحسب getDay() */
+const REP_WEEK = [[6,'السبت'],[0,'الأحد'],[1,'الاثنين'],[2,'الثلاثاء'],[3,'الأربعاء'],[4,'الخميس'],[5,'الجمعة']];
+function isoDow(d){ return new Date(d+'T00:00:00').getDay(); }
+function repDaysLabel(days, start){
+  /* الترتيب يبدأ من يوم البداية: «الجمعة والسبت» لا «السبت والجمعة» */
+  const k = start ? Math.max(0, REP_WEEK.findIndex(([n])=>n===isoDow(start))) : 0;
+  const wk = REP_WEEK.slice(k).concat(REP_WEEK.slice(0,k));
+  const names = wk.filter(([n])=>days.includes(n)).map(([,l])=>l);
+  if(names.length===7) return 'يوم';
+  return names.length ? names.join(' و') : '—';
+}
+function repRestoreDays(days){
+  if(!Array.isArray(days) || !days.length) return;
+  document.querySelectorAll('#f_repDays input').forEach(c=>c.checked = days.includes(Number(c.value)));
+  const u = document.getElementById('f_repUntil'); if(u) u.dispatchEvent(new Event('change'));
+}
+/* المواعيد: يوم واحد في الأسبوع = السلوك السابق (كل 7 أيام مع مدة الفعالية).
+   أكثر من يوم = كل يوم محدَّد بين البداية والنهاية، والأيام المتتالية تُجمع في موعد واحد. */
+function recurRuns(start, until, days, span){
+  span = span||0;
+  const sd = isoDow(start);
+  if(!days || !days.length || (days.length===1 && days[0]===sd)){
+    const out=[]; for(let d=start; d<=until && out.length<60; d=addDaysISO(d,7)) out.push({d, end:addDaysISO(d,span)});
+    return out;
+  }
+  const out=[]; let cur=null, n=0;
+  for(let d=start; d<=until && n<800 && out.length<120; d=addDaysISO(d,1), n++){
+    if(days.includes(isoDow(d))){
+      if(cur && addDaysISO(cur.end,1)===d) cur.end=d; else { cur={d, end:d}; out.push(cur); }
+    }
+  }
+  return out;
+}
+function openRecurringPreview(base, until, printMode, days){
   const span = Math.max(0, daysCount(base.date, base.dateTo) - 1);
-  const dates = [];
-  for(let d = base.date; d <= until && dates.length < 60; d = addDaysISO(d, 7)) dates.push(d);
-  if(dates.length < 2){ toast('التكرار يحتاج موعدين على الأقل — مدّد تاريخ الانتهاء'); return; }
-  const info = dates.map(d=>{
-    const end = addDaysISO(d, span), notes = [];
+  days = (days && days.length) ? days : [isoDow(base.date)];
+  const runs = recurRuns(base.date, until, days, span);
+  if(runs.length < 2){ toast('التكرار يحتاج موعدين على الأقل — مدّد تاريخ الانتهاء أو أضف أيامًا'); return; }
+  const totalDays = runs.reduce((a,r)=>a+daysCount(r.d, r.end),0);
+  const info = runs.map(({d, end})=>{
+    const notes = [];
     const cf = anyTrainerConflict(base.trainerIds, d, base.timeFrom, base.timeTo, null, end);
     if(cf){ const t = state.trainers.find(x=>x.id===cf.trainerId); notes.push({k:'dan', t:`${t?t.name:'مقدّم'} مشغول (أمر ${cf.order.serial})`}); }
     checkAcademicDate(d, end).forEach(a=>notes.push({k: a.level==='block'?'dan':'warn', t:a.msg}));
@@ -336,14 +370,15 @@ function openRecurringPreview(base, until, printMode){
   info.forEach(x=>{ x.notes = x.notes.filter(n=>!common.some(c=>c.t===shortN(n.t))); });
   const body = `
     <div class="helper" style="margin-bottom:10px;">
-      «${escapeHtml(base.title)}» كل يوم <b>${dayNameOf(base.date)}</b> من ${fmtDateRaw(base.date)} إلى ${fmtDateRaw(until)}.
+      «${escapeHtml(base.title)}» كل <b>${repDaysLabel(days, base.date)}</b> من ${fmtDateRaw(base.date)} إلى ${fmtDateRaw(until)}
+      — <b>${runs.length}</b> موعدًا${totalDays!==runs.length?` · <b>${totalDays}</b> يومًا نشاطًا`:''}. المقدّمون يُحجزون في كل يوم منها.
       ألغِ تحديد أي موعد لا تريده (إجازة، اختبارات…). المواعيد المتعارضة مُلغاة التحديد تلقائيًا.</div>
     ${common.map(n=>`<div class="rep-banner ${n.k}">${icon('info',14)} <span>${escapeHtml(n.t)} <b>(${n.n} من ${info.length} مواعيد)</b></span></div>`).join('')}
     <div class="rep-list">
       ${info.map((x,i)=>`<label class="rep-row${x.on?'':' off'}">
         <input type="checkbox" data-i="${i}" ${x.on?'checked':''}>
         <span class="rep-n">${i+1}</span>
-        <span class="rep-d">${dayNameOf(x.d)} <b>${fmtDateRaw(x.d)}</b>${x.end!==x.d?` — ${fmtDateRaw(x.end)}`:''}</span>
+        <span class="rep-d">${dayNameOf(x.d)} <b>${fmtDateRaw(x.d)}</b>${x.end!==x.d?` — ${dayNameOf(x.end)} ${fmtDateRaw(x.end)}`:''}</span>
         <span class="rep-notes">${x.notes.map(n=>`<span class="rep-note ${n.k}" title="${escapeHtml(n.t)}">${escapeHtml(shortN(n.t))}</span>`).join('') || '<span class="rep-note ok">متاح</span>'}</span>
       </label>`).join('')}
     </div>
@@ -355,8 +390,9 @@ function openRecurringPreview(base, until, printMode){
     box.style.maxWidth = '640px';
     const cbs = Array.from(box.querySelectorAll('.rep-list input'));
     const cnt = box.querySelector('#repCount'), btn = box.querySelector('#repCreate');
-    const upd = ()=>{ const n = cbs.filter(c=>c.checked).length;
-      cnt.innerHTML = `سيُنشأ <b>${n}</b> أمر تكليف`; btn.disabled = n<1;
+    const upd = ()=>{ const ch = cbs.filter(c=>c.checked), n = ch.length;
+      const nd = ch.reduce((a,c)=>{ const x=info[Number(c.dataset.i)]; return a+daysCount(x.d, x.end); },0);
+      cnt.innerHTML = `سيُنشأ <b>${n}</b> أمر تكليف${nd!==n?` · <b>${nd}</b> يومًا`:''}`; btn.disabled = n<1;
       cbs.forEach(c=>c.closest('.rep-row').classList.toggle('off', !c.checked)); };
     cbs.forEach(c=>c.onchange = upd); upd();
     btn.onclick = async ()=>{
@@ -365,12 +401,12 @@ function openRecurringPreview(base, until, printMode){
       chosen.forEach((x,i)=>{
         const o = JSON.parse(JSON.stringify(base));
         Object.assign(o, { id: uid(), createdAt: Date.now(), serial: nextOrderSerial(),
-          date: x.d, dateTo: x.end, seriesId, seriesIndex: i+1, seriesTotal: chosen.length,
+          date: x.d, dateTo: x.end, seriesId, seriesIndex: i+1, seriesTotal: chosen.length, seriesDays: days.slice(),
           completionStatus:'', notDoneReason:'', supervisorRating:0, schoolRating:0, studentsRating:0,
           recommendSchool:'', evaluatedBy:'', status:'active' });
         state.orders.push(o); made.push(o);
       });
-      logAudit('series', made[0], `${made.length} موعدًا كل ${dayNameOf(base.date)} — الأوامر ${made[0].serial} إلى ${made[made.length-1].serial}`, true);
+      logAudit('series', made[0], `${made.length} موعدًا كل ${repDaysLabel(days, base.date)} — الأوامر ${made[0].serial} إلى ${made[made.length-1].serial}`, true);
       await saveState(); clearOrderDraft();
       closeModal();
       toast(`أُنشئ ${made.length} أمر تكليف (${made[0].serial} – ${made[made.length-1].serial})`);
