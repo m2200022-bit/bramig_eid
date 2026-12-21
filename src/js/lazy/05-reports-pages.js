@@ -681,6 +681,7 @@ async function deleteQuranRecord(id){
 /* ============ Reports Page ============ */
 const REPORT_GROUPS = [
   { t:'تقارير دورية', icon:'calendar', items:[
+    ['compre','التقرير الشامل','layers','ملخّص ثم توزيع ثم تفاصيل بالنقر، مع المقارنة والأنشطة القرآنية والمصلى المتنقل والقوالب المحفوظة', true],
     ['monthly','التقرير الشهري','calendar','المسار والمجال والأيام والمدربون والمستفيدون والأماكن', true],
     ['statsTop','الإحصائيات وأكثر البرامج طلبًا','barChart','مؤشرات عامة ورسوم بيانية، والمجال والمسار والعناوين المتشابهة'] ]},
   { t:'حسب الشخص والمكان', icon:'users', items:[
@@ -950,6 +951,7 @@ function renderReportsPage(c){
       try{ const pn = document.getElementById('reportContent'); if(window.innerWidth<900 && pn) pn.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
       window.__repRange = {from, to};
       if(type==='statsTop'){ mode='statsTop'; setActive(); drawStatsTop(from, to); return; }
+      if(type==='compre'){ mode='compre'; setActive(); drawComprehensive(document.getElementById('reportContent'), from, to); return; }
       if(type==='monthly' && !['month','prev','custom'].includes(preset)) from = '';
       if(type==='monthly'){ mode='monthly'; drawMonthly(from); setActive(); }
       else if(type==='schoolStages'){ mode='schoolStages'; setActive(); drawSchoolStagesReport(document.getElementById('reportContent'), ()=>{ mode='start'; drawStart(); setActive(); }); }
@@ -2540,4 +2542,177 @@ function openStatCfg(after){
       fieldIds:[...box.querySelectorAll(`[data-it="${it.id}"][data-k="fieldIds"]:checked`)].map(x=>x.value) }));
     await saveState(); closeModal(); toast('تم حفظ التصنيف'); after&&after();
   };
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   التقرير الشامل — ثلاث طبقات:
+   1) ملخّص: مؤشرات (كل رقم يُنقر فتظهر تفاصيله)
+   2) توزيع: حسب ما تختار (مجال/مسار/جهة/مقدّم/شهر/بنود الإحصائية) + مقارنة بفترة أخرى
+   3) تفاصيل: قائمة الفعاليات خلف الرقم المنقور
+   + النطاق (الموسم/البرامج العامة/الكل) + الأنشطة القرآنية + المصلى المتنقل + قوالب محفوظة
+   ══════════════════════════════════════════════════════════════════ */
+const CR_GROUPS = [['field','المجال'],['path','المسار'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
+const CR_CMP = [['none','بلا مقارنة'],['prev','الفترة السابقة المماثلة'],['lastYear','نفس الفترة من العام الماضي']];
+function crShiftYear(d, n){ if(!d) return d; const y = Number(d.slice(0,4))+n; let r = y+d.slice(4); if(r.slice(5)==='02-29') r = y+'-02-28'; return r; }
+function crOrders(from, to, scope){
+  return state.orders.filter(o=>{
+    if(!isLiveOrder(o) || !o.date) return false;
+    if(from && orderEnd(o) < from) return false; if(to && o.date > to) return false;
+    if(scope==='season') return !!(typeof seasonOf==='function' && seasonOf(o.date));
+    if(scope==='general') return !(typeof seasonOf==='function' && seasonOf(o.date));
+    return true;
+  });
+}
+function crKeysOf(o, g, items){
+  const nm = (arr,id)=> (arr.find(x=>x.id===id)||{}).name;
+  if(g==='field') return [nm(state.fields,o.fieldId)||'غير محدد'];
+  if(g==='path') return [nm(state.programTypes,o.programTypeId)||'غير محدد'];
+  if(g==='place') return [nm(state.schools,o.schoolId)||'غير محدد'];
+  if(g==='ptype'){ const sc = state.schools.find(x=>x.id===o.schoolId); return [sc ? (entityTypeOf(sc)||'أخرى') : 'غير محدد']; }
+  if(g==='trainer'){ const t = (o.trainerIds||[]).map(id=>nm(state.trainers,id)).filter(Boolean); return t.length ? t : ['بلا مقدّم']; }
+  if(g==='month') return [o.date.slice(0,7)];
+  if(g==='item'){ const it = statClassify(o, items); return [it ? it.name : 'غير مصنّف']; }
+  return ['—'];
+}
+function crGroup(list, g){
+  const items = statItemsCfg(); const m = new Map();
+  list.forEach(o=>crKeysOf(o, g, items).forEach(k=>{
+    const r = m.get(k) || {k, n:0, done:0, days:0, people:0, ids:[]};
+    r.n++; if(o.completionStatus==='تم') r.done++; r.days += daysCount(o.date, orderEnd(o)); r.people += Number(o.participantsCount)||0; r.ids.push(o.id);
+    m.set(k, r); }));
+  const arr = [...m.values()];
+  if(g==='month'){ arr.sort((a,b)=>a.k.localeCompare(b.k)); arr.forEach(r=>{ r.label = monthNameAr(r.k); }); }
+  else arr.sort((a,b)=>b.n-a.n);
+  return arr;
+}
+function crMetrics(list, from, to, opt){
+  const items = statItemsCfg();
+  const mus = list.filter(o=>{ const it = statClassify(o, items); return it && it.id==='st10'; });
+  const M = musallaAgg(mus), Q = quranAgg(from, to);
+  return { list, mus, M, Q,
+    n:list.length, done:list.filter(o=>o.completionStatus==='تم').length,
+    days:list.reduce((a,o)=>a+daysCount(o.date, orderEnd(o)),0),
+    people:list.reduce((a,o)=>a+(Number(o.participantsCount)||0),0),
+    places:new Set(list.map(o=>o.schoolId).filter(Boolean)).size,
+    trainers:new Set(list.flatMap(o=>o.trainerIds||[])).size };
+}
+function crDelta(a, b){
+  if(b==null) return '';
+  const d = a-b; if(!d) return `<span class="cr-d eq">= ${b}</span>`;
+  const pct = b ? Math.round(Math.abs(d)/b*100) : null;
+  return `<span class="cr-d ${d>0?'up':'dn'}" title="الفترة المقارنة: ${b}">${d>0?'▲':'▼'} ${Math.abs(d)}${pct!=null?` (${pct}%)`:''}</span>`;
+}
+function drawComprehensive(box, from, to){
+  if(!from || !to){ const t = todayStr(); const s = (typeof seasonOf==='function' && (seasonOf(t)||seasonOpen())) || null;
+    if(s){ from = from||s.from; to = to||s.to; } else { const r = acadYearRange(acadYearOf(t)); from = from||r.start; to = to||r.end; } }
+  const st = window.__crOpt = Object.assign({scope:'all', quran:true, musalla:true, group:'field', cmp:'none'}, window.__crOpt||{});
+  const tpls = Array.isArray(state.reportTemplates) ? state.reportTemplates : [];
+  const sel = (id, arr, v) => `<select id="${id}">${arr.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  box.innerHTML = `<div class="card cr">
+    <div class="cr-head"><h2>${icon('layers',16)} التقرير الشامل</h2>
+      <span class="cr-acts"><button class="icon-btn rect" id="cr_print" title="طباعة / PDF" aria-label="طباعة">${icon('printer',16)}</button>
+      <button class="icon-btn rect" id="cr_xl" title="تنزيل Excel" aria-label="Excel">${icon('sheet',16)}</button></span></div>
+    <div class="cr-ctl">
+      <label>من <input id="cr_from" type="date" lang="en-GB" value="${from}"></label>
+      <label>إلى <input id="cr_to" type="date" lang="en-GB" value="${to}"></label>
+      <label>النطاق ${sel('cr_scope', [['all','الكل'],['season','برامج الموسم الدراسي'],['general','البرامج العامة']], st.scope)}</label>
+      <label>التوزيع حسب ${sel('cr_group', CR_GROUPS, st.group)}</label>
+      <label>المقارنة ${sel('cr_cmp', CR_CMP, st.cmp)}</label>
+      <label class="cr-ck"><input type="checkbox" id="cr_q" ${st.quran?'checked':''}> الأنشطة القرآنية</label>
+      <label class="cr-ck"><input type="checkbox" id="cr_m" ${st.musalla?'checked':''}> المصلى المتنقل</label>
+    </div>
+    <div class="cr-tpl">${icon('layers',13)} القوالب:
+      ${tpls.map(t=>`<span class="cr-tp"><button type="button" data-tpl="${t.id}" title="تطبيق القالب">${escapeHtml(t.name)}</button>${currentRole==='admin'?`<button type="button" class="x" data-tdel="${t.id}" aria-label="حذف القالب ${escapeHtml(t.name)}">×</button>`:''}</span>`).join('') || '<span class="helper">لا قوالب بعد</span>'}
+      <button type="button" class="btn btn-outline" id="cr_save" style="min-height:28px;font-size:11.5px;">${icon('plus',12)} حفظ الإعداد كقالب</button>
+    </div>
+    <div id="cr_out"></div>
+  </div>`;
+  const $ = id => box.querySelector('#'+id);
+  const read = ()=>{ Object.assign(st, {scope:$('cr_scope').value, group:$('cr_group').value, cmp:$('cr_cmp').value, quran:$('cr_q').checked, musalla:$('cr_m').checked}); };
+  let cur = null;
+  const draw = ()=>{
+    read(); const F = $('cr_from').value, T = $('cr_to').value;
+    const A = crMetrics(crOrders(F, T, st.scope), F, T, st);
+    let B = null, cf = '', ct = '';
+    if(st.cmp!=='none' && F && T){
+      if(st.cmp==='prev'){ const len = daysCount(F, T); ct = addDaysISO(F, -1); cf = addDaysISO(F, -len); }
+      else { cf = crShiftYear(F, -1); ct = crShiftYear(T, -1); }
+      B = crMetrics(crOrders(cf, ct, st.scope), cf, ct, st);
+    }
+    const G = crGroup(A.list, st.group), GB = B ? new Map(crGroup(B.list, st.group).map(r=>[r.k, r])) : null;
+    const kp = [
+      ['all','البرامج', A.n, B&&B.n, 'clipboard'], ['done','المنجزة', A.done, B&&B.done, 'checkCircle'],
+      ['days','أيام النشاط', A.days, B&&B.days, 'calendar'], ['people','المستفيدون', A.people, B&&B.people, 'users'],
+      ['places','الجهات', A.places, B&&B.places, 'school'], ['trainers','المقدّمون', A.trainers, B&&B.trainers, 'user'],
+    ];
+    if(st.quran) kp.push(['quran','طلاب الحلقات القرآنية', A.Q.students, B&&B.Q.students, 'bookOpen']);
+    if(st.musalla) kp.push(['musalla','أيام المصلى المتنقل', A.M.days, B&&B.M.days, 'mapPin']);
+    cur = {A, B, G, kp, F, T, cf, ct};
+    const gl = (CR_GROUPS.find(x=>x[0]===st.group)||[])[1];
+    $('cr_out').innerHTML = `
+      ${B?`<p class="helper cr-cmpnote">المقارنة مع: ${fmtDate(cf)} — ${fmtDate(ct)}</p>`:''}
+      <div class="cr-kpis">${kp.map(([k,l,v,b,ic])=>`<button type="button" class="cr-kpi" data-drill="kpi:${k}" title="اعرض التفاصيل">
+        <i>${icon(ic,14)}</i><b>${v}</b><em>${l}</em>${B?crDelta(v,b):''}</button>`).join('')}</div>
+      ${st.quran && A.Q.records?`<div class="cr-sub">${icon('bookOpen',13)} الأنشطة القرآنية (${escapeHtml(A.Q.programs.join('، '))}): ${A.Q.students} طالب · ${A.Q.teachers} معلم — بالعدد الأكبر لكل برنامج · ${A.Q.execDays} يوم تنفيذ · حفظ ${A.Q.memPages} صفحة · مراجعة ${A.Q.revPages} صفحة</div>`:''}
+      ${st.musalla && A.mus.length?`<div class="cr-sub">${icon('mapPin',13)} المصلى المتنقل: ${A.M.series} سلسلة · ${A.M.days} يوم زيارة · ${A.M.places} جهة · ${A.M.people} مستفيد</div>`:''}
+      <h3 class="cr-h3">التوزيع حسب ${gl} <small>(انقر أي صف لعرض فعالياته)</small></h3>
+      <div class="tbl-scroll"><table class="cr-tbl"><thead><tr><th>${gl}</th><th>البرامج</th><th>المنجزة</th><th>الأيام</th><th>المستفيدون</th>${B?'<th>مقارنة البرامج</th>':''}</tr></thead>
+        <tbody>${G.map((r,i)=>`<tr data-drill="grp:${i}" tabindex="0"><td>${escapeHtml(r.label||r.k)}</td><td><b>${r.n}</b></td><td>${r.done}</td><td>${r.days}</td><td>${r.people}</td>${B?`<td>${crDelta(r.n, (GB.get(r.k)||{n:0}).n)}</td>`:''}</tr>`).join('')
+          || `<tr><td colspan="6"><div class="empty-state">لا توجد فعاليات في هذه الفترة والنطاق</div></td></tr>`}</tbody></table></div>
+      <div id="cr_drill"></div>`;
+    $('cr_out').querySelectorAll('[data-drill]').forEach(el=>{ const go = ()=>drill(el.dataset.drill);
+      el.onclick = go; el.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } }; });
+  };
+  const drill = key=>{
+    const {A, G} = cur; let title = '', list = null, qrecs = null;
+    const [t, v] = key.split(':');
+    if(t==='grp'){ const r = G[Number(v)]; title = r.label||r.k; const ids = new Set(r.ids); list = A.list.filter(o=>ids.has(o.id)); }
+    else if(v==='done'){ title='المنجزة'; list = A.list.filter(o=>o.completionStatus==='تم'); }
+    else if(v==='musalla'){ title='المصلى المتنقل'; list = A.mus; }
+    else if(v==='quran'){ title='الأنشطة القرآنية'; qrecs = (state.quranActivities||[]).filter(x=>{ const s=x.dateFrom||(x.month+'-01'), e=x.dateTo||s; return e>=cur.F && s<=cur.T; }); }
+    else { title = (cur.kp.find(x=>x[0]===v)||[])[1] || 'البرامج'; list = A.list; }
+    const box2 = $('cr_drill');
+    box2.innerHTML = `<div class="cr-drill"><div class="cr-dh"><b>${icon('list',14)} التفاصيل: ${escapeHtml(title)}</b> <span class="helper">${list?list.length+' فعالية':qrecs.length+' سجل'}</span>
+      <button type="button" class="icon-btn" id="cr_dx" aria-label="إغلاق التفاصيل">${icon('x',14)}</button></div>
+      <div class="tbl-scroll"><table class="cr-tbl">${list ? `<thead><tr><th>رقم</th><th>الفعالية</th><th>التاريخ</th><th>الجهة</th><th>المقدّم</th><th>المستفيدون</th><th>الإنجاز</th></tr></thead><tbody>${
+        list.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(o=>`<tr data-oid="${o.id}" tabindex="0" title="فتح الطلب"><td>${o.serial||''}</td><td>${escapeHtml(o.title||'')}</td><td>${fmtDate(o.date)}${orderEnd(o)!==o.date?' — '+fmtDate(orderEnd(o)):''}</td>
+          <td>${escapeHtml((state.schools.find(x=>x.id===o.schoolId)||{}).name||'')}</td><td>${escapeHtml(trainerNames(o)||'')}</td><td>${Number(o.participantsCount)||0}</td><td>${escapeHtml(o.completionStatus||'—')}</td></tr>`).join('')}</tbody>`
+        : `<thead><tr><th>البرنامج</th><th>الشهر</th><th>الطلاب</th><th>المعلمون</th><th>أيام التنفيذ</th><th>حفظ (صفحة)</th><th>مراجعة (صفحة)</th></tr></thead><tbody>${
+        qrecs.map(x=>`<tr><td>${escapeHtml(x.programName||'')}</td><td>${escapeHtml(x.month||'')}</td><td>${x.studentsCount||0}</td><td>${x.teachersCount||0}</td><td>${x.execDays||0}</td><td>${x.memPages||0}</td><td>${x.revPages||0}</td></tr>`).join('')}</tbody>`}</table></div></div>`;
+    box2.querySelector('#cr_dx').onclick = ()=>{ box2.innerHTML=''; };
+    box2.querySelectorAll('[data-oid]').forEach(tr=>{ const go=()=>{ openOrderDrawer(tr.dataset.oid); };
+      tr.onclick = go; tr.onkeydown = e=>{ if(e.key==='Enter') go(); }; });
+    box2.scrollIntoView({behavior:'smooth', block:'nearest'});
+  };
+  ['cr_from','cr_to','cr_scope','cr_group','cr_cmp','cr_q','cr_m'].forEach(id=>$(id).addEventListener('change', draw));
+  $('cr_print').onclick = ()=>{
+    const {A, B, G, kp, F, T, cf, ct} = cur; const gl = (CR_GROUPS.find(x=>x[0]===st.group)||[])[1];
+    const scopeL = {all:'الكل', season:'برامج الموسم الدراسي', general:'البرامج العامة'}[st.scope];
+    const rows = G.map(r=>[escapeHtml(r.label||r.k), r.n, r.done, r.days, r.people].concat(B?[String((GB=>GB?GB.n:0)(crGroup(B.list, st.group).find(x=>x.k===r.k)))]:[]));
+    if(st.quran && A.Q.records) rows.push([`<b>الأنشطة القرآنية</b> — ${A.Q.students} طالب · ${A.Q.teachers} معلم (العدد الأكبر)`, A.Q.programs.length, '', A.Q.execDays, A.Q.students].concat(B?['']:[]));
+    if(st.musalla && A.mus.length) rows.push([`<b>المصلى المتنقل</b> — ${A.M.series} سلسلة · ${A.M.places} جهة`, A.mus.length, '', A.M.days, A.M.people].concat(B?['']:[]));
+    doPrintDoc(buildReportDoc({
+      titleAr:'التقرير الشامل',
+      subtitle:`من ${fmtDate(F)} إلى ${fmtDate(T)} — النطاق: ${scopeL} — التوزيع حسب ${gl}${B?` — مقارنة مع ${fmtDate(cf)} – ${fmtDate(ct)}`:''}`,
+      kpis: kp.slice(0,6).map(([k,l,v])=>({v, l})),
+      headers:[gl,'البرامج','المنجزة','الأيام','المستفيدون'].concat(B?['البرامج (المقارنة)']:[]),
+      colWidths:['auto','22mm','22mm','22mm','26mm'].concat(B?['30mm']:[]), rows
+    }), true, 'A4');
+  };
+  $('cr_xl').onclick = ()=>{
+    const {A, G, F, T} = cur; const gl = (CR_GROUPS.find(x=>x[0]===st.group)||[])[1];
+    exportToExcel(`التقرير_الشامل_${F}_${T}.xlsx`, [gl,'البرامج','المنجزة','الأيام','المستفيدون'],
+      G.map(r=>[r.label||r.k, r.n, r.done, r.days, r.people]), `التقرير الشامل (${fmtDate(F)} — ${fmtDate(T)}) حسب ${gl}`);
+  };
+  $('cr_save').onclick = async ()=>{
+    read(); const name = prompt('اسم القالب (مثال: تقرير الموسم حسب المجال مع القرآن):'); if(!name || !name.trim()) return;
+    state.reportTemplates = (Array.isArray(state.reportTemplates)?state.reportTemplates:[]).concat([{id:uid(), name:name.trim(), scope:st.scope, group:st.group, cmp:st.cmp, quran:st.quran, musalla:st.musalla}]);
+    await saveState(); toast('حُفظ القالب'); drawComprehensive(box, $('cr_from').value, $('cr_to').value);
+  };
+  box.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{ const t = tpls.find(x=>x.id===b.dataset.tpl); if(!t) return;
+    window.__crOpt = {scope:t.scope, group:t.group, cmp:t.cmp, quran:t.quran, musalla:t.musalla}; drawComprehensive(box, $('cr_from').value, $('cr_to').value); });
+  box.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف هذا القالب؟')) return;
+    state.reportTemplates = tpls.filter(x=>x.id!==b.dataset.tdel); await saveState(); drawComprehensive(box, $('cr_from').value, $('cr_to').value); });
+  draw();
 }
