@@ -119,6 +119,11 @@ function render(){
     settings:['الإعدادات','القوائم والبيانات والأمان وسجل التعديلات'],
     quickSheet:['تعديل سريع','عدّل الفعاليات مباشرة في جدول واحد']};
   document.body.classList.toggle('page-neworder', currentPage==='newOrder');
+  /* إعادة رسم الصفحة نفسها (بعد حفظ أو مزامنة) تكون ثابتة بلا حركة دخول ولا عدّ للأرقام */
+  const __samePage = window.__lastRenderedPage === currentPage;
+  document.body.classList.toggle('rerender', __samePage);
+  window.__lastRenderedPage = currentPage;
+  document.body.dataset.page = currentPage;
   if(!(currentPage==='newOrder' || (currentPage==='order' && orderSubTab==='new'))) window.__wzLeft = true;
   const tm = titleMap[currentPage] || ['', ''];
   document.getElementById('pageTitle').textContent = tm[0];

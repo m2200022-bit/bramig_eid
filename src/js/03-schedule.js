@@ -1407,7 +1407,7 @@ function countUp(el, to, ms){
   to = Number(to) || 0;
   if(!el) return;
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduce || to === 0){ el.textContent = to; return; }
+  if(reduce || to === 0 || document.body.classList.contains('rerender')){ el.textContent = to; return; }
   const dur = ms || 650, t0 = performance.now();
   const step = now => {
     const k = Math.min(1, (now - t0) / dur);

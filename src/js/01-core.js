@@ -520,7 +520,8 @@ function __startLiveSync(){
       if(J.hasCfg) __baseCfgJson = JSON.stringify(__cfgPart(remote));
       if(stats.added || stats.updated){
         __mergeNotice(stats, 'live');
-        if(!__isUserTyping()) { try{ render(); }catch(e){} }
+        /* تحديث هادئ: نُبقي مكان المستخدم في الصفحة */
+        if(!__isUserTyping()) { const y = window.scrollY; try{ render(); }catch(e){} try{ window.scrollTo(0, y); }catch(e){} }
       }
     };
     const u1 = STATE_DOC().onSnapshot(snap=>{ __lsMain = snap.exists ? snap.data() : null; onAny(); }, err=>{ console.warn('live sync error', err); });

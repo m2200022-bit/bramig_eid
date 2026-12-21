@@ -4745,3 +4745,36 @@ table.ssn-tbl .btn{ min-height:30px; font-size:12px; padding:4px 10px; }
   background:#FFF4E2; border:1px solid #E8C48E; color:#6B4A16; font-size:13px; }
 .ssn-banner span{ flex:1; } .ssn-banner.soft{ background:#F7F1EA; border-color:#E6D6C4; color:#5A3A44; }
 .ssn-banner .btn{ min-height:30px; font-size:12px; }
+
+/* ══════════════════════════════════════════════════════════════════
+   علاج الاهتزاز والثقل (الشاشة فقط — لا يمسّ التقارير المطبوعة ولا ملفاتها)
+   ══════════════════════════════════════════════════════════════════ */
+@media screen{
+  /* 1) مكان ثابت لشريط التمرير: لا تتحرك الصفحة جانبيًا عند التنقل */
+  html{ scrollbar-gutter:stable; }
+  /* 2) حركة الدخول: ظهور ناعم بالشفافية فقط بلا انزلاق */
+  @keyframes fade-up{ from{opacity:0;} to{opacity:1;} }
+  .fade-up{ animation-duration:180ms !important; }
+  .delay-1,.delay-2,.delay-3,.delay-4{ animation-delay:0ms !important; }
+  /* إعادة رسم الصفحة نفسها (حفظ/مزامنة): بلا أي حركة */
+  body.rerender #content *, body.rerender #content{ animation:none !important; }
+  /* 3) الزجاج الخفيف: الضباب للشريط العلوي والنوافذ فقط؛ البطاقات بخلفية شبه بيضاء ثابتة
+        (صفحة التقارير مستثناة — تبقى كما هي) */
+  body:not(.dark):not([data-page="reports"]) #content .card, body:not(.dark):not([data-page="reports"]) #content .pk-card,
+  body:not(.dark):not([data-page="reports"]) #content .kpi, body:not(.dark):not([data-page="reports"]) #content .pk-kpi,
+  body:not(.dark):not([data-page="reports"]) #content .stat-card, body:not(.dark):not([data-page="reports"]) #content .sn-nav,
+  body:not(.dark):not([data-page="reports"]) #content .dcard, body:not(.dark):not([data-page="reports"]) #content .panel,
+  body:not(.dark):not([data-page="reports"]) #content .ops-col, body:not(.dark):not([data-page="reports"]) #content .stat-box,
+  body:not(.dark):not([data-page="reports"]) #content .mr-kpi, body:not(.dark):not([data-page="reports"]) #content .sch-card,
+  body:not(.dark):not([data-page="reports"]) #content .acc-card, body:not(.dark):not([data-page="reports"]) #content .wz-stepper,
+  body:not(.dark):not([data-page="reports"]) #content .ord-nav, body:not(.dark):not([data-page="reports"]) #content .rp-ch,
+  body:not(.dark):not([data-page="reports"]) #content .qa2-side, body:not(.dark):not([data-page="reports"]) #content .qa2-sec,
+  body:not(.dark):not([data-page="reports"]) #content .mr-trend, body:not(.dark):not([data-page="reports"]) #content .ops-tabsbox{
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+    background:linear-gradient(150deg,rgba(255,255,255,.93),rgba(255,255,255,.80)) !important; }
+  body:not(.dark):not([data-page="reports"]) #content .kpi, body:not(.dark):not([data-page="reports"]) #content .pk-kpi,
+  body:not(.dark):not([data-page="reports"]) #content .stat-box, body:not(.dark):not([data-page="reports"]) #content .mr-kpi{
+    background:linear-gradient(150deg,rgba(255,255,255,.95),rgba(255,255,255,.84)) !important; }
+  /* البطاقات الصغيرة داخل الألواح بلا ضباب أيضًا */
+  #content .ops-card, #content .rep-row{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+}
