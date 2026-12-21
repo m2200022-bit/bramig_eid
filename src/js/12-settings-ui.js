@@ -135,6 +135,8 @@ function setWrapPage(body, id, title){
     if(currentRole!=='admin') return _hub.apply(this, arguments);
     snRestore();
     if(settingsTab==='lists') settingsTab = 'schools';
+    if(settingsTab==='targets') settingsTab = 'seasons';
+    if(settingsTab==='danger') settingsTab = 'security';
     let grp = SET_GROUPS.find(g=>g.subs.some(x=>x[0]===settingsTab));
     if(!grp){ grp = SET_GROUPS[0]; settingsTab = grp.subs[0][0]; }
     const pending = (state.trainerRequests||[]).filter(r=>r.status==='pending').length;

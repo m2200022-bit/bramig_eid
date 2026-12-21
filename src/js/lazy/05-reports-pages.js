@@ -686,8 +686,8 @@ const REPORT_GROUPS = [
   { t:'حسب الشخص والمكان', icon:'users', items:[
     ['school','تقرير فعاليات حسب النوع','school','نوع الجهة والمرحلة الدراسية، ومكان التنفيذ الفعلي'] ]},
   { t:'حسب التصنيف', icon:'layers', items:[
-    ['bypath','حسب المسار / المجال','activity','قائمة الفعاليات مصنّفة'],
-    ['fieldSum','ملخّص مجال المبادرة','layers','إجماليات كل مجال'] ]},
+    ['fieldSum','ملخّص مجال المبادرة','layers','إجماليات كل مجال، والإحصائية الدورية، وقائمة الفعاليات حسب المسار / المجال'],
+    ['bypath','حسب المسار / المجال','activity','قائمة الفعاليات مصنّفة', false, true] ]},
   { t:'الإنجاز والمتابعة', icon:'checkCircle', items:[
     ['eval','النتائج والإنجازات','checkCircle','تقييمات وإنجاز الفعاليات'],
     ['adminReq','الطلبات الإدارية','clipboard','الطلبات المرتبطة بالفعاليات'],
@@ -803,7 +803,7 @@ function renderReportsPage(c){
         <nav class="rp5-list" id="rl_list" aria-label="قائمة التقارير">
           ${REPORT_GROUPS.map((g,gi)=>`<div class="rt-grp rp5-grp" data-grp="${gi}">
             <div class="rp5-gt">${escapeHtml(g.t)}</div>
-            ${g.items.map(t=>`<button type="button" class="rt-item rp5-it${window.__repCur===t[0]?' on':''}" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
+            ${g.items.filter(t=>!t[5]).map(t=>`<button type="button" class="rt-item rp5-it${window.__repCur===t[0]||(t[0]==='fieldSum'&&window.__repCur==='bypath')?' on':''}" data-rt="${t[0]}" title="${escapeHtml(t[3])}"
                 data-find="${escapeHtml((t[1]+' '+t[3]+' '+g.t).toLowerCase())}">
               <span class="rt-ic">${icon(t[2],16)}</span><span class="tx">${escapeHtml(t[1])}</span><small data-cnt="${t[0]}"></small>
             </button>`).join('')}
@@ -967,8 +967,8 @@ function renderReportsPage(c){
       }
       else if(type==='school'){ mode='school'; drawSchool(); setActive(); if(from) document.getElementById('rp_from2').value=from; if(to) document.getElementById('rp_to2').value=to; }
       else if(type==='venue'){ mode='venue'; drawVenues(); setActive(); if(from) document.getElementById('vn_from').value=from; if(to) document.getElementById('vn_to').value=to; document.getElementById('vn_go').click(); }
-      else if(type==='bypath'){ mode='bypath'; drawByPath(); setActive(); if(from) document.getElementById('bp_from').value=from; if(to) document.getElementById('bp_to').value=to; }
-      else if(type==='fieldSum'){ mode='fieldSum'; drawFieldSummary(); setActive(); if(from) document.getElementById('fs_from').value=from; if(to) document.getElementById('fs_to').value=to; document.getElementById('fs_go').click(); }
+      else if(type==='bypath'){ mode='bypath'; drawByPath(); fsSwitchWire(); setActive(); if(from) document.getElementById('bp_from').value=from; if(to) document.getElementById('bp_to').value=to; }
+      else if(type==='fieldSum'){ mode='fieldSum'; drawFieldSummary(); fsSwitchWire(); setActive(); if(from) document.getElementById('fs_from').value=from; if(to) document.getElementById('fs_to').value=to; document.getElementById('fs_go').click(); }
       else if(type==='quran'){ currentPage='quranActivities'; quranSubTab='report'; render(); }
       else if(type==='topPrograms'){ mode='topPrograms'; drawTopPrograms(); setActive(); if(from) document.getElementById('tp_from').value=from; if(to) document.getElementById('tp_to').value=to; document.getElementById('tp_go').click(); }
       else if(type==='stats'){ mode='stats'; renderStatsPage(document.getElementById('reportContent')); setActive(); }
@@ -1665,9 +1665,20 @@ function renderReportsPage(c){
       .forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('change', refresh); });
     refresh();
   }
+  /* «حسب المسار / المجال» مدمج في «ملخّص مجال المبادرة» — شريط تبديل بين العرضين (المحتوى كما هو) */
+  function fsSwitchHtml(cur){
+    return `<div class="fs-sw" role="tablist" aria-label="عرض ملخّص المجال">
+      <button type="button" role="tab" data-fsw="fieldSum" class="${cur==='fieldSum'?'on':''}" aria-selected="${cur==='fieldSum'}">${icon('layers',14)} ملخّص المجال والإحصائية</button>
+      <button type="button" role="tab" data-fsw="bypath" class="${cur==='bypath'?'on':''}" aria-selected="${cur==='bypath'}">${icon('activity',14)} قائمة الفعاليات حسب المسار / المجال</button></div>`;
+  }
+  function fsSwitchWire(){
+    document.querySelectorAll('[data-fsw]').forEach(b=>b.onclick=()=>{ if(b.classList.contains('on')) return;
+      const sel=document.getElementById('rl_type'); if(sel){ sel.value=b.dataset.fsw; sel.onchange(); } });
+    setTimeout(()=>document.querySelectorAll('.rp5-it').forEach(x=>x.classList.toggle('on', x.dataset.rt==='fieldSum')), 0);
+  }
   function drawFieldSummary(){
     const box=document.getElementById('reportContent');
-    box.innerHTML = `<div class="card">
+    box.innerHTML = `${fsSwitchHtml('fieldSum')}<div class="card">
       <h2>تقرير مجال المبادرة</h2>
       <div class="rp-dates" style="margin-bottom:12px;">
         <div class="rp-date"><label>من تاريخ</label><input id="fs_from" type="date" lang="en-GB"></div>
@@ -1779,25 +1790,39 @@ function renderReportsPage(c){
       const schoolsN = new Set(sch.filter(isSchoolEntity).map(x=>x.id)).size;
       const sups = new Set(list.map(o=>o.supervisorId).filter(Boolean));
       const trs = new Set(list.flatMap(o=>o.trainerIds||[]));
-      const counts = {}; const unk = [];
-      items.forEach(it=>counts[it.id]=0);
-      list.forEach(o=>{ const it = statClassify(o, items); if(it) counts[it.id]++; else unk.push(o); });
+      const counts = {}, byItem = {}; const unk = [];
+      items.forEach(it=>{ counts[it.id]=0; byItem[it.id]=[]; });
+      list.forEach(o=>{ const it = statClassify(o, items); if(it){ counts[it.id]++; byItem[it.id].push(o); } else unk.push(o); });
+      /* الأنشطة القرآنية: الطلاب والمعلمون بالعدد الأكبر لكل برنامج (لا مجموع الأشهر) */
+      const Q = quranAgg(from, to);
+      const stu = list.reduce((a,o)=>a+(Number(o.participantsCount)||0),0);
       const rows = [
-        {name:'الطلاب', v:list.reduce((a,o)=>a+(Number(o.participantsCount)||0),0), hint:'مجموع أعداد المستهدفين'},
-        {name:'المدارس', v:schoolsN, hint:'المدارس المختلفة التي نُفِّذت فيها برامج'},
-        {name:'المشرفين والمدربين', v:sups.size+trs.size, hint:`${sups.size} مشرف · ${trs.size} مقدّم`},
-      ].concat(items.map(it=>({name:it.name, v:it.manual?'':counts[it.id], manual:!!it.manual,
-         hint: it.manual?'إدخال يدوي':'عدد البرامج'})));
-      return {rows, unk, total:list.length, from, to};
+        {name:'الطلاب', v:stu + Q.students, hint:`مستهدفو البرامج ${stu}${Q.students?` + طلاب الحلقات القرآنية ${Q.students}`:''}`},
+      ];
+      if(Q.students) rows.push({sub:true, name:`منهم طلاب الحلقات القرآنية (${Q.programs.join('، ')}) — العدد الأكبر لا المجموع`, v:Q.students});
+      rows.push({name:'المدارس', v:schoolsN, hint:'المدارس المختلفة التي نُفِّذت فيها برامج'});
+      rows.push({name:'المشرفين والمدربين', v:sups.size+trs.size+Q.teachers, hint:`${sups.size} مشرف · ${trs.size} مقدّم${Q.teachers?` · ${Q.teachers} معلم قرآن`:''}`});
+      if(Q.teachers) rows.push({sub:true, name:'منهم معلمو الحلقات القرآنية — العدد الأكبر لا المجموع', v:Q.teachers});
+      items.forEach(it=>{
+        const isQ = it.id==='st13';
+        rows.push({name:it.name, v:it.manual?'':counts[it.id] + (isQ?Q.programs.length:0), manual:!!it.manual, hint: it.manual?'إدخال يدوي':'عدد البرامج'});
+        if(isQ && Q.records) rows.push({sub:true, name:`منها الحلقات القرآنية: ${Q.programs.length} برنامج · ${Q.execDays} يوم تنفيذ · حفظ ${Q.memPages} صفحة · مراجعة ${Q.revPages} صفحة`, v:''});
+        if(it.id==='st10' && byItem[it.id].length){ const M = musallaAgg(byItem[it.id]);
+          rows.push({sub:true, name:`تفاصيل المصلى المتنقل: ${M.series} سلسلة · ${M.days} يوم زيارة · ${M.places} جهة · ${M.people} مستفيد`, v:''}); }
+      });
+      return {rows, unk, total:list.length, from, to, Q};
     }
     function drawStats(){
       const box=document.getElementById('st_result'); if(!box) return;
       const {rows, unk, total, from, to} = statRows();
       document.getElementById('st_period').textContent = `(${from?fmtDate(from):'—'} — ${to?fmtDate(to):'—'})`;
+      let n = 0;
       box.innerHTML = `<div class="tbl-scroll"><table class="st-tbl">
         <thead><tr><th style="width:44px;">م</th><th>البيان</th><th style="width:120px;">العدد</th></tr></thead>
-        <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td title="${escapeHtml(r.hint)}">${escapeHtml(r.name)}</td>
-          <td><input class="st-v" type="number" min="0" inputmode="numeric" value="${r.v}" aria-label="عدد ${escapeHtml(r.name)}" ${r.manual?'placeholder="أدخل"':''}></td></tr>`).join('')}</tbody>
+        <tbody>${rows.map((r,i)=> r.sub
+          ? `<tr class="st-sub"><td></td><td>${escapeHtml(r.name)}</td><td>${r.v===''?'':`<b>${r.v}</b>`}</td></tr>`
+          : `<tr><td>${++n}</td><td title="${escapeHtml(r.hint||'')}">${escapeHtml(r.name)}</td>
+          <td><input class="st-v" data-i="${i}" type="number" min="0" inputmode="numeric" value="${r.v}" aria-label="عدد ${escapeHtml(r.name)}" ${r.manual?'placeholder="أدخل"':''}></td></tr>`).join('')}</tbody>
         <tfoot><tr><td></td><td>إجمالي البرامج المقدَّمة خلال الفترة</td><td><b>${total}</b></td></tr></tfoot>
       </table></div>
       ${unk.length?`<details class="st-unk"><summary>${icon('alert',13)} ${unk.length} برنامج لم يُطابق أي بند — لم يُحتسب في البنود (4–15)</summary>
@@ -1806,25 +1831,28 @@ function renderReportsPage(c){
     }
     function statCurrent(){
       const r = statRows();
-      const vals = [...document.querySelectorAll('#st_result .st-v')].map(i=>i.value);
-      r.rows.forEach((x,i)=>{ if(vals[i]!=null) x.v = vals[i]; });
+      document.querySelectorAll('#st_result .st-v').forEach(inp=>{ const x = r.rows[Number(inp.dataset.i)]; if(x) x.v = inp.value; });
       return r;
     }
+    const statNumbered = rows => { let n=0; return rows.map(r=>({...r, no: r.sub ? '' : String(++n)})); };
     document.getElementById('st_print').onclick=()=>{
       const {rows,total,from,to}=statCurrent();
+      const R = statNumbered(rows);
+      const main = R.filter(r=>!r.sub);
       doPrintDoc(buildReportDoc({
         titleAr:'الإحصائية الدورية للبرامج المقدَّمة',
         subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
-        kpis:[{v:total,l:'📋 البرامج المقدَّمة'},{v:rows[0].v||0,l:'👥 الطلاب'},{v:rows[1].v||0,l:'🏫 المدارس'}],
+        kpis:[{v:total,l:'📋 البرامج المقدَّمة'},{v:main[0].v||0,l:'👥 الطلاب'},{v:main[1].v||0,l:'🏫 المدارس'}],
         headers:['م','البيان','العدد'], colWidths:['14mm','auto','34mm'],
-        rows: rows.map((r,i)=>[String(i+1), escapeHtml(r.name), escapeHtml(String(r.v===''?'—':r.v))])
+        rows: R.map(r=> r.sub ? ['', `<span style="font-size:.9em;color:#6B5B60;padding-inline-start:12px;">↳ ${escapeHtml(r.name)}</span>`, r.v===''?'':escapeHtml(String(r.v))]
+                               : [r.no, escapeHtml(r.name), escapeHtml(String(r.v===''?'—':r.v))])
               .concat([['', '<b>إجمالي البرامج المقدَّمة خلال الفترة</b>', `<b>${total}</b>`]])
       }), true, 'A4');
     };
     document.getElementById('st_excel').onclick=()=>{
       const {rows,total,from,to}=statCurrent();
       exportToExcel('الإحصائية_الدورية.xlsx', ['م','البيان','العدد'],
-        rows.map((r,i)=>[i+1, r.name, r.v===''?'':Number(r.v)]).concat([['','إجمالي البرامج المقدَّمة خلال الفترة',total]]),
+        statNumbered(rows).map(r=>[r.no, r.sub?'  ↳ '+r.name:r.name, r.v===''?'':Number(r.v)]).concat([['','إجمالي البرامج المقدَّمة خلال الفترة',total]]),
         `الإحصائية الدورية للبرامج المقدَّمة (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
     };
     const stCfg=document.getElementById('st_cfg'); if(stCfg) stCfg.onclick=()=>openStatCfg(drawStats);
@@ -1858,7 +1886,7 @@ function renderReportsPage(c){
 
   function drawByPath(){
     const box=document.getElementById('reportContent');
-    box.innerHTML = `<div class="card"><h2>تقرير حسب مسار / مجال المبادرة</h2>
+    box.innerHTML = `${fsSwitchHtml('bypath')}<div class="card"><h2>تقرير حسب مسار / مجال المبادرة</h2>
       <div class="grid">
         <div class="field"><label>من تاريخ</label><input id="bp_from" type="date" lang="en-GB" value="${acadYearRange(acadYearOf(todayStr())).start}"></div>
         <div class="field"><label>إلى تاريخ</label><input id="bp_to" type="date" lang="en-GB" value="${acadYearRange(acadYearOf(todayStr())).end}"></div>

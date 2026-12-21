@@ -215,8 +215,8 @@ const SET_GROUPS = [
   {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['users','المستخدمون وحسابات الدخول','shield']]},
   {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
   {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
-  {id:'plan', l:'التخطيط', ic:'flag', subs:[['seasons','المواسم الدراسية','calendar'],['targets','المستهدفات السنوية','flag'],['occasions','تقويم المناسبات','calendar']]},
-  {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان','shield'],['danger','العمليات الحساسة','alert']]},
+  {id:'plan', l:'التخطيط', ic:'flag', subs:[['seasons','المواسم الدراسية والمستهدفات','calendar'],['occasions','تقويم المناسبات','calendar']]},
+  {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان والعمليات الحساسة','shield']]},
 ];
 /* الأقسام المأخوذة من صفحة «القوائم والبيانات» — تُعرف ببداية عنوان البطاقة */
 const SET_CARD = { schools:'المدارس والمشرفون', trainers:'مقدمو الفعاليات', users:'المستخدمون وحسابات الدخول', fields:'مجالات المبادرة',
@@ -257,6 +257,18 @@ function renderSettingsHub(c){
   f.onkeydown = e=>{ if(e.key==='Enter'){ const b=Array.from(c.querySelectorAll('.set-it')).find(x=>x.style.display!=='none'); if(b) b.click(); } };
 }
 function setRenderSub(body, id){
+  /* أقسام مدمجة: المستهدفات داخل المواسم، والعمليات الحساسة داخل الأمان */
+  if(id==='targets') id = 'seasons';
+  if(id==='danger') id = 'security';
+  if(id==='seasons' && !body.__merged){
+    const a = document.createElement('div'), b = document.createElement('div'); body.innerHTML=''; body.append(a, b);
+    renderSeasonsTab(a); b.__merged = true; renderTargetsEditor(b); return;
+  }
+  if(id==='security' && !body.__merged){
+    const a = document.createElement('div'), b = document.createElement('div'); body.innerHTML=''; body.append(a, b);
+    renderSecurityTab(a); b.__merged = true; setRenderSub(b, '__danger'); return;
+  }
+  if(id==='__danger') id = 'danger';
   if(id==='approvals') return renderApprovalsPage(body);
   if(id==='portal') return renderTrainerPortalPage(body);
   if(id==='audit'){ body.innerHTML = auditCardHtml(); return; }
@@ -286,7 +298,7 @@ function setRenderSub(body, id){
       if(/استيراد نسخة|dm_restoreFile|أرشفة سنة|openArchiveModal|حذف المكرر|dm_dedupe/.test(t)) b.style.display='none';
     });
     const n = document.createElement('div'); n.className = 'helper'; n.style.marginTop = '8px';
-    n.innerHTML = `الاسترجاع والأرشفة وحذف المكرر في قسم <a href="#" onclick="settingsTab='danger';render();return false;">العمليات الحساسة</a>.`;
+    n.innerHTML = `الاسترجاع والأرشفة وحذف المكرر في قسم <a href="#" onclick="settingsTab='security';render();return false;">الأمان والعمليات الحساسة</a>.`;
     dataCard.appendChild(n);
   }
   const want = SET_CARD[id];

@@ -1557,7 +1557,9 @@ function renderHome(c){
         <div class="dash-hero-acts">
           <button class="btn btn-primary" id="dhNew">${icon('filePlus',16)} إنشاء طلب جديد</button>
           <button class="btn btn-outline" id="dhOps" style="background:rgba(255,255,255,.10);color:#fff;border-color:rgba(255,255,255,.28);">
-            ${icon('activity',16)} مركز التشغيل</button>
+            ${icon('activity',16)} مراحل المبادرات</button>
+          <button class="btn btn-outline" id="dhDaily" style="background:rgba(255,255,255,.10);color:#fff;border-color:rgba(255,255,255,.28);">
+            ${icon('clipboard',16)} الإداريات اليومية</button>
         </div>
       </div>
     </section>
@@ -1653,7 +1655,9 @@ function renderHome(c){
   const nb = document.getElementById('dhNew');
   if(nb) nb.onclick = ()=>go(()=>{ currentPage='newOrder'; editingOrderId=null; });
   const ob = document.getElementById('dhOps');
-  if(ob) ob.onclick = ()=>go(()=>{ currentPage='operations'; });
+  if(ob) ob.onclick = ()=>{ const t=document.getElementById('homeOps'); if(t) t.scrollIntoView({behavior:'smooth', block:'start'}); };
+  const db = document.getElementById('dhDaily');
+  if(db) db.onclick = ()=>go(()=>{ currentPage='order'; orderSubTab='adminDaily'; });
   const wb = document.getElementById('dhWeek');
   if(wb) wb.onclick = ()=>go(()=>{ currentPage='schedule'; });
   const ab = document.getElementById('dhAll');
@@ -2181,3 +2185,12 @@ function ordersTableHtmlPrint(list){
   }).join('')}</tbody></table>`;
 }
 
+
+/* مركز التشغيل مدمج في الرئيسية: جدول المراحل ولوحات المتابعة تحت لوحة الرئيسية */
+function appendHomeOps(c){
+  const dash = c.querySelector('.dash'); if(!dash) return;
+  const box = document.createElement('div');
+  box.id = 'homeOps'; box.className = 'ops-embed';
+  dash.insertAdjacentElement('afterend', box);
+  try{ renderOperationsCenter(box); }catch(e){ console.warn('home ops', e); box.remove(); }
+}

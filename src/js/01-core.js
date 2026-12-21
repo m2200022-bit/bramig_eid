@@ -839,11 +839,10 @@ const PAGES = [
   {id:'ordersList', label:'الطلبات', icon:'clipboard', roles:['admin','user']},
   {id:'order', label:'طلبات الفعاليات والمبادرات', icon:'clipboard', roles:['admin','user'], hidden:true},
   {id:'distributions', label:'الطلبات والتوزيعات والإداريات', icon:'layers', roles:['admin','user'], hidden:true},
-  {id:'operations', label:'مركز التشغيل', icon:'activity', roles:['admin','user']},
+  {id:'operations', label:'مركز التشغيل', icon:'activity', roles:['admin','user'], hidden:true},
   {id:'schedule', label:'جدول المقدّمين', icon:'calendar', roles:['admin','user']},
   {id:'reports', label:'التقارير', icon:'barChart', roles:['admin','user']},
   {id:'quranActivities', label:'الأنشطة القرآنية', icon:'bookOpen', roles:['admin','user']},
-  {id:'tasks', label:'المهام', icon:'checkCircle', roles:['admin','user'], hidden:true},
   {id:'trainerPortal', label:'بوابة مقدم الفعالية', icon:'users', roles:['admin','user','trainer'], navRoles:['trainer']},
   {id:'approvals', label:'الموافقات', icon:'checkCircle', roles:['admin'], hidden:true},
   {id:'settings', label:'الإعدادات', icon:'settings', roles:['admin','user']},
@@ -1214,7 +1213,7 @@ function setSubTab(page, key){
 /* مجموعات القائمة الجانبية — مصدر واحد تستعمله القائمة ومسار التنقّل */
 const NAV_GROUPS_DEF = [
   { t:'', ids:['home','trainerPortal'] },
-  { t:'الفعاليات', ids:['ordersList','newOrder','order','quickSheet','operations','schedule','distributions','tasks'] },
+  { t:'الفعاليات', ids:['ordersList','newOrder','order','quickSheet','operations','schedule','distributions'] },
   { t:'التقارير', ids:['reports','quranActivities'] },
   { t:'النظام', ids:['settings','approvals'] },
 ];

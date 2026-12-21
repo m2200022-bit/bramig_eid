@@ -99,6 +99,10 @@ function render(){
     else if(currentPage==='trainerPortal'){ currentPage='settings'; settingsTab='portal'; }
   }
   if(currentPage==='reports' && reportsSubTab==='sheet'){ currentPage='quickSheet'; reportsSubTab='rep'; }
+  /* مركز التشغيل صار جزءًا من الرئيسية */
+  if(currentPage==='operations'){ currentPage='home'; window.__scrollOps = true; }
+  /* صفحة المهام حُذفت */
+  if(currentPage==='tasks') currentPage='home';
   renderNav();
   const titleMap={home:['الصفحة الرئيسية','نظرة عامة على البرنامج'],
     newOrder:['طلب فعالية','إنشاء أمر تكليف جديد'],
@@ -134,7 +138,8 @@ function render(){
   renderRefreshBtn();
   const c = document.getElementById('content'); c.innerHTML='';
   c.classList.remove('big-inputs');   // تُضاف فقط للصفحات التي تحتاجها
-  if(currentPage==='home'){ renderHome(c); appendHomeTargets(c); try{ appendHomeOccasions(c); }catch(e){ console.warn(e); } }
+  if(currentPage==='home'){ renderHome(c); try{ appendHomeOps(c); }catch(e){ console.warn(e); } appendHomeTargets(c); try{ appendHomeOccasions(c); }catch(e){ console.warn(e); }
+    if(window.__scrollOps){ window.__scrollOps=false; setTimeout(()=>{ const t=document.getElementById('homeOps'); if(t) t.scrollIntoView({block:'start'}); }, 60); } }
   else if(currentPage==='newOrder'){ orderSubTab='new'; renderOrderPage(c); }
   else if(currentPage==='ordersList'){ orderSubTab='list'; renderOrderPage(c); }
   else if(currentPage==='order') renderOrderPage(c);
@@ -148,7 +153,6 @@ function render(){
   else if(currentPage==='adminRequestsReport') renderAdminRequestsReportPage(c);
   else if(currentPage==='quranActivities') renderQuranActivitiesPage(c);
   else if(currentPage==='stats') renderStatsPage(c);
-  else if(currentPage==='tasks') renderTasksPage(c);
   else if(currentPage==='trainerPortal') renderTrainerPortalPage(c);
   else if(currentPage==='results') renderResultsPage(c);
   else if(currentPage==='distributions') renderDistributionsPage(c);

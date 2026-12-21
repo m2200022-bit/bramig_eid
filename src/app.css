@@ -4778,3 +4778,18 @@ table.ssn-tbl .btn{ min-height:30px; font-size:12px; padding:4px 10px; }
   /* البطاقات الصغيرة داخل الألواح بلا ضباب أيضًا */
   #content .ops-card, #content .rep-row{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
 }
+/* ══ مركز التشغيل داخل الرئيسية ══ */
+@media screen{
+  .ops-embed{ margin-top:16px; scroll-margin-top:90px; }
+  .ops-embed .ops-hero, .ops-embed .ops-kps{ display:none !important; }
+  .ops-embed::before{ content:"مراحل المبادرات"; display:block; font-weight:800; font-size:15px; color:#7D2037; margin:0 4px 8px; }
+}
+/* شريط التبديل داخل «ملخّص مجال المبادرة» */
+.fs-sw{ display:flex; gap:4px; padding:4px; background:#F4ECE6; border-radius:14px; margin-bottom:12px; }
+.fs-sw button{ all:unset; cursor:pointer; flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-weight:800; font-size:13px; color:#5A3A44; }
+.fs-sw button svg{ width:14px; height:14px; }
+.fs-sw button:hover{ background:rgba(255,255,255,.7); }
+.fs-sw button.on{ background:linear-gradient(160deg,#94304C,#6C1A2F); color:#fff; }
+.fs-sw button:focus-visible{ outline:2px solid #C9A46A; outline-offset:2px; }
+@media print{ .fs-sw{ display:none; } }
+table.st-tbl tr.st-sub td{ background:#fff !important; font-size:12px; color:#6B5B60; font-weight:500 !important; padding:3px 8px 3px 8px; } table.st-tbl tr.st-sub td:nth-child(2){ padding-inline-start:26px; } table.st-tbl tr.st-sub td:nth-child(2)::before{ content:"↳ "; color:#C9A46A; }

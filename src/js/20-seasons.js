@@ -153,10 +153,18 @@ function seasonPrintReport(s){
   sec('حسب مجال المبادرة'); D.byField.forEach(r=>rows.push([escapeHtml(r.name), r.n, r.d]));
   sec('حسب الجهة (أعلى 25)'); D.byPlace.slice(0,25).forEach(r=>rows.push([escapeHtml(r.name), r.n, r.d]));
   if(statRows.length){ sec('الإحصائية حسب البنود'); statRows.forEach(r=>rows.push([escapeHtml(r[0]), r[1], ''])); }
+  const Q = quranAgg(s.from, s.to);
+  if(Q.records){ sec('الأنشطة القرآنية (روح والرحيق) — الطلاب والمعلمون بالعدد الأكبر');
+    rows.push(['البرامج: '+escapeHtml(Q.programs.join('، ')), Q.programs.length, '']);
+    rows.push(['الطلاب', Q.students, '']); rows.push(['المعلمون', Q.teachers, '']);
+    rows.push(['أيام التنفيذ', Q.execDays, '']); rows.push(['صفحات الحفظ', Q.memPages, '']); rows.push(['صفحات المراجعة', Q.revPages, '']); }
+  const mus = items.length ? D.live.filter(o=>{ const it=statClassify(o, items); return it && it.id==='st10'; }) : [];
+  if(mus.length){ const M = musallaAgg(mus); sec('المصلى المتنقل');
+    rows.push(['السلاسل', M.series, '']); rows.push(['أيام الزيارة', M.days, '']); rows.push(['الجهات', M.places, '']); rows.push(['المستفيدون', M.people, '']); }
   doPrintDoc(buildReportDoc({
     titleAr:`التقرير الختامي للموسم الدراسي ${s.name}`,
     subtitle:`من ${fmtDate(s.from)} إلى ${fmtDate(s.to)}${s.status==='closed'?' — موسم مغلق':''}`,
-    kpis:[{v:D.live.length,l:'📋 البرامج'},{v:D.done.length,l:'✅ المنجزة'},{v:D.days,l:'📅 أيام النشاط'},{v:D.people,l:'👥 المستفيدون'},{v:D.cancelled,l:'⛔ الملغاة'}],
+    kpis:[{v:D.live.length,l:'📋 البرامج'},{v:D.done.length,l:'✅ المنجزة'},{v:D.days,l:'📅 أيام النشاط'},{v:D.people,l:'👥 المستفيدون'},{v:quranAgg(s.from,s.to).students,l:'📖 طلاب الحلقات'},{v:D.cancelled,l:'⛔ الملغاة'}],
     headers:['البيان','عدد البرامج','المنجزة'], colWidths:['auto','32mm','32mm'], rows
   }), true, 'A4');
 }
@@ -226,4 +234,32 @@ function seasonHomeBanner(){
   if(!seasonsList().length) return `<div class="ssn-banner soft">${icon('calendar',15)} <span>لم يُعرَّف موسم دراسي بعد — عرّف الموسم الحالي من تقويم الوزارة.</span>
     <button class="btn btn-outline" onclick="settingsTab='seasons';currentPage='settings';render();">تعريف الموسم</button></div>`;
   return '';
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   قاعدة موحّدة لأرقام الأنشطة القرآنية في كل التقارير:
+   الطلاب والمعلمون = العدد الأكبر لكل برنامج خلال الفترة (لا مجموع الأشهر)،
+   ثم تُجمع البرامج (روح + الرحيق). الصفحات والأجزاء وأيام التنفيذ تُجمع.
+   ══════════════════════════════════════════════════════════════════ */
+function quranAgg(from, to){
+  const recs = (state.quranActivities||[]).filter(x=>{
+    const s = x.dateFrom || (x.month ? x.month+'-01' : ''), e = x.dateTo || (x.month ? x.month+'-28' : s);
+    if(!s) return false;
+    return (!from || e >= from) && (!to || s <= to);
+  });
+  const by = {};
+  recs.forEach(x=>{ const p = x.programName||'—'; const b = by[p] = by[p] || {students:0, teachers:0};
+    b.students = Math.max(b.students, Number(x.studentsCount)||0); b.teachers = Math.max(b.teachers, Number(x.teachersCount)||0); });
+  const sum = k => recs.reduce((a,x)=>a+(Number(x[k])||0),0);
+  return { records:recs.length, programs:Object.keys(by),
+    students:Object.values(by).reduce((a,b)=>a+b.students,0), teachers:Object.values(by).reduce((a,b)=>a+b.teachers,0),
+    memPages:sum('memPages'), memParts:sum('memParts'), revPages:sum('revPages'), revParts:sum('revParts'), execDays:sum('execDays') };
+}
+/* المصلى المتنقل يُعرض بسلاسله لا بأوامره */
+function musallaAgg(list){
+  const live = list.filter(isLiveOrder);
+  return { series:new Set(live.map(o=>o.seriesId||o.id)).size,
+    days:live.reduce((a,o)=>a+daysCount(o.date, orderEnd(o)),0),
+    places:new Set(live.map(o=>o.schoolId).filter(Boolean)).size,
+    people:live.reduce((a,o)=>a+(Number(o.participantsCount)||0),0) };
 }
