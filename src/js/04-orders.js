@@ -780,6 +780,7 @@ function renderOrderForm(sub){
             <input id="f_date" type="date" lang="en-GB" required style="width:100%;" value="${editing?editing.date:''}">
             <span id="dateStatusDot" style="display:none;width:9px;height:9px;border-radius:50%;flex:none;"></span>
           </div>
+          <div id="f_seasonScope" class="ssn-scope">${typeof seasonScopeHtml==='function'?seasonScopeHtml(editing?editing.date:''):''}</div>
         </td>
         <td style="width:16%;" id="f_dateToCell" ${editing&&editing.date?'':'hidden'}>
           <label>${icon('calendar',13)} تاريخ الانتهاء</label>
@@ -1603,6 +1604,8 @@ function renderOrderForm(sub){
         + sim.slice(0,5).map(o=>`• أمر ${o.serial} — ${o.title} (${fmtDateRaw(o.date)})`).join('\n')
         + '\n\nهل هذا طلب جديد فعلًا وليس تكرارًا؟')) return;
     }
+    /* المواسم الدراسية: الموسم المغلق مقفل، والمدارس خارج الموسم للمدير فقط بعد تنبيه */
+    if(typeof seasonGate==='function' && !seasonGate({date, dateTo, schoolId, editing})) return;
     /* فعالية أسبوعية متكررة: نعرض المواعيد كلها للمراجعة ثم ننشئ أمر تكليف لكل موعد */
     const repEl = document.getElementById('f_repeat');
     if(!editing && repEl && repEl.checked){
@@ -1622,11 +1625,16 @@ function renderOrderForm(sub){
       return;
     }
     // التحقق من التقويم المدرسي قبل الحفظ
-    const acNotes = checkAcademicDate(date, dateTo);
+    /* إجازات واختبارات التقويم المدرسي تخص المدارس: غير المدير ممنوع، والمدير بتنبيه وموافقة.
+       البرامج في النوادي والمراكز والأماكن العامة لا تُمنع بالتقويم المدرسي. */
+    const _schE = state.schools.find(x=>x.id===schoolId);
+    const _isSchool = !!(_schE && isSchoolEntity(_schE));
+    const acNotes = _isSchool ? checkAcademicDate(date, dateTo) : [];
     const blockers = acNotes.filter(x=>x.level==='block');
     if(blockers.length){
-      const ok = confirm('⛔ تعارض مع التقويم المدرسي:\n\n' + blockers.map(x=>'• '+x.msg).join('\n\n')
-        + '\n\nهل تريد المتابعة على أي حال؟');
+      if(currentRole!=='admin'){ alert('⛔ لا يمكن إضافة فعالية لمدرسة في هذا التاريخ:\n\n' + blockers.map(x=>'• '+x.msg).join('\n\n') + '\n\nالإضافة في الإجازات والاختبارات للمدير فقط.'); return; }
+      const ok = confirm('⛔ تنبيه للمدير — تعارض مع التقويم المدرسي:\n\n' + blockers.map(x=>'• '+x.msg).join('\n\n')
+        + '\n\nهل توافق على الإضافة رغم ذلك؟');
       if(!ok) return;
     } else {
       const warns = acNotes.filter(x=>x.level==='warn');
@@ -1770,6 +1778,9 @@ function renderOrderForm(sub){
       if(sum>0){ cnt.value = sum; cnt.dispatchEvent(new Event('input')); cnt.dispatchEvent(new Event('change')); }
     }); });
   })();
+  /* شريط نطاق الموسم تحت تاريخ المبادرة */
+  (function(){ const dEl=document.getElementById('f_date'), box=document.getElementById('f_seasonScope'); if(!dEl||!box||typeof seasonScopeHtml!=='function') return;
+    dEl.addEventListener('change', ()=>{ box.innerHTML = seasonScopeHtml(dEl.value); }); })();
   /* خيار التكرار الأسبوعي */
   (function(){
     const rp = document.getElementById('f_repeat'); if(!rp) return;
@@ -2581,6 +2592,7 @@ function openEvaluationModal(orderId){
   document.getElementById('ev_status').onchange=(e)=>{ document.getElementById('ev_reasonWrap').style.display = e.target.value==='لم يتم' ? 'flex':'none'; };
   document.getElementById('ev_cancel').onclick=()=>overlay.classList.remove('open');
   document.getElementById('ev_save').onclick=async ()=>{
+    if(typeof seasonGuard==='function' && !seasonGuard(o)) return;
     o.completionStatus = document.getElementById('ev_status').value;
     o.notDoneReason = document.getElementById('ev_reason').value;
     o.supervisorRating = Number(document.getElementById('ev_sup_val').value)||0;

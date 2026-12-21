@@ -4724,3 +4724,24 @@ table.st-tbl tfoot td{ background:#F4ECE6; font-weight:800; padding:9px 8px; bor
 .rep-day input:checked + span{ background:linear-gradient(160deg,#94304C,#6C1A2F); color:#fff; border-color:#6C1A2F; }
 .rep-day input:focus-visible + span{ outline:2px solid #C9A46A; outline-offset:2px; }
 .rep-days-h{ flex:1 1 100%; font-size:11px; color:var(--muted-text,#8B7B80); }
+/* ══ المواسم الدراسية ══ */
+.ssn-scope{ margin-top:5px; min-height:0; }
+.ssn-chip{ display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px; }
+.ssn-chip svg{ width:12px; height:12px; }
+.ssn-chip.in{ background:#E3F2E8; color:#2F6E46; } .ssn-chip.gen{ background:#F4EEDF; color:#7A5A22; } .ssn-chip.closed{ background:#FBE4E4; color:#A33; }
+table.ssn-tbl{ width:100%; } table.ssn-tbl td.ssn-acts{ display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+table.ssn-tbl .btn{ min-height:30px; font-size:12px; padding:4px 10px; }
+.ssn-st{ font-size:11.5px; font-weight:800; border-radius:999px; padding:2px 10px; }
+.ssn-st.open{ background:#E3F2E8; color:#2F6E46; } .ssn-st.closed{ background:#EEE; color:#555; } .ssn-st.due{ background:#FBEBDA; color:#9A5A1C; }
+.ssn-add{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+.ssn-add select{ width:auto; min-width:120px; }
+.ssn-log{ margin-top:12px; font-size:12px; }
+.ssn-steps{ list-style:none; padding:0; margin:10px 0; display:flex; flex-direction:column; gap:8px; }
+.ssn-steps li{ border:1px solid #EADFD5; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; align-items:flex-start; background:#fff; }
+.ssn-steps li.warn{ border-color:#E8C48E; background:#FFF8EC; } .ssn-steps li.ok{ border-color:#BFE0C9; }
+.ssn-steps li span{ font-size:12.5px; color:#5A4A50; } .ssn-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+.ssn-steps details ul{ margin:6px 0 0; padding-inline-start:18px; max-height:160px; overflow:auto; font-size:12px; }
+.ssn-banner{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; margin-bottom:12px; border-radius:14px;
+  background:#FFF4E2; border:1px solid #E8C48E; color:#6B4A16; font-size:13px; }
+.ssn-banner span{ flex:1; } .ssn-banner.soft{ background:#F7F1EA; border-color:#E6D6C4; color:#5A3A44; }
+.ssn-banner .btn{ min-height:30px; font-size:12px; }

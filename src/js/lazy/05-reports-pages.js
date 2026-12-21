@@ -764,10 +764,14 @@ function renderReportsPage(c){
     if(k==='prev'){ const d = new Date(y, m-2, 1); return {from:mStart(d.getFullYear(), d.getMonth()+1), to:mEnd(d.getFullYear(), d.getMonth()+1)}; }
     if(k==='quarter'){ const q0 = Math.floor((m-1)/3)*3+1; return {from:mStart(y,q0), to:mEnd(y,q0+2)}; }
     if(k==='year') return {from:`${y}-01-01`, to:`${y}-12-31`};
-    if(k==='acad'){ const r = acadYearRange(acadYearOf(t)); return {from:r.start, to:r.end}; }
+    if(k==='acad'){ const cs = typeof seasonOf==='function' ? (seasonOf(t)||seasonOpen()) : null; if(cs) return {from:cs.from, to:cs.to};
+      const r = acadYearRange(acadYearOf(t)); return {from:r.start, to:r.end}; }
+    if(k.startsWith('ssn:')){ const s = seasonsList().find(x=>x.id===k.slice(4)); return s ? {from:s.from, to:s.to} : null; }
     return null;
   }
-  const REP_PRESETS = [['week','الأسبوع الحالي'],['month','الشهر الحالي'],['prev','الشهر الماضي'],['quarter','الربع الحالي'],['year','السنة الحالية'],['acad','العام الدراسي'],['custom','مخصّصة']];
+  const REP_PRESETS = [['week','الأسبوع الحالي'],['month','الشهر الحالي'],['prev','الشهر الماضي'],['quarter','الربع الحالي'],['year','السنة الحالية'],['acad','الموسم الدراسي الحالي'],
+    ...(typeof seasonsList==='function' ? seasonsList().slice().sort((a,b)=>(b.from||'').localeCompare(a.from||'')).map(s=>['ssn:'+s.id, 'موسم '+s.name+(s.status==='closed'?' (مغلق)':'')]) : []),
+    ['custom','مخصّصة']];
   const repUsage = ()=>{ try{ return JSON.parse(localStorage.getItem('rep_usage')||'{}')||{}; }catch(e){ return {}; } };
   const repItemOf = k=>{ for(const g of REPORT_GROUPS){ const it = g.items.find(x=>x[0]===k); if(it) return it; } return null; };
   function repTrack(k){ try{ const u = repUsage(); u[k] = {n:((u[k]||{}).n||0)+1, t:Date.now()}; localStorage.setItem('rep_usage', JSON.stringify(u)); }catch(e){} }

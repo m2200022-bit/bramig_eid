@@ -1376,8 +1376,11 @@ function renderOperationsCenter(c){
       }).join('\n') + (ids.length>6 ? `\n… و${ids.length-6} أخرى` : '');
       if(!confirm(`سيُسجَّل القرار «${v}» على ${ids.length} ${eventWord(ids.length)}:\n\n${names}\n\nمتابعة؟`)) return;
       let n = 0;
+      const _lk = ids.map(id=>state.orders.find(x=>x.id===id)).filter(o=>o && typeof seasonLockedOrder==='function' && seasonLockedOrder(o));
+      if(_lk.length){ toast(`${_lk.length} منها ضمن موسم مغلق — لن تُعدَّل`); }
       ids.forEach(id=>{
         const o = state.orders.find(x=>x.id===id); if(!o) return;
+        if(typeof seasonLockedOrder==='function' && seasonLockedOrder(o)) return;
         o.completionStatus = v; logAudit('status', o, v);
         if(v === 'الغيت' && o.status!=='cancelled') markCancelled(o, 'سُجّل الإنجاز «أُلغيت»');
         o.evaluatedBy = currentRole==='trainer' ? 'trainer' : 'admin';
@@ -1540,6 +1543,7 @@ function renderHome(c){
 
   c.innerHTML = `
   <div class="dash">
+    ${typeof seasonHomeBanner==='function'?seasonHomeBanner():''}
 
     <section class="dash-hero">
       <div class="dash-hero-in">
@@ -1938,7 +1942,7 @@ async function otblBulkStatus(containerId){
   if(!ok) return;
   set.forEach(id=>{
     const o = state.orders.find(x=>x.id===id);
-    if(o){ o.completionStatus = status; logAudit('status', o, status); }
+    if(o && !(typeof seasonLockedOrder==='function' && seasonLockedOrder(o))){ o.completionStatus = status; logAudit('status', o, status); }
   });
   await saveState(); toast('تم تحديث حالة الإنجاز'); render();
 }

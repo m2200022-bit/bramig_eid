@@ -215,7 +215,7 @@ const SET_GROUPS = [
   {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['users','المستخدمون وحسابات الدخول','shield']]},
   {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
   {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
-  {id:'plan', l:'التخطيط', ic:'flag', subs:[['targets','المستهدفات السنوية','flag'],['occasions','تقويم المناسبات','calendar']]},
+  {id:'plan', l:'التخطيط', ic:'flag', subs:[['seasons','المواسم الدراسية','calendar'],['targets','المستهدفات السنوية','flag'],['occasions','تقويم المناسبات','calendar']]},
   {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان','shield'],['danger','العمليات الحساسة','alert']]},
 ];
 /* الأقسام المأخوذة من صفحة «القوائم والبيانات» — تُعرف ببداية عنوان البطاقة */
@@ -261,6 +261,7 @@ function setRenderSub(body, id){
   if(id==='portal') return renderTrainerPortalPage(body);
   if(id==='audit'){ body.innerHTML = auditCardHtml(); return; }
   if(id==='targets') return renderTargetsEditor(body);
+  if(id==='seasons') return renderSeasonsTab(body);
   if(id==='security') return renderSecurityTab(body);
   if(id==='catalog') return renderCatalogTab(body);
   if(id==='occasions') return renderOccasionsTab(body);
@@ -354,12 +355,18 @@ function openRecurringPreview(base, until, printMode, days){
     const notes = [];
     const cf = anyTrainerConflict(base.trainerIds, d, base.timeFrom, base.timeTo, null, end);
     if(cf){ const t = state.trainers.find(x=>x.id===cf.trainerId); notes.push({k:'dan', t:`${t?t.name:'مقدّم'} مشغول (أمر ${cf.order.serial})`}); }
-    checkAcademicDate(d, end).forEach(a=>notes.push({k: a.level==='block'?'dan':'warn', t:a.msg}));
+    const _sch = state.schools.find(x=>x.id===base.schoolId), _isSch = !!(_sch && isSchoolEntity(_sch));
+    /* إجازات التقويم المدرسي تخص المدارس فقط؛ غير المدير لا يستطيع اختيار المواعيد الممنوعة */
+    if(_isSch) checkAcademicDate(d, end).forEach(a=>notes.push({k: a.level==='block'?(currentRole==='admin'?'dan':'lock'):'warn', t:a.msg}));
+    const _ss = typeof seasonOf==='function' ? (seasonOf(d)||seasonOf(end)) : null;
+    if(_ss && _ss.status==='closed') notes.push({k:'lock', t:`ضمن الموسم ${_ss.name} المغلق`});
+    else if(!_ss && _isSch && seasonsList().length) notes.push({k: currentRole==='admin'?'dan':'lock', t:'خارج الموسم الدراسي — برامج عامة'});
     (base.trainerIds||[]).forEach(tid=>{ const lv = trainerLeaveOn(tid, d, end); if(lv){ const t=state.trainers.find(x=>x.id===tid); notes.push({k:'dan', t:`${t?t.name:'مقدّم'} في إجازة`}); } });
     resourceConflicts(base.resourceIds||[], d, end, null).forEach(x=>notes.push({k:'dan', t:`${x.res.name} محجوز (أمر ${x.order.serial})`}));
     const sd = schoolSameDay(base.schoolId, d, null);
     if(sd) notes.push({k:'warn', t:`فعالية أخرى بالجهة (أمر ${sd.serial})`});
-    return {d, end, notes, on: !notes.some(n=>n.k==='dan')};
+    const lock = notes.some(n=>n.k==='lock'); notes.forEach(n=>{ if(n.k==='lock') n.k='dan'; });
+    return {d, end, notes, lock, on: !lock && !notes.some(n=>n.k==='dan')};
   });
   /* تنبيه يتكرر على كل المواعيد يُعرض مرة واحدة أعلى القائمة */
   const shortN = t => { const a = String(t).replace(/[\u2066-\u2069\u200e\u200f]/g,'').split(' — ')[0]; return a.length>70 ? a.slice(0,68)+'…' : a; };
@@ -376,7 +383,7 @@ function openRecurringPreview(base, until, printMode, days){
     ${common.map(n=>`<div class="rep-banner ${n.k}">${icon('info',14)} <span>${escapeHtml(n.t)} <b>(${n.n} من ${info.length} مواعيد)</b></span></div>`).join('')}
     <div class="rep-list">
       ${info.map((x,i)=>`<label class="rep-row${x.on?'':' off'}">
-        <input type="checkbox" data-i="${i}" ${x.on?'checked':''}>
+        <input type="checkbox" data-i="${i}" ${x.on?'checked':''} ${x.lock?'disabled title="غير مسموح — للمدير فقط أو موسم مغلق"':''}>
         <span class="rep-n">${i+1}</span>
         <span class="rep-d">${dayNameOf(x.d)} <b>${fmtDateRaw(x.d)}</b>${x.end!==x.d?` — ${dayNameOf(x.end)} ${fmtDateRaw(x.end)}`:''}</span>
         <span class="rep-notes">${x.notes.map(n=>`<span class="rep-note ${n.k}" title="${escapeHtml(n.t)}">${escapeHtml(shortN(n.t))}</span>`).join('') || '<span class="rep-note ok">متاح</span>'}</span>
