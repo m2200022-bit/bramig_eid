@@ -2601,12 +2601,20 @@ function openEvaluationModal(orderId){
   document.getElementById('ev_cancel').onclick=()=>overlay.classList.remove('open');
   document.getElementById('ev_save').onclick=async ()=>{
     if(typeof seasonGuard==='function' && !seasonGuard(o)) return;
-    o.completionStatus = document.getElementById('ev_status').value;
-    o.notDoneReason = document.getElementById('ev_reason').value;
-    o.supervisorRating = Number(document.getElementById('ev_sup_val').value)||0;
-    o.schoolRating = Number(document.getElementById('ev_sch_val').value)||0;
-    o.studentsRating = Number(document.getElementById('ev_stu_val').value)||0;
-    o.recommendSchool = document.getElementById('ev_recommend').value;
+    const V = { st:document.getElementById('ev_status').value, rs:document.getElementById('ev_reason').value,
+      sup:Number(document.getElementById('ev_sup_val').value)||0, sch:Number(document.getElementById('ev_sch_val').value)||0,
+      stu:Number(document.getElementById('ev_stu_val').value)||0, rec:document.getElementById('ev_recommend').value };
+    /* قبل تسجيل «تم»: تأكيد عدد المستفيدين ومقدّمي الفعالية (مع إمكانية التعديل) */
+    if(V.st==='تم' && o.completionStatus!=='تم' && typeof confirmCompletion==='function'){ confirmCompletion([o], ()=>evApply(V)); return; }
+    evApply(V);
+  };
+  const evApply = async (V)=>{
+    o.completionStatus = V.st;
+    o.notDoneReason = V.rs;
+    o.supervisorRating = V.sup;
+    o.schoolRating = V.sch;
+    o.studentsRating = V.stu;
+    o.recommendSchool = V.rec;
     o.evaluatedBy = currentRole==='trainer' ? 'trainer' : 'admin';
     o.evaluatedAt = Date.now();
     logAudit('evaluate', o, o.completionStatus||'');

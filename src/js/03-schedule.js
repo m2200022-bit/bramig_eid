@@ -1375,6 +1375,7 @@ function renderOperationsCenter(c){
         const o = state.orders.find(x=>x.id===id); return '• ' + ((o&&o.title)||id);
       }).join('\n') + (ids.length>6 ? `\n… و${ids.length-6} أخرى` : '');
       if(!confirm(`سيُسجَّل القرار «${v}» على ${ids.length} ${eventWord(ids.length)}:\n\n${names}\n\nمتابعة؟`)) return;
+      const _run = async ()=>{
       let n = 0;
       const _lk = ids.map(id=>state.orders.find(x=>x.id===id)).filter(o=>o && typeof seasonLockedOrder==='function' && seasonLockedOrder(o));
       if(_lk.length){ toast(`${_lk.length} منها ضمن موسم مغلق — لن تُعدَّل`); }
@@ -1389,6 +1390,12 @@ function renderOperationsCenter(c){
       await saveState();                      /* حفظ واحد للدفعة كلها */
       toast(`سُجِّل القرار «${v}» على ${n} ${eventWord(n)}`);
       render();
+      };
+      /* «تم»: تأكيد المستفيدين ومقدّمي الفعالية قبل الإنجاز */
+      if(v==='تم' && typeof confirmCompletion==='function'){
+        const L = ids.map(id=>state.orders.find(x=>x.id===id)).filter(o=>o && o.completionStatus!=='تم' && !(typeof seasonLockedOrder==='function' && seasonLockedOrder(o)));
+        confirmCompletion(L, _run); return; }
+      _run();
     };
     sync();
   })();
@@ -1944,11 +1951,16 @@ async function otblBulkStatus(containerId){
   if(!status){ toast('اختر حالة الإنجاز أولًا'); return; }
   const ok = confirm(`سيتم تغيير حالة الإنجاز إلى "${status}" لعدد ${set.size} فعالية محددة. هل تريد المتابعة؟`);
   if(!ok) return;
+  const _run = async ()=>{
   set.forEach(id=>{
     const o = state.orders.find(x=>x.id===id);
     if(o && !(typeof seasonLockedOrder==='function' && seasonLockedOrder(o))){ o.completionStatus = status; logAudit('status', o, status); }
   });
-  await saveState(); toast('تم تحديث حالة الإنجاز'); render();
+  await saveState(); toast('تم تحديث حالة الإنجاز'); render(); };
+  if(status==='تم' && typeof confirmCompletion==='function'){
+    const L = [...set].map(id=>state.orders.find(x=>x.id===id)).filter(o=>o && o.completionStatus!=='تم' && !(typeof seasonLockedOrder==='function' && seasonLockedOrder(o)));
+    confirmCompletion(L, _run); return; }
+  _run();
 }
 /* ══════════ مكوّنات الصفحات الموحّدة (pk) ══════════ */
 /* قائمة منبثقة بجوار زر — items: [{ic,l,run,danger,hint}|'-'|{hd:'عنوان'}] */
