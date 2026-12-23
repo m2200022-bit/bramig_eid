@@ -1,0 +1,136 @@
+/* ══════════════════════════════════════════════════════════════════
+   نوع النشاط — المستوى الأعلى لتصنيف الطلب (فوق المجال والمسار)
+   • الأنشطة العامة: المصلى المتنقل، أواصر، ملتقى المربين، أخرى
+   • الأنشطة الطلابية والشبابية: برامج المدارس — البرنامج هو «مجال المبادرة»
+   • الأنشطة النوعية: الرحيق، روح، الدورات القرآنية الصيفية والربيعية
+   الطلبات القديمة تُصنَّف تلقائيًا مرة واحدة من العنوان والمسار والمجال والجهة.
+   ══════════════════════════════════════════════════════════════════ */
+const ACT_TYPES = [
+  {id:'general', name:'الأنشطة العامة', ic:'users', progs:['المصلى المتنقل','أواصر','ملتقى المربين','أخرى']},
+  {id:'student', name:'الأنشطة الطلابية والشبابية', ic:'school', progs:null /* = مجالات المبادرة */},
+  {id:'special', name:'الأنشطة النوعية', ic:'bookOpen', progs:['الرحيق','روح','الدورات القرآنية الصيفية والربيعية']},
+];
+/* مجالات الأنشطة الطلابية كما حددتها الإدارة (تُطابق أسماء المجالات تقريبيًا) */
+const ACT_STUDENT_FIELDS = ['ثقافي إجتماعي صحي','البرامج القيمية الترفيهية','ثقافي تنافسي','ثقافي تطويري معرفي','حملات','البرامج القيمية'];
+function actNorm(t){ return String(t||'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ').trim(); }
+function actTypeName(id){ return (ACT_TYPES.find(t=>t.id===id)||{}).name || '—'; }
+function actProgsOf(typeId){
+  const t = ACT_TYPES.find(x=>x.id===typeId); if(!t) return [];
+  return t.progs || state.fields.filter(f=>!f.inactive).map(f=>f.name);
+}
+/* التصنيف التلقائي — يُستخدم للطلبات القديمة ولاقتراح النوع في النموذج */
+function actGuess(o){
+  const fld = (state.fields.find(f=>f.id===o.fieldId)||{}).name || '';
+  const pth = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
+  const t = ' '+actNorm([o.title, pth, fld].join(' '))+' ';
+  if(/مصلي/.test(t)) return {type:'general', prog:'المصلى المتنقل'};
+  if(/اواصر/.test(t)) return {type:'general', prog:'أواصر'};
+  if(/ملتقي المربين|المربين/.test(t)) return {type:'general', prog:'ملتقى المربين'};
+  if(/رحيق/.test(t)) return {type:'special', prog:'الرحيق'};
+  if(/ روح /.test(t)) return {type:'special', prog:'روح'};
+  if(/(دوره|دورات).{0,20}قران|قران.{0,20}(صيفي|ربيعي)|(صيفي|ربيعي).{0,20}قران/.test(t)) return {type:'special', prog:'الدورات القرآنية الصيفية والربيعية'};
+  const sch = state.schools.find(x=>x.id===o.schoolId);
+  const isStuField = fld && ACT_STUDENT_FIELDS.some(n=>actNorm(n).replace(/ي/g,'')===actNorm(fld).replace(/ي/g,''));
+  if(isStuField || (sch && typeof isSchoolEntity==='function' && isSchoolEntity(sch))) return {type:'student', prog:fld||'أخرى'};
+  if(fld) return {type:'student', prog:fld};
+  return {type:'general', prog:'أخرى'};
+}
+/* التصنيف الفعلي للطلب: المحفوظ أولًا، ثم التلقائي */
+function actOf(o){
+  if(o && o.actType){
+    const prog = o.actType==='student' ? ((state.fields.find(f=>f.id===o.fieldId)||{}).name || o.actProgram || 'أخرى') : (o.actProgram || 'أخرى');
+    return {type:o.actType, prog};
+  }
+  return actGuess(o||{});
+}
+/* إدخال الطلبات السابقة ضمن نوع النشاط — مرة واحدة (للمدير) */
+async function actMigrateOnce(){
+  if(currentRole!=='admin' || state.actMigrated || !(state.orders||[]).length) return;   /* لا نضع العلامة قبل تحميل البيانات */
+  let n = 0;
+  (state.orders||[]).forEach(o=>{ if(!o.actType){ const g = actGuess(o); o.actType = g.type; o.actProgram = g.prog; n++; } });
+  state.actMigrated = todayStr();
+  try{ await saveState(); }catch(e){ console.warn('act migrate', e); }
+  if(n) try{ logAudit('migrate', {id:'', serial:'', title:'نوع النشاط'}, `تصنيف ${n} طلبًا سابقًا ضمن نوع النشاط تلقائيًا`, true); }catch(e){}
+}
+(function(){
+  if(typeof autoOnLogin!=='function') return;
+  const _a = autoOnLogin;
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actMigrateOnce(); }, 2500); return r; };
+})();
+
+/* ── خانة نوع النشاط في نموذج الطلب ── */
+function actFormCellHtml(editing){
+  const cur = editing ? actOf(editing) : null;
+  return `<tr><td colspan="5" id="f_actCell"><label>${icon('layers',13)} نوع النشاط</label>
+    <div class="act-pick" role="radiogroup" aria-label="نوع النشاط">
+      ${ACT_TYPES.map(t=>`<label class="act-opt"><input type="radio" name="f_actType" value="${t.id}" ${cur&&cur.type===t.id?'checked':''}>
+        <span>${icon(t.ic,16)}<b>${t.name}</b><small>${t.progs ? t.progs.join('، ') : 'برامج المدارس حسب المجال'}</small></span></label>`).join('')}
+    </div>
+    <div class="act-prog" id="f_actProgWrap" ${cur && cur.type!=='student' ? '' : 'hidden'}>
+      <label for="f_actProg">البرنامج</label>
+      <select id="f_actProg">${cur && cur.type!=='student' ? actProgsOf(cur.type).map(p=>`<option ${p===cur.prog?'selected':''}>${escapeHtml(p)}</option>`).join('') : ''}</select>
+    </div>
+    <p class="helper act-hint" id="f_actHint"></p>
+  </td></tr>`;
+}
+function actFormWire(editing){
+  const cell = document.getElementById('f_actCell'); if(!cell) return;
+  const radios = [...cell.querySelectorAll('input[name=f_actType]')];
+  const wrap = document.getElementById('f_actProgWrap'), sel = document.getElementById('f_actProg'), hint = document.getElementById('f_actHint');
+  let touched = !!(editing && editing.actType);
+  const setType = (type, prog)=>{
+    radios.forEach(r=>r.checked = r.value===type);
+    const stu = type==='student';
+    wrap.hidden = stu;
+    if(!stu){ sel.innerHTML = actProgsOf(type).map(p=>`<option ${p===prog?'selected':''}>${escapeHtml(p)}</option>`).join(''); }
+    hint.textContent = stu ? 'البرنامج في الأنشطة الطلابية والشبابية هو «مجال المبادرة» المختار أدناه.' : '';
+  };
+  const guess = ()=>{
+    if(touched) return;
+    const o = { title:(document.getElementById('f_title')||{}).value, fieldId:(document.getElementById('f_field')||{}).value,
+      programTypeId:(document.getElementById('f_ptype')||{}).value, schoolId:(document.getElementById('f_school')||{}).value };
+    const g = actGuess(o); setType(g.type, g.prog);
+  };
+  radios.forEach(r=>r.addEventListener('change', ()=>{ touched = true; setType(r.value, null); }));
+  sel.addEventListener('change', ()=>{ touched = true; });
+  ['f_title','f_field','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
+  if(editing){ const c = actOf(editing); setType(c.type, c.prog); } else guess();
+}
+function actFormRead(){
+  const r = document.querySelector('#f_actCell input[name=f_actType]:checked');
+  if(!r) return null;
+  const type = r.value;
+  if(type==='student'){ const f = state.fields.find(x=>x.id===(document.getElementById('f_field')||{}).value); return {actType:type, actProgram:f?f.name:''}; }
+  return {actType:type, actProgram:(document.getElementById('f_actProg')||{}).value || 'أخرى'};
+}
+
+/* ── تقرير «نوع النشاط»: تجميع البرامج تحت الأنواع الثلاثة ── */
+function actReportData(list, from, to){
+  const stat = o => ({ events:1, days:daysCount(o.date, orderEnd(o)),
+    hours:computeHours(o.timeFrom, o.timeTo, o.date, o.dateTo), people:Number(o.participantsCount)||0 });
+  const T = ACT_TYPES.map(t=>({id:t.id, name:t.name, progs:new Map(), list:[]}));
+  list.forEach(o=>{ const a = actOf(o); const g = T.find(x=>x.id===a.type) || T[0];
+    g.list.push(o); const p = g.progs.get(a.prog) || {name:a.prog, list:[]}; p.list.push(o); g.progs.set(a.prog, p); });
+  const sum = (L)=>{ const r = {events:0, days:0, hours:0, people:0}; L.forEach(o=>{ const s=stat(o); r.events++; r.days+=s.days; r.hours+=s.hours; r.people+=s.people; });
+    r.hours = Math.round(r.hours*10)/10; r.trainers = new Set(L.flatMap(o=>o.trainerIds||[])).size; r.places = new Set(L.map(o=>o.schoolId).filter(Boolean)).size; return r; };
+  /* سجلات الأنشطة القرآنية (روح والرحيق) تدخل تحت الأنشطة النوعية — الطلاب بالعدد الأكبر */
+  const Q = typeof quranAgg==='function' ? quranAgg(from, to) : null;
+  const qByProg = {};
+  if(Q && Q.records){
+    (state.quranActivities||[]).forEach(x=>{ const s = x.dateFrom || (x.month?x.month+'-01':''), e = x.dateTo || s; if(!s || (from && e<from) || (to && s>to)) return;
+      const k = /رحيق/.test(x.programName||'') ? 'الرحيق' : (/روح/.test(x.programName||'') ? 'روح' : (x.programName||'أخرى'));
+      const b = qByProg[k] = qByProg[k] || {students:0, teachers:0, days:0, recs:0};
+      b.students = Math.max(b.students, Number(x.studentsCount)||0); b.teachers = Math.max(b.teachers, Number(x.teachersCount)||0); b.days += Number(x.execDays)||0; b.recs++; });
+  }
+  return T.map(g=>{
+    const order = ACT_TYPES.find(t=>t.id===g.id).progs;
+    let progs = [...g.progs.values()].map(p=>({name:p.name, ...sum(p.list)}));
+    if(g.id==='special') Object.entries(qByProg).forEach(([k,b])=>{
+      let p = progs.find(x=>x.name===k); if(!p){ p = {name:k, events:0, days:0, hours:0, people:0, trainers:0, places:0}; progs.push(p); }
+      p.quran = b; p.days += b.days; p.people += b.students; p.trainers += b.teachers; });
+    progs.sort((a,b)=> order ? (order.indexOf(a.name)<0?99:order.indexOf(a.name)) - (order.indexOf(b.name)<0?99:order.indexOf(b.name)) : b.events-a.events);
+    const tot = sum(g.list);
+    if(g.id==='special') Object.values(qByProg).forEach(b=>{ tot.days += b.days; tot.people += b.students; tot.trainers += b.teachers; });
+    return {id:g.id, name:g.name, progs, tot};
+  });
+}

@@ -751,6 +751,7 @@ function renderOrderForm(sub){
         </span>
       </div>
     </th></tr></thead><tbody>
+      ${typeof actFormCellHtml==='function' ? actFormCellHtml(editing) : ''}
       <tr>
         <td style="width:18%;" title="مجال المبادرة"><label>${icon('layers',13)} المجال</label>
           <select id="f_field" required style="width:100%;">${state.fields.filter(f=>!f.inactive || (editing&&editing.fieldId===f.id)).map(f=>`<option value="${f.id}" ${editing&&editing.fieldId===f.id?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select>
@@ -1621,6 +1622,7 @@ function renderOrderForm(sub){
         venue: ((document.getElementById('f_venue')||{}).value || '').trim(),
         requesterNote: document.getElementById('f_reqNote').value, adminNote: document.getElementById('f_adminNote').value,
         adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
+        ...((typeof actFormRead==='function' && actFormRead()) || {}),
       }, until, printMode, (window.repSelectedDays? window.repSelectedDays() : []));
       return;
     }
@@ -1693,6 +1695,7 @@ function renderOrderForm(sub){
       venue: ((document.getElementById('f_venue')||{}).value || '').trim(),
       requesterNote: document.getElementById('f_reqNote').value, adminNote: document.getElementById('f_adminNote').value,
       adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
+      ...((typeof actFormRead==='function' && actFormRead()) || {}),
     };
     if(editing){
       if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||'';
@@ -1822,6 +1825,7 @@ function renderOrderForm(sub){
   document.getElementById('saveOrderBtn').onclick = ()=>doSaveOrder(null);
   document.getElementById('saveOrderPrintBtn').onclick = ()=>doSaveOrder('school');
   document.getElementById('saveOrderPrintAdminBtn').onclick = ()=>doSaveOrder('admin');
+  try{ if(typeof actFormWire==='function') actFormWire(editing); }catch(e){ console.warn('act', e); }
   try{ wizardizeOrderForm(sub, editing); const op = sub.closest('.orders-page'); if(op && sub.querySelector('.wz')) op.classList.add('has-wz'); }catch(e){ console.error('wizard', e); }
 }
 
@@ -1942,7 +1946,8 @@ function wizardizeOrderForm(sub, editing){
   const btnBy = sel=>sub.querySelector(sel);
 
   /* ① البيانات الأساسية */
-  { const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
+  { if($('f_actCell')){ const ga = grp(0, 'نوع النشاط', 'layoutGrid', 'cols-1'); put(ga, $('f_actCell')); }
+    const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
     put(g0, tdOf('f_field'), tdOf('f_ptype'));
     act(g0, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]'));
     const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-1'); put(g1, tdOf('f_title'));

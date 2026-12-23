@@ -1669,20 +1669,32 @@ function renderReportsPage(c){
   }
   /* «حسب المسار / المجال» مدمج في «ملخّص مجال المبادرة» — شريط تبديل بين العرضين (المحتوى كما هو) */
   function fsSwitchHtml(cur){
-    return `<div class="fs-sw" role="tablist" aria-label="عرض ملخّص المجال">
-      <button type="button" role="tab" data-fsw="fieldSum" class="${cur==='fieldSum'?'on':''}" aria-selected="${cur==='fieldSum'}">${icon('layers',14)} ملخّص المجال والإحصائية</button>
-      <button type="button" role="tab" data-fsw="bypath" class="${cur==='bypath'?'on':''}" aria-selected="${cur==='bypath'}">${icon('activity',14)} قائمة الفعاليات حسب المسار / المجال</button></div>`;
+    /* ثلاثة تبويبات: نوع النشاط | مجال المبادرة | الإحصائية الدورية (قائمة المسار تُفتح من تبويب المجال) */
+    const t = cur==='bypath' ? 'field' : (window.__fsTab||'act');
+    const T = [['act','layoutGrid','نوع النشاط'],['field','layers','مجال المبادرة'],['stat','barChart','الإحصائية الدورية']];
+    return `<div class="fs-sw" role="tablist" aria-label="ملخّص مجال المبادرة">${T.map(([k,ic,l])=>`<button type="button" role="tab" data-fst="${k}" class="${t===k?'on':''}" aria-selected="${t===k}">${icon(ic,14)} ${l}</button>`).join('')}</div>`;
+  }
+  function fsShowTab(k){
+    window.__fsTab = k;
+    document.querySelectorAll('[data-fst]').forEach(b=>{ const on=b.dataset.fst===k; b.classList.toggle('on',on); b.setAttribute('aria-selected',on); });
+    const m = {act:'fs_secAct', field:'fs_secField', stat:'st_card'};
+    Object.entries(m).forEach(([kk,id])=>{ const el=document.getElementById(id); if(el) el.hidden = kk!==k; });
   }
   function fsSwitchWire(){
-    document.querySelectorAll('[data-fsw]').forEach(b=>b.onclick=()=>{ if(b.classList.contains('on')) return;
-      const sel=document.getElementById('rl_type'); if(sel){ sel.value=b.dataset.fsw; sel.onchange(); } });
+    const onFS = !!document.getElementById('fs_secAct');
+    document.querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{
+      if(onFS) return fsShowTab(b.dataset.fst);
+      window.__fsTab = b.dataset.fst; const sel=document.getElementById('rl_type'); if(sel){ sel.value='fieldSum'; sel.onchange(); } });
+    const bp = document.getElementById('fs_toBypath');
+    if(bp) bp.onclick = ()=>{ const sel=document.getElementById('rl_type'); if(sel){ sel.value='bypath'; sel.onchange(); } };
+    if(onFS) fsShowTab(window.__fsTab||'act');
     setTimeout(()=>document.querySelectorAll('.rp5-it').forEach(x=>x.classList.toggle('on', x.dataset.rt==='fieldSum')), 0);
   }
   function drawFieldSummary(){
+    try{ if(typeof actMigrateOnce==='function') actMigrateOnce(); }catch(e){}
     const box=document.getElementById('reportContent');
-    box.innerHTML = `${fsSwitchHtml('fieldSum')}<div class="card">
-      <h2>تقرير مجال المبادرة</h2>
-      <div class="rp-dates" style="margin-bottom:12px;">
+    box.innerHTML = `${fsSwitchHtml('fieldSum')}<div class="card fs-period">
+      <div class="rp-dates">
         <div class="rp-date"><label>من تاريخ</label><input id="fs_from" type="date" lang="en-GB"></div>
         <div class="rp-date"><label>إلى تاريخ</label><input id="fs_to" type="date" lang="en-GB"></div>
       </div>
@@ -1690,8 +1702,21 @@ function renderReportsPage(c){
         <label class="pill-opt"><input type="checkbox" id="fs_done" checked><span class="dot">${icon('check',12)}</span><span>المنجزة</span></label>
         <label class="pill-opt"><input type="checkbox" id="fs_notDone" checked><span class="dot">${icon('check',12)}</span><span>غير المنجزة</span></label>
       </div>
+      <button class="btn btn-primary" id="fs_go">عرض</button>
+    </div>
+    <div class="card" id="fs_secAct">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;flex:1;">تقرير نوع النشاط <span class="helper" id="act_period" style="font-weight:500;"></span></h2>
+        <button class="icon-btn rect" id="act_print" title="طباعة / PDF" aria-label="طباعة تقرير نوع النشاط">${icon('printer',16)}</button>
+        <button class="icon-btn rect" id="act_excel" title="تنزيل Excel" aria-label="تنزيل تقرير نوع النشاط Excel">${icon('sheet',16)}</button>
+      </div>
+      <p class="helper" style="margin:6px 0 10px;">الأنشطة الثلاثة وبرامجها. الأنشطة النوعية تشمل سجلات روح والرحيق من صفحة الأنشطة القرآنية (الطلاب والمعلمون بالعدد الأكبر).</p>
+      <div id="act_result"></div>
+    </div>
+    <div class="card" id="fs_secField">
+      <h2>تقرير مجال المبادرة</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary" id="fs_go">عرض</button>
+        <button class="btn btn-outline" id="fs_toBypath" style="min-height:34px;">${icon('activity',14)} قائمة الفعاليات حسب المسار / المجال</button>
         <button class="icon-btn rect" id="fs_print" data-tip="طباعة" title="طباعة" aria-label="طباعة">${icon('printer',17)}</button>
         <button class="icon-btn rect" id="fs_pdf" data-tip="تنزيل PDF" title="تنزيل PDF" aria-label="تنزيل PDF">${icon('download',17)}</button>
         <button class="icon-btn rect" id="fs_excel" data-tip="تنزيل Excel" title="تنزيل Excel" aria-label="تنزيل Excel">${icon('sheet',17)}</button>
@@ -1769,7 +1794,43 @@ function renderReportsPage(c){
       const {rows,tot}=gen();
       const b=document.getElementById('fs_result');
       b.innerHTML = tableHtml(rows,tot); enhanceReportTable(b);
-      drawStats();
+      drawStats(); drawAct();
+    };
+    /* ── تقرير نوع النشاط ── */
+    const ACT_COLS = ['نوع النشاط / البرنامج','الفعاليات','الأيام','الساعات','المنفّذون','المستهدفون','الأماكن'];
+    function actRows(){
+      const {list, from, to} = statBase();
+      const D = actReportData(list, from, to);
+      const all = {events:0, days:0, hours:0, people:0}; D.forEach(g=>{ all.events+=g.tot.events; all.days+=g.tot.days; all.hours+=g.tot.hours; all.people+=g.tot.people; });
+      all.hours = Math.round(all.hours*10)/10; all.trainers = new Set(list.flatMap(o=>o.trainerIds||[])).size; const _sp = D.find(g=>g.id==='special'); if(_sp) _sp.progs.forEach(p=>{ if(p.quran) all.trainers += p.quran.teachers; }); all.places = new Set(list.map(o=>o.schoolId).filter(Boolean)).size;
+      return {D, all, from, to};
+    }
+    const actCells = r => [r.events, r.days, r.hours, r.trainers, r.people, r.places];
+    function drawAct(){
+      const box=document.getElementById('act_result'); if(!box) return;
+      const {D, all, from, to} = actRows();
+      document.getElementById('act_period').textContent = `(${from?fmtDate(from):'—'} — ${to?fmtDate(to):'—'})`;
+      box.innerHTML = `<div class="tbl-scroll"><table class="act-tbl"><thead><tr>${ACT_COLS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${
+        D.map(g=>`<tr class="act-g act-g-${g.id}"><td>${escapeHtml(g.name)}</td>${actCells(g.tot).map(v=>`<td>${v}</td>`).join('')}</tr>${
+          g.progs.map(p=>`<tr><td class="act-p">${escapeHtml(p.name)}${p.quran?` <span class="act-q" title="من سجلات الأنشطة القرآنية">${p.quran.students} طالب · ${p.quran.teachers} معلم (الأكبر)</span>`:''}</td>${actCells(p).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')
+          || `<tr><td class="act-p helper" colspan="7">لا برامج في هذه الفترة</td></tr>`}`).join('')}</tbody>
+        <tfoot><tr><td>الإجمالي</td>${actCells(all).map(v=>`<td>${v}</td>`).join('')}</tr></tfoot></table></div>`;
+    }
+    document.getElementById('act_print').onclick=()=>{
+      const {D, all, from, to} = actRows();
+      const rows = [];
+      D.forEach(g=>{ rows.push([`<b style="color:#7D2037">${escapeHtml(g.name)}</b>`].concat(actCells(g.tot).map(v=>`<b>${v}</b>`)));
+        g.progs.forEach(p=>rows.push([`<span style="padding-inline-start:14px;">${escapeHtml(p.name)}${p.quran?` <small>(${p.quran.students} طالب · ${p.quran.teachers} معلم — العدد الأكبر)</small>`:''}</span>`].concat(actCells(p)))); });
+      rows.push(['<b>الإجمالي</b>'].concat(actCells(all).map(v=>`<b>${v}</b>`)));
+      doPrintDoc(buildReportDoc({ titleAr:'تقرير نوع النشاط', subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
+        kpis:[{v:all.events,l:'📋 الفعاليات'},{v:all.days,l:'🗓️ الأيام'},{v:all.hours,l:'⏱️ الساعات'},{v:all.people,l:'👥 المستهدفون'}],
+        headers:ACT_COLS, colWidths:['auto','20mm','18mm','20mm','22mm','24mm','20mm'], rows }), true, 'A4');
+    };
+    document.getElementById('act_excel').onclick=()=>{
+      const {D, all, from, to} = actRows(); const rows = [];
+      D.forEach(g=>{ rows.push([g.name].concat(actCells(g.tot))); g.progs.forEach(p=>rows.push(['   '+p.name].concat(actCells(p)))); });
+      rows.push(['الإجمالي'].concat(actCells(all)));
+      exportToExcel('تقرير_نوع_النشاط.xlsx', ACT_COLS, rows, `تقرير نوع النشاط (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
     };
     /* ── الإحصائية الدورية: 15 بندًا ── */
     function statBase(){
