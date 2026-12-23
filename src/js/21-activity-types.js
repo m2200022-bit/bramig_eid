@@ -126,13 +126,39 @@ function actReportData(list, from, to){
   }
   return T.map(g=>{
     const order = ACT_TYPES.find(t=>t.id===g.id).progs;
-    let progs = [...g.progs.values()].map(p=>({name:p.name, ...sum(p.list)}));
+    /* تحت كل نشاط: المجال ← المسار */
+    const nm = (arr,id,d)=>(arr.find(x=>x.id===id)||{}).name || d;
+    const sub = L=>{ const fm = new Map();
+      L.forEach(o=>{ const fn = nm(state.fields,o.fieldId,'بلا مجال'), pn = nm(state.programTypes,o.programTypeId,'بلا مسار');
+        const f = fm.get(fn) || {name:fn, list:[], pm:new Map()}; f.list.push(o);
+        const pp = f.pm.get(pn) || {name:pn, list:[]}; pp.list.push(o); f.pm.set(pn, pp); fm.set(fn, f); });
+      return [...fm.values()].map(f=>({name:f.name, ...sum(f.list), paths:[...f.pm.values()].map(x=>({name:x.name, ...sum(x.list)})).sort((a,b)=>b.events-a.events)}))
+        .sort((a,b)=>b.events-a.events); };
+    let progs = [...g.progs.values()].map(p=>({name:p.name, ...sum(p.list), fields:sub(p.list)}));
     if(g.id==='special') Object.entries(qByProg).forEach(([k,b])=>{
-      let p = progs.find(x=>x.name===k); if(!p){ p = {name:k, events:0, days:0, hours:0, people:0, trainers:0, places:0}; progs.push(p); }
+      let p = progs.find(x=>x.name===k); if(!p){ p = {name:k, events:0, days:0, hours:0, people:0, trainers:0, places:0, fields:[]}; progs.push(p); }
       p.quran = b; p.days += b.days; p.people += b.students; p.trainers += b.teachers; });
     progs.sort((a,b)=> order ? (order.indexOf(a.name)<0?99:order.indexOf(a.name)) - (order.indexOf(b.name)<0?99:order.indexOf(b.name)) : b.events-a.events);
     const tot = sum(g.list);
     if(g.id==='special') Object.values(qByProg).forEach(b=>{ tot.days += b.days; tot.people += b.students; tot.trainers += b.teachers; });
     return {id:g.id, name:g.name, progs, tot};
   });
+}
+
+/* صفوف التقرير الهرمي: نوع النشاط ← النشاط ← المجال ← المسار
+   (في الأنشطة الطلابية النشاط هو المجال نفسه، فلا يتكرر مستوى المجال) */
+function actFlatRows(D){
+  const out = [];
+  D.forEach(g=>{
+    out.push({lv:0, name:g.name, r:g.tot, id:g.id});
+    g.progs.forEach(p=>{
+      out.push({lv:1, name:p.name, r:p, quran:p.quran});
+      (p.fields||[]).forEach(f=>{
+        const same = actNorm(f.name).replace(/ي/g,'')===actNorm(p.name).replace(/ي/g,'');
+        if(!same) out.push({lv:2, name:f.name, r:f, kind:'المجال'});
+        f.paths.forEach(x=>out.push({lv:same?2:3, name:x.name, r:x, kind:'المسار'}));
+      });
+    });
+  });
+  return out;
 }

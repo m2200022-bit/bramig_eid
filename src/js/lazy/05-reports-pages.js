@@ -1797,7 +1797,7 @@ function renderReportsPage(c){
       drawStats(); drawAct();
     };
     /* ── تقرير نوع النشاط ── */
-    const ACT_COLS = ['نوع النشاط / البرنامج','الفعاليات','الأيام','الساعات','المنفّذون','المستهدفون','الأماكن'];
+    const ACT_COLS = ['نوع النشاط / النشاط / المجال / المسار','الفعاليات','الأيام','الساعات','المنفّذون','المستهدفون','الأماكن'];
     function actRows(){
       const {list, from, to} = statBase();
       const D = actReportData(list, from, to);
@@ -1806,29 +1806,30 @@ function renderReportsPage(c){
       return {D, all, from, to};
     }
     const actCells = r => [r.events, r.days, r.hours, r.trainers, r.people, r.places];
+    const ACT_LV = ['نوع النشاط','النشاط','المجال','المسار'];
     function drawAct(){
       const box=document.getElementById('act_result'); if(!box) return;
       const {D, all, from, to} = actRows();
       document.getElementById('act_period').textContent = `(${from?fmtDate(from):'—'} — ${to?fmtDate(to):'—'})`;
-      box.innerHTML = `<div class="tbl-scroll"><table class="act-tbl"><thead><tr>${ACT_COLS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${
-        D.map(g=>`<tr class="act-g act-g-${g.id}"><td>${escapeHtml(g.name)}</td>${actCells(g.tot).map(v=>`<td>${v}</td>`).join('')}</tr>${
-          g.progs.map(p=>`<tr><td class="act-p">${escapeHtml(p.name)}${p.quran?` <span class="act-q" title="من سجلات الأنشطة القرآنية">${p.quran.students} طالب · ${p.quran.teachers} معلم (الأكبر)</span>`:''}</td>${actCells(p).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')
-          || `<tr><td class="act-p helper" colspan="7">لا برامج في هذه الفترة</td></tr>`}`).join('')}</tbody>
+      const R = actFlatRows(D);
+      box.innerHTML = `<p class="act-legend">${ACT_LV.map((l,i)=>`<span class="act-lv act-lv${i}">${l}</span>`).join(' ← ')}</p>
+        <div class="tbl-scroll"><table class="act-tbl"><thead><tr>${ACT_COLS.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${
+        R.map(x=>`<tr class="act-r${x.lv}${x.lv===0?' act-g act-g-'+x.id:''}"><td class="act-n" style="--lv:${x.lv}">${x.kind?`<small class="act-k">${x.kind}</small> `:''}${escapeHtml(x.name)}${x.quran?` <span class="act-q" title="من سجلات الأنشطة القرآنية">${x.quran.students} طالب · ${x.quran.teachers} معلم (الأكبر)</span>`:''}</td>${actCells(x.r).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><td>الإجمالي</td>${actCells(all).map(v=>`<td>${v}</td>`).join('')}</tr></tfoot></table></div>`;
     }
     document.getElementById('act_print').onclick=()=>{
       const {D, all, from, to} = actRows();
-      const rows = [];
-      D.forEach(g=>{ rows.push([`<b style="color:#7D2037">${escapeHtml(g.name)}</b>`].concat(actCells(g.tot).map(v=>`<b>${v}</b>`)));
-        g.progs.forEach(p=>rows.push([`<span style="padding-inline-start:14px;">${escapeHtml(p.name)}${p.quran?` <small>(${p.quran.students} طالب · ${p.quran.teachers} معلم — العدد الأكبر)</small>`:''}</span>`].concat(actCells(p)))); });
+      const st = ['font-weight:800;color:#7D2037;','font-weight:700;','font-size:.95em;','font-size:.9em;color:#555;'];
+      const rows = actFlatRows(D).map(x=>[`<span style="padding-inline-start:${x.lv*12}px;${st[x.lv]}">${x.lv?'↳ ':''}${x.kind?x.kind+': ':''}${escapeHtml(x.name)}${x.quran?` <small>(${x.quran.students} طالب · ${x.quran.teachers} معلم — العدد الأكبر)</small>`:''}</span>`]
+        .concat(actCells(x.r).map(v=>x.lv===0?`<b>${v}</b>`:v)));
       rows.push(['<b>الإجمالي</b>'].concat(actCells(all).map(v=>`<b>${v}</b>`)));
-      doPrintDoc(buildReportDoc({ titleAr:'تقرير نوع النشاط', subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
+      doPrintDoc(buildReportDoc({ titleAr:'تقرير نوع النشاط', subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'} — نوع النشاط ← النشاط ← المجال ← المسار`,
         kpis:[{v:all.events,l:'📋 الفعاليات'},{v:all.days,l:'🗓️ الأيام'},{v:all.hours,l:'⏱️ الساعات'},{v:all.people,l:'👥 المستهدفون'}],
         headers:ACT_COLS, colWidths:['auto','20mm','18mm','20mm','22mm','24mm','20mm'], rows }), true, 'A4');
     };
     document.getElementById('act_excel').onclick=()=>{
       const {D, all, from, to} = actRows(); const rows = [];
-      D.forEach(g=>{ rows.push([g.name].concat(actCells(g.tot))); g.progs.forEach(p=>rows.push(['   '+p.name].concat(actCells(p)))); });
+      actFlatRows(D).forEach(x=>rows.push(['    '.repeat(x.lv)+(x.kind?x.kind+': ':'')+x.name].concat(actCells(x.r))));
       rows.push(['الإجمالي'].concat(actCells(all)));
       exportToExcel('تقرير_نوع_النشاط.xlsx', ACT_COLS, rows, `تقرير نوع النشاط (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
     };
