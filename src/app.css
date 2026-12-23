@@ -4876,3 +4876,17 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .cc-tr span{ display:inline-block; padding:4px 11px; border:1px solid #E1CFC2; border-radius:999px; font-size:12px; font-weight:700; background:#fff; color:#5A3A44; }
 .cc-tr input:checked + span{ background:linear-gradient(160deg,#94304C,#6C1A2F); color:#fff; border-color:#6C1A2F; }
 .cc-tr input:focus-visible + span{ outline:2px solid #C9A46A; outline-offset:2px; }
+/* تأكيد الإنجاز — قائمة بعلامات صح */
+.cc-help{ display:flex; align-items:center; gap:5px; margin:0 0 8px; } .cc-help svg{ width:12px; height:12px; color:#2F6E46; flex:none; }
+.cc-tools{ display:flex; gap:6px; margin-bottom:8px; } .cc-tools .btn{ min-height:30px; font-size:12px; padding:3px 10px; }
+.cc-it{ border:1px solid #EADFD5; border-radius:12px; background:#fff; }
+.cc-it.editing{ border-color:#C9A46A; background:#FFFBF3; }
+.cc-head{ display:flex; align-items:center; gap:10px; padding:8px 12px; cursor:pointer; margin:0!important; font-weight:500!important; }
+.cc-head .cc-ok{ width:18px!important; height:18px!important; min-height:0!important; flex:none; accent-color:#2F6E46; }
+.cc-t{ flex:1; min-width:0; display:flex; flex-direction:column; } .cc-t b{ font-size:13px; color:#2E2327; } .cc-t small{ font-size:11px; color:#8B7B80; }
+.cc-m{ display:inline-flex; align-items:center; gap:4px; font-size:12px; color:#5A4A50; white-space:nowrap; } .cc-m svg{ width:12px; height:12px; color:#7D2037; }
+.cc-m b{ color:#7D2037; } .cc-mt{ max-width:260px; overflow:hidden; text-overflow:ellipsis; }
+.cc-ed{ padding:4px 12px 12px; border-top:1px dashed #E6D6C4; }
+.cc-ed[hidden]{ display:none!important; }
+@media (max-width:640px){ .cc-head{ flex-wrap:wrap; } .cc-mt{ max-width:100%; } }
+#modalBox .cc-tools .btn{ min-height:30px!important; height:30px; }
