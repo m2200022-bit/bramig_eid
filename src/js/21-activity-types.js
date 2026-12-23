@@ -162,19 +162,31 @@ function actPathName(o){
   return m ? m.to : n.trim();
 }
 /* يحدد لكل طلب: نوع النشاط والنشاط والمجال والمسار في التقرير.
-   المسار يُوضع تحت المجال الذي يتكرر معه أكثر، والمجال تحت النشاط الذي يتكرر معه أكثر،
-   فلا يظهر مسار ولا مجال في أكثر من مكان، وتُجمع أعداده كلها في موضعه. */
+   • نوع النشاط يبقى كما في الطلب (لا ينتقل طلب من نوع إلى آخر).
+   • النشاط يُسمّى بأسماء القائمة المعتمدة (مثل «ثقافي تطويري معرفي»)، والمسار الذي اسمه نشاط في القائمة (مثل «حملات») يوضع تحت ذلك النشاط.
+   • داخل كل نوع: المسار تحت المجال الذي يتكرر معه أكثر، والمجال تحت النشاط الذي يتكرر معه أكثر،
+     فلا يتكرر مسار ولا مجال في أكثر من مكان، وتُجمع أعداده كلها في موضعه. */
+function actCanonProg(type, prog){
+  const L = actFormProgs(type); if(!prog) return 'أخرى';
+  const k = actNorm(prog).replace(/ي/g,'');
+  return L.find(x=>actNorm(x).replace(/ي/g,'')===k) || (type==='student' ? prog : (L.includes(prog) ? prog : 'أخرى'));
+}
 function actLocate(list){
   const base = new Map();
   list.forEach(o=>{ const a = actOf(o);
-    base.set(o.id, {type:a.type, prog:a.prog, field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)}); });
-  const top = m => { const r = {}; m.forEach((cnt,key)=>{ const [k,v] = key.split('\u0001'); if(!r[k] || cnt > r[k].c) r[k] = {v, c:cnt}; }); const o = {}; Object.keys(r).forEach(k=>o[k]=r[k].v); return o; };
-  const pf = new Map(); base.forEach(b=>{ if(b.path==='بلا مسار') return; const k = b.path+'\u0001'+b.field; pf.set(k, (pf.get(k)||0)+1); });
-  const pathHome = top(pf);
-  base.forEach(b=>{ if(pathHome[b.path]) b.field = pathHome[b.path]; });
-  const fp = new Map(); base.forEach(b=>{ if(b.field==='بلا مجال') return; const k = b.field+'\u0001'+b.type+'\u0002'+b.prog; fp.set(k, (fp.get(k)||0)+1); });
-  const fieldHome = top(fp);
-  base.forEach(b=>{ const h = fieldHome[b.field]; if(h){ const [t,p] = h.split('\u0002'); b.type = t; b.prog = p; } });
+    base.set(o.id, {type:a.type, prog:actCanonProg(a.type, a.prog), field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)}); });
+  const SEP = '\u0001';
+  const top = m => { const r = {}; m.forEach((cnt,key)=>{ const i = key.lastIndexOf(SEP); const k = key.slice(0,i), v = key.slice(i+1); if(!r[k] || cnt > r[k].c) r[k] = {v, c:cnt}; }); const o = {}; Object.keys(r).forEach(k=>o[k]=r[k].v); return o; };
+  const cnt = (fn)=>{ const m = new Map(); base.forEach(b=>{ const k = fn(b); if(k) m.set(k, (m.get(k)||0)+1); }); return top(m); };
+  /* المسار ← المجال الأكثر تكرارًا معه (داخل نفس النوع) */
+  const pathHome = cnt(b=> b.path==='بلا مسار' ? null : b.type+'|'+b.path+SEP+b.field);
+  base.forEach(b=>{ const h = pathHome[b.type+'|'+b.path]; if(h) b.field = h; });
+  /* المجال ← النشاط الأكثر تكرارًا معه (داخل نفس النوع) */
+  const fieldHome = cnt(b=> b.field==='بلا مجال' ? null : b.type+'|'+b.field+SEP+b.prog);
+  base.forEach(b=>{ const h = fieldHome[b.type+'|'+b.field]; if(h) b.prog = h; });
+  /* مسار اسمه نشاط في القائمة (مثل «حملات») يوضع تحت ذلك النشاط */
+  base.forEach(b=>{ const L = actFormProgs(b.type); const k = actNorm(b.path).replace(/ي/g,'');
+    const m = L.find(x=>actNorm(x).replace(/ي/g,'')===k); if(m && m!==b.prog){ b.prog = m; b.field = m; } });
   return base;
 }
 /* صفوف التقرير الهرمي: نوع النشاط ← النشاط ← المجال ← المسار
@@ -188,7 +200,7 @@ function actFlatRows(D){
       (p.fields||[]).forEach(f=>{
         const same = actNorm(f.name).replace(/ي/g,'')===actNorm(p.name).replace(/ي/g,'');
         if(!same) out.push({lv:2, name:f.name, r:f, kind:'المجال'});
-        f.paths.forEach(x=>out.push({lv:same?2:3, name:x.name, r:x, kind:'المسار'}));
+        f.paths.forEach(x=>{ if(same && actNorm(x.name).replace(/ي/g,'')===actNorm(p.name).replace(/ي/g,'')) return; out.push({lv:same?2:3, name:x.name, r:x, kind:'المسار'}); });
       });
     });
   });
