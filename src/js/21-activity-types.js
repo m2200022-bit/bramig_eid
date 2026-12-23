@@ -110,8 +110,10 @@ function actFormRead(){
 function actReportData(list, from, to){
   const stat = o => ({ events:1, days:daysCount(o.date, orderEnd(o)),
     hours:computeHours(o.timeFrom, o.timeTo, o.date, o.dateTo), people:Number(o.participantsCount)||0 });
+  /* موقع كل طلب في الشجرة، مع دمج المسارات المتشابهة وجعل كل مسار ومجال في مكان واحد فقط */
+  const LOC = actLocate(list);
   const T = ACT_TYPES.map(t=>({id:t.id, name:t.name, progs:new Map(), list:[]}));
-  list.forEach(o=>{ const a = actOf(o); const g = T.find(x=>x.id===a.type) || T[0];
+  list.forEach(o=>{ const a = LOC.get(o.id); const g = T.find(x=>x.id===a.type) || T[0];
     g.list.push(o); const p = g.progs.get(a.prog) || {name:a.prog, list:[]}; p.list.push(o); g.progs.set(a.prog, p); });
   const sum = (L)=>{ const r = {events:0, days:0, hours:0, people:0}; L.forEach(o=>{ const s=stat(o); r.events++; r.days+=s.days; r.hours+=s.hours; r.people+=s.people; });
     r.hours = Math.round(r.hours*10)/10; r.trainers = new Set(L.flatMap(o=>o.trainerIds||[])).size; r.places = new Set(L.map(o=>o.schoolId).filter(Boolean)).size; return r; };
@@ -129,7 +131,7 @@ function actReportData(list, from, to){
     /* تحت كل نشاط: المجال ← المسار */
     const nm = (arr,id,d)=>(arr.find(x=>x.id===id)||{}).name || d;
     const sub = L=>{ const fm = new Map();
-      L.forEach(o=>{ const fn = nm(state.fields,o.fieldId,'بلا مجال'), pn = nm(state.programTypes,o.programTypeId,'بلا مسار');
+      L.forEach(o=>{ const a = LOC.get(o.id), fn = a.field, pn = a.path;
         const f = fm.get(fn) || {name:fn, list:[], pm:new Map()}; f.list.push(o);
         const pp = f.pm.get(pn) || {name:pn, list:[]}; pp.list.push(o); f.pm.set(pn, pp); fm.set(fn, f); });
       return [...fm.values()].map(f=>({name:f.name, ...sum(f.list), paths:[...f.pm.values()].map(x=>({name:x.name, ...sum(x.list)})).sort((a,b)=>b.events-a.events)}))
@@ -145,6 +147,36 @@ function actReportData(list, from, to){
   });
 }
 
+/* دمج المسارات في التقرير: كل مجموعة تُعرض باسم واحد */
+const ACT_PATH_MERGE = [
+  {to:'فرسان التحدي', re:/فرسان التحدي|مواهب ومسابقات|مسابقات ذهنيه/},
+  {to:'بقيمي أسمو', re:/بقيمي اسمو/},
+  {to:'التعلم باللعب', re:/التعلم باللعب/},
+  {to:'لغتي هويتي', re:/لغتي هويتي/},
+  {to:'حملات', re:/^حملات$|^الحملات$/},
+];
+function actPathName(o){
+  const n = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
+  if(!n) return 'بلا مسار';
+  const k = actNorm(n); const m = ACT_PATH_MERGE.find(x=>x.re.test(k));
+  return m ? m.to : n.trim();
+}
+/* يحدد لكل طلب: نوع النشاط والنشاط والمجال والمسار في التقرير.
+   المسار يُوضع تحت المجال الذي يتكرر معه أكثر، والمجال تحت النشاط الذي يتكرر معه أكثر،
+   فلا يظهر مسار ولا مجال في أكثر من مكان، وتُجمع أعداده كلها في موضعه. */
+function actLocate(list){
+  const base = new Map();
+  list.forEach(o=>{ const a = actOf(o);
+    base.set(o.id, {type:a.type, prog:a.prog, field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)}); });
+  const top = m => { const r = {}; m.forEach((cnt,key)=>{ const [k,v] = key.split('\u0001'); if(!r[k] || cnt > r[k].c) r[k] = {v, c:cnt}; }); const o = {}; Object.keys(r).forEach(k=>o[k]=r[k].v); return o; };
+  const pf = new Map(); base.forEach(b=>{ if(b.path==='بلا مسار') return; const k = b.path+'\u0001'+b.field; pf.set(k, (pf.get(k)||0)+1); });
+  const pathHome = top(pf);
+  base.forEach(b=>{ if(pathHome[b.path]) b.field = pathHome[b.path]; });
+  const fp = new Map(); base.forEach(b=>{ if(b.field==='بلا مجال') return; const k = b.field+'\u0001'+b.type+'\u0002'+b.prog; fp.set(k, (fp.get(k)||0)+1); });
+  const fieldHome = top(fp);
+  base.forEach(b=>{ const h = fieldHome[b.field]; if(h){ const [t,p] = h.split('\u0002'); b.type = t; b.prog = p; } });
+  return base;
+}
 /* صفوف التقرير الهرمي: نوع النشاط ← النشاط ← المجال ← المسار
    (في الأنشطة الطلابية النشاط هو المجال نفسه، فلا يتكرر مستوى المجال) */
 function actFlatRows(D){
