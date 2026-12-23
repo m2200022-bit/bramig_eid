@@ -38,7 +38,7 @@ function actGuess(o){
 /* التصنيف الفعلي للطلب: المحفوظ أولًا، ثم التلقائي */
 function actOf(o){
   if(o && o.actType){
-    const prog = o.actType==='student' ? ((state.fields.find(f=>f.id===o.fieldId)||{}).name || o.actProgram || 'أخرى') : (o.actProgram || 'أخرى');
+    const prog = o.actProgram || (o.actType==='student' ? ((state.fields.find(f=>f.id===o.fieldId)||{}).name || 'أخرى') : 'أخرى');
     return {type:o.actType, prog};
   }
   return actGuess(o||{});
@@ -58,50 +58,52 @@ async function actMigrateOnce(){
   autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actMigrateOnce(); }, 2500); return r; };
 })();
 
-/* ── خانة نوع النشاط في نموذج الطلب ── */
+/* ── خانة نوع النشاط في نموذج الطلب: قائمتان منسدلتان (النوع ← البرنامج) ── */
+function actFormProgs(type){ const t = ACT_TYPES.find(x=>x.id===type); return t ? (t.progs || ACT_STUDENT_FIELDS) : []; }
+function actFieldByName(n){ const k = actNorm(n).replace(/ي/g,''); return state.fields.find(f=>actNorm(f.name).replace(/ي/g,'')===k); }
 function actFormCellHtml(editing){
   const cur = editing ? actOf(editing) : null;
-  return `<tr><td colspan="5" id="f_actCell"><label>${icon('layers',13)} نوع النشاط</label>
-    <div class="act-pick" role="radiogroup" aria-label="نوع النشاط">
-      ${ACT_TYPES.map(t=>`<label class="act-opt"><input type="radio" name="f_actType" value="${t.id}" ${cur&&cur.type===t.id?'checked':''}>
-        <span>${icon(t.ic,16)}<b>${t.name}</b><small>${t.progs ? t.progs.join('، ') : 'برامج المدارس حسب المجال'}</small></span></label>`).join('')}
-    </div>
-    <div class="act-prog" id="f_actProgWrap" ${cur && cur.type!=='student' ? '' : 'hidden'}>
-      <label for="f_actProg">البرنامج</label>
-      <select id="f_actProg">${cur && cur.type!=='student' ? actProgsOf(cur.type).map(p=>`<option ${p===cur.prog?'selected':''}>${escapeHtml(p)}</option>`).join('') : ''}</select>
-    </div>
-    <p class="helper act-hint" id="f_actHint"></p>
-  </td></tr>`;
+  return `<tr><td colspan="5" id="f_actCell"><div class="act-row">
+    <div class="act-col"><label for="f_actType">${icon('layoutGrid',13)} نوع النشاط</label>
+      <select id="f_actType"><option value="">-- اختر نوع النشاط --</option>${ACT_TYPES.map(t=>`<option value="${t.id}" ${cur&&cur.type===t.id?'selected':''}>${t.name}</option>`).join('')}</select></div>
+    <div class="act-col"><label for="f_actProg">${icon('list',13)} النشاط</label>
+      <select id="f_actProg" ${cur?'':'disabled'}><option value="">-- اختر النوع أولًا --</option></select></div>
+  </div><p class="helper act-hint" id="f_actHint"></p></td></tr>`;
 }
 function actFormWire(editing){
-  const cell = document.getElementById('f_actCell'); if(!cell) return;
-  const radios = [...cell.querySelectorAll('input[name=f_actType]')];
-  const wrap = document.getElementById('f_actProgWrap'), sel = document.getElementById('f_actProg'), hint = document.getElementById('f_actHint');
-  let touched = !!(editing && editing.actType);
-  const setType = (type, prog)=>{
-    radios.forEach(r=>r.checked = r.value===type);
-    const stu = type==='student';
-    wrap.hidden = stu;
-    if(!stu){ sel.innerHTML = actProgsOf(type).map(p=>`<option ${p===prog?'selected':''}>${escapeHtml(p)}</option>`).join(''); }
-    hint.textContent = stu ? 'البرنامج في الأنشطة الطلابية والشبابية هو «مجال المبادرة» المختار أدناه.' : '';
+  const tSel = document.getElementById('f_actType'), pSel = document.getElementById('f_actProg'), hint = document.getElementById('f_actHint');
+  if(!tSel || !pSel) return;
+  const fEl = document.getElementById('f_field');
+  let touched = !!(editing && editing.actType), syncing = false;
+  const fill = (type, prog, keepOld)=>{
+    tSel.value = type || '';
+    const L = actFormProgs(type);
+    pSel.disabled = !type;
+    pSel.innerHTML = type ? `<option value="">-- اختر النشاط --</option>` + L.map(p=>`<option ${p===prog||(prog&&actNorm(p).replace(/ي/g,'')===actNorm(prog).replace(/ي/g,''))?'selected':''}>${escapeHtml(p)}</option>`).join('')
+                          : `<option value="">-- اختر النوع أولًا --</option>`;
+    if(keepOld && type && prog && !pSel.value && L.length){ /* طلب قديم ببرنامج خارج القائمة: نُبقيه ظاهرًا */
+      pSel.insertAdjacentHTML('beforeend', `<option selected>${escapeHtml(prog)}</option>`); }
+    hint.textContent = type==='student' ? 'اختيار النشاط هنا يضبط «مجال المبادرة» تلقائيًا.' : '';
   };
+  /* الطلابية: النشاط = مجال المبادرة (تزامن في الاتجاهين) */
+  const toField = ()=>{ if(tSel.value!=='student' || !fEl) return; const f = actFieldByName(pSel.value); if(f && fEl.value!==f.id){ syncing=true; fEl.value = f.id; fEl.dispatchEvent(new Event('change')); syncing=false; } };
   const guess = ()=>{
-    if(touched) return;
-    const o = { title:(document.getElementById('f_title')||{}).value, fieldId:(document.getElementById('f_field')||{}).value,
+    if(touched || syncing) return;
+    const o = { title:(document.getElementById('f_title')||{}).value, fieldId:fEl?fEl.value:'',
       programTypeId:(document.getElementById('f_ptype')||{}).value, schoolId:(document.getElementById('f_school')||{}).value };
-    const g = actGuess(o); setType(g.type, g.prog);
+    const g = actGuess(o); fill(g.type, g.prog);
   };
-  radios.forEach(r=>r.addEventListener('change', ()=>{ touched = true; setType(r.value, null); }));
-  sel.addEventListener('change', ()=>{ touched = true; });
-  ['f_title','f_field','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
-  if(editing){ const c = actOf(editing); setType(c.type, c.prog); } else guess();
+  tSel.addEventListener('change', ()=>{ touched = true; fill(tSel.value, null); });
+  pSel.addEventListener('change', ()=>{ touched = true; toField(); });
+  if(fEl) fEl.addEventListener('change', ()=>{ if(syncing) return;
+    if(tSel.value==='student'){ const f = state.fields.find(x=>x.id===fEl.value); if(f) fill('student', f.name); } else guess(); });
+  ['f_title','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
+  if(editing){ const c = actOf(editing); fill(c.type, c.prog, true); } else fill('', null);
 }
 function actFormRead(){
-  const r = document.querySelector('#f_actCell input[name=f_actType]:checked');
-  if(!r) return null;
-  const type = r.value;
-  if(type==='student'){ const f = state.fields.find(x=>x.id===(document.getElementById('f_field')||{}).value); return {actType:type, actProgram:f?f.name:''}; }
-  return {actType:type, actProgram:(document.getElementById('f_actProg')||{}).value || 'أخرى'};
+  const tSel = document.getElementById('f_actType'), pSel = document.getElementById('f_actProg');
+  if(!tSel || !tSel.value) return null;
+  return {actType:tSel.value, actProgram:(pSel && pSel.value) || 'أخرى'};
 }
 
 /* ── تقرير «نوع النشاط»: تجميع البرامج تحت الأنواع الثلاثة ── */

@@ -4847,3 +4847,6 @@ table.act-tbl tfoot td{ background:#7D2037; color:#fff; font-weight:800; }
 .act-hint{ margin:4px 0 0; font-size:11.5px; } .act-hint:empty{ display:none; }
 @media (max-width:700px){ .act-pick{ grid-template-columns:1fr; } }
 #content .tbl-scroll > table.act-tbl, #content table.act-tbl{ width:100%!important; min-width:100%!important; } table.act-tbl td:first-child{ min-width:230px; }
+.act-row{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.act-col{ display:flex; flex-direction:column; gap:4px; } .act-col label{ margin:0; font-weight:700; } .act-col select{ width:100%; }
+@media (max-width:700px){ .act-row{ grid-template-columns:1fr; } }

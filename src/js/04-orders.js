@@ -1589,6 +1589,9 @@ function renderOrderForm(sub){
     const benefTxt = formBenef();
 
     // التحقق من الحقول الإجبارية في كل الأقسام
+    { const _t = document.getElementById('f_actType'), _p = document.getElementById('f_actProg');
+      if(_t && !_t.value){ toast('يرجى اختيار نوع النشاط'); return; }
+      if(_p && !_p.value){ toast('يرجى اختيار النشاط'); return; } }
     if(!fieldId){ toast('يرجى اختيار مجال المبادرة'); return; }
     if(!ptypeId){ toast('يرجى اختيار مسار المبادرة'); return; }
     if(!title){ toast('يرجى إدخال عنوان المبادرة'); return; }
