@@ -4890,3 +4890,17 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .cc-ed[hidden]{ display:none!important; }
 @media (max-width:640px){ .cc-head{ flex-wrap:wrap; } .cc-mt{ max-width:100%; } }
 #modalBox .cc-tools .btn{ min-height:30px!important; height:30px; }
+/* الجمعة والسبت باللون الأزرق في جدول الإتاحة */
+@media screen{
+  table.av-tbl thead th.off{ background:#2F6FB5 !important; color:#fff !important; }
+  table.av-tbl thead th.off *{ color:#fff !important; }
+  table.av-tbl td.off button{ background:#CFE2F7 !important; border:1px solid #8DB6E6 !important; }
+  table.av-tbl td.off{ background:#EAF3FD !important; }
+  .av-legend .lg.off{ background:#CFE2F7; border:1px solid #8DB6E6; }
+}
+/* الإرسال بالبريد */
+.em-file{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #EADFD5; border-radius:12px; background:#FFFDF9; margin:6px 0 8px; }
+.em-file svg{ width:22px; height:22px; color:#B23A3A; flex:none; } .em-file b{ display:block; font-size:12.5px; word-break:break-word; } .em-file small{ font-size:11px; color:#8B7B80; }
+.em-spin{ width:28px; height:28px; border-radius:50%; border:3px solid #EADFD5; border-top-color:#7D2037; margin:12px auto; animation:em-rot .8s linear infinite; }
+@keyframes em-rot{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce){ .em-spin{ animation-duration:2.4s; } }

@@ -265,6 +265,39 @@ function renderSchedulePage(c){
   ];
   c.innerHTML = `
   ${pkKpisHtml(SC_KPIS, window.__schedSt, 'data-scst')}
+  <div class="pk-card av2" id="av2">
+    <div class="pk-head">
+      <h2 class="pk-title">${icon('users',18)} إتاحة مقدّمي المبادرات <span class="pk-sub">${escapeHtml(fmtDate(F))} — ${escapeHtml(fmtDate(T))}</span></h2>
+      <span class="sp">
+        <span class="av-nav" role="group" aria-label="التنقل بين الفترات">
+          <button type="button" class="pk-btn ic sm" id="av_prev" title="الفترة السابقة" aria-label="الفترة السابقة">${icon('chevronRight',15)}</button>
+          <label class="av-month" title="اختيار الشهر">${icon('calendar',14)}<input type="month" id="av_month" value="${F.slice(0,7)}" aria-label="اختيار الشهر"></label>
+          <button type="button" class="pk-btn ic sm" id="av_next" title="الفترة التالية" aria-label="الفترة التالية">${icon('chevronLeft',15)}</button>
+        </span>
+        <button type="button" class="pk-btn" id="av_group" title="جمع مقدّمين محددين في جدول واحد وطباعة كشف للجهات">${icon('users',15)} مجموعة المقدّمين</button>
+        <button type="button" class="pk-btn" onclick="window.__openRep='trainer';currentPage='reports';render();" title="فعاليات مقدّم أو أكثر خلال فترة — عرض وطباعة وExcel">${icon('users',15)} تقرير مقدم الفعالية</button>
+        <button type="button" class="pk-btn" onclick="openAvailReport()" title="الأيام والأوقات المتاحة لمقدّمين تختارهم خلال فترة — للإرسال إلى المدارس">${icon('calendar',15)} تقرير الأيام المتاحة</button>
+        <button type="button" class="pk-btn" id="av_print">${icon('printer',15)} طباعة</button>
+        <button type="button" class="pk-btn pri" id="av_export" aria-haspopup="menu">${icon('download',15)} تصدير ${icon('chevronDown',13,'caret')}</button>
+      </span>
+    </div>
+    <div class="av-body">
+      <div id="av_kpis"></div>
+      <div class="av-tools">
+        <div class="pk-search">${icon('search',15)}<input id="av_q" type="search" autocomplete="off" placeholder="ابحث عن مقدّم المبادرة..." aria-label="ابحث عن مقدّم المبادرة" value="${escapeHtml(window.__avQ||'')}"></div>
+        <span class="pk-seg" id="av_flt" role="tablist" aria-label="تصفية">
+          ${[['','الكل'],['clash','لديه تعارض'],['busy','مشغول'],['free','متاح بالكامل'],['leave','في إجازة']].map(x=>`<button type="button" data-avf="${x[0]}" class="${(window.__avF||'')===x[0]?'on':''}">${x[1]}</button>`).join('')}
+        </span>
+      </div>
+      <div class="av-legend" aria-label="دليل الألوان">
+        <span><i class="lg free"></i>متاح</span><span><i class="lg busy"></i>مشغول</span><span><i class="lg off"></i>الجمعة والسبت — عطلة أسبوعية</span>
+        <span><i class="lg leave"></i>إجازة</span><span><i class="lg clash">!</i>تعارض</span>
+        <span class="hint">${icon('info',13)} اضغط على أي يوم لعرض تفاصيله</span>
+      </div>
+      <div id="av_grid" class="av-grid-wrap"></div>
+      <div id="av_clash"></div>
+    </div>
+  </div>
   <div class="pk-card sc-card">
     <div class="pk-head">
       <h2 class="pk-title">${icon('calendar',18)} جدول المقدّمين <span class="pk-sub">${escapeHtml(fmtDate(F))} — ${escapeHtml(fmtDate(T))}</span></h2>
@@ -330,39 +363,7 @@ function renderSchedulePage(c){
   </div>
 
 
-  <div class="pk-card av2" id="av2">
-    <div class="pk-head">
-      <h2 class="pk-title">${icon('users',18)} إتاحة مقدّمي المبادرات <span class="pk-sub">${escapeHtml(fmtDate(F))} — ${escapeHtml(fmtDate(T))}</span></h2>
-      <span class="sp">
-        <span class="av-nav" role="group" aria-label="التنقل بين الفترات">
-          <button type="button" class="pk-btn ic sm" id="av_prev" title="الفترة السابقة" aria-label="الفترة السابقة">${icon('chevronRight',15)}</button>
-          <label class="av-month" title="اختيار الشهر">${icon('calendar',14)}<input type="month" id="av_month" value="${F.slice(0,7)}" aria-label="اختيار الشهر"></label>
-          <button type="button" class="pk-btn ic sm" id="av_next" title="الفترة التالية" aria-label="الفترة التالية">${icon('chevronLeft',15)}</button>
-        </span>
-        <button type="button" class="pk-btn" id="av_group" title="جمع مقدّمين محددين في جدول واحد وطباعة كشف للجهات">${icon('users',15)} مجموعة المقدّمين</button>
-        <button type="button" class="pk-btn" onclick="window.__openRep='trainer';currentPage='reports';render();" title="فعاليات مقدّم أو أكثر خلال فترة — عرض وطباعة وExcel">${icon('users',15)} تقرير مقدم الفعالية</button>
-        <button type="button" class="pk-btn" onclick="openAvailReport()" title="الأيام والأوقات المتاحة لمقدّمين تختارهم خلال فترة — للإرسال إلى المدارس">${icon('calendar',15)} تقرير الأيام المتاحة</button>
-        <button type="button" class="pk-btn" id="av_print">${icon('printer',15)} طباعة</button>
-        <button type="button" class="pk-btn pri" id="av_export" aria-haspopup="menu">${icon('download',15)} تصدير ${icon('chevronDown',13,'caret')}</button>
-      </span>
-    </div>
-    <div class="av-body">
-      <div id="av_kpis"></div>
-      <div class="av-tools">
-        <div class="pk-search">${icon('search',15)}<input id="av_q" type="search" autocomplete="off" placeholder="ابحث عن مقدّم المبادرة..." aria-label="ابحث عن مقدّم المبادرة" value="${escapeHtml(window.__avQ||'')}"></div>
-        <span class="pk-seg" id="av_flt" role="tablist" aria-label="تصفية">
-          ${[['','الكل'],['clash','لديه تعارض'],['busy','مشغول'],['free','متاح بالكامل'],['leave','في إجازة']].map(x=>`<button type="button" data-avf="${x[0]}" class="${(window.__avF||'')===x[0]?'on':''}">${x[1]}</button>`).join('')}
-        </span>
-      </div>
-      <div class="av-legend" aria-label="دليل الألوان">
-        <span><i class="lg free"></i>متاح</span><span><i class="lg busy"></i>مشغول</span><span><i class="lg off"></i>عطلة أسبوعية</span>
-        <span><i class="lg leave"></i>إجازة</span><span><i class="lg clash">!</i>تعارض</span>
-        <span class="hint">${icon('info',13)} اضغط على أي يوم لعرض تفاصيله</span>
-      </div>
-      <div id="av_grid" class="av-grid-wrap"></div>
-      <div id="av_clash"></div>
-    </div>
-  </div>`;
+`;
 
   /* التفاعل */
   c.querySelectorAll('[data-span]').forEach(b=>{
