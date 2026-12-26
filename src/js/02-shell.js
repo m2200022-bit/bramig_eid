@@ -138,7 +138,9 @@ function render(){
   renderRefreshBtn();
   const c = document.getElementById('content'); c.innerHTML='';
   c.classList.remove('big-inputs');   // تُضاف فقط للصفحات التي تحتاجها
-  if(currentPage==='home'){ renderHome(c); try{ appendHomeOps(c); }catch(e){ console.warn(e); } appendHomeTargets(c); try{ appendHomeOccasions(c); }catch(e){ console.warn(e); }
+  /* صفحات الإدارة والإعدادات في حزمة تُحمَّل عند أول فتح */
+  if(['settings','trainerPortal','approvals','stats','results','distributions'].includes(currentPage) && !lazyReady('admin')){ lazyPage(c, 'admin'); }
+  else if(currentPage==='home'){ renderHome(c); try{ appendHomeOps(c); }catch(e){ console.warn(e); } appendHomeTargets(c); try{ appendHomeOccasions(c); }catch(e){ console.warn(e); }
     if(window.__scrollOps){ window.__scrollOps=false; setTimeout(()=>{ const t=document.getElementById('homeOps'); if(t) t.scrollIntoView({block:'start'}); }, 60); } }
   else if(currentPage==='newOrder'){ orderSubTab='new'; renderOrderPage(c); }
   else if(currentPage==='ordersList'){ orderSubTab='list'; renderOrderPage(c); }
@@ -465,18 +467,7 @@ function checkAcademicDate(date, dateTo){
   }
   return out;
 }
-function academicCalendarTable(){
-  return `<div class="tbl-scroll"><table>
-    <thead><tr><th style="min-width:260px;">البيان</th><th>من</th><th>إلى</th><th>النوع</th></tr></thead>
-    <tbody>${ACADEMIC_CALENDAR.map((ev,i,A)=>`${!i||A[i-1].y!==ev.y?`<tr><th colspan="4" style="text-align:right;background:#F4ECE6;color:#7D2037;">العام الأكاديمي ${ev.y||''}</th></tr>`:''}<tr>
-      <td style="text-align:right;">${escapeHtml(ev.t)}</td>
-      <td>${fmtDate(ev.from)}</td>
-      <td>${ev.to!==ev.from?fmtDate(ev.to):'—'}</td>
-      <td>${isAdultEdExam(ev)
-        ? `<span class="badge" style="background:#E4EDF2;color:#3E7894;" title="مستبعدة من منع الفعاليات">تعليم الكبار — لا يمنع</span>`
-        : `<span class="badge" style="background:${KIND_COLOR[ev.kind]};color:#fff;">${KIND_LABEL[ev.kind]}</span>`}</td>
-    </tr>`).join('')}</tbody></table></div>`;
-}
+
 /* ══ شارات الحالة الملوّنة ══ */
 /* ألوان الحالات الموحّدة — نفس الدلالة في الجداول والتقويم ومركز التشغيل والرئيسية:
    قادمة = أزرق · اليوم = تركوازي · منجزة = أخضر · تحتاج متابعة/لم تتم = أحمر · مؤجّلة = كهرماني · ملغاة = رمادي */
@@ -499,59 +490,11 @@ function doneBadge(v){
   const s = DONE_STYLES[v||''] || DONE_STYLES[''];
   return pill(v || 'لم تنجز بعد', s.bg, s.fg);
 }
-function stateBadge(v){
-  const s = STATE_STYLES[v||'active'] || STATE_STYLES['active'];
-  return pill(s.label, s.bg, s.fg);
-}
+
 /* صف تفصيلي بشريط نسبة — بأسلوب جداول لوحة التحكم */
-function breakdownRows(items, total){
-  if(!items.length) return `<tr><td colspan="3" style="text-align:center;color:#999;padding:10px;">لا توجد بيانات</td></tr>`;
-  return items.map(it=>{
-    const pct = total ? Math.round((it.count/total)*1000)/10 : 0;
-    return `<tr>
-      <td style="text-align:right;">${escapeHtml(it.name)}</td>
-      <td style="width:44%;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div style="flex:1;height:8px;background:#EFEDE6;border-radius:20px;overflow:hidden;">
-            <div style="width:${pct}%;height:100%;background:${it.color||'#5A142F'};"></div>
-          </div>
-        </div>
-      </td>
-      <td style="width:64px;">${it.count}</td>
-      <td style="width:64px;direction:ltr;">${pct}%</td>
-    </tr>`;
-  }).join('');
-}
+
 /* ══ رسم دائري (Donut) بلا مكتبات — SVG خالص ══ */
-function donutChart(items, centerLabel, centerValue){
-  const total = items.reduce((s,x)=>s+x.count,0);
-  if(!total) return '<div class="empty-state">لا توجد بيانات</div>';
-  const R = 62, SW = 22, C = 2*Math.PI*R;
-  let acc = 0;
-  const arcs = items.map(it=>{
-    const frac = it.count/total;
-    const dash = `${(frac*C).toFixed(2)} ${(C-frac*C).toFixed(2)}`;
-    const off = (-acc*C).toFixed(2);
-    acc += frac;
-    return `<circle cx="80" cy="80" r="${R}" fill="none" stroke="${it.color}" stroke-width="${SW}"
-      stroke-dasharray="${dash}" stroke-dashoffset="${off}" transform="rotate(-90 80 80)"></circle>`;
-  }).join('');
-  const legend = items.map(it=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">
-      <span style="width:9px;height:9px;border-radius:50%;background:${it.color};flex:none;"></span>
-      <span style="flex:1;font-size:12.5px;color:#333;">${escapeHtml(it.name)}</span>
-      <span style="font-size:12.5px;font-weight:700;color:#111;direction:ltr;">${it.count}</span>
-    </div>`).join('');
-  return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center;">
-    <div style="position:relative;flex:none;">
-      <svg width="160" height="160" viewBox="0 0 160 160">${arcs}</svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
-        <div style="font-size:11.5px;color:#777;">${escapeHtml(centerLabel)}</div>
-        <div style="font-size:26px;font-weight:700;color:#111;direction:ltr;">${centerValue}</div>
-      </div>
-    </div>
-    <div style="flex:1;min-width:150px;">${legend}</div>
-  </div>`;
-}
+
 /* ══ رسم أعمدة بلا مكتبات ══ */
 function barChart(items){
   const max = Math.max(...items.map(x=>x.count), 1);

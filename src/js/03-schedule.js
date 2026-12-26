@@ -1706,24 +1706,7 @@ function renderHome(c){
 }
 
 /* حلقة توزيع بسيطة مرسومة بـ SVG */
-function donutSvg(parts, total){
-  const R = 54, C = 2 * Math.PI * R, W = 15;
-  const sum = parts.reduce((s,p)=>s+p.v, 0) || 1;
-  let off = 0;
-  const arcs = parts.map(p=>{
-    const len = p.v / sum * C;
-    const seg = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${p.c}" stroke-width="${W}"
-      stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"
-      transform="rotate(-90 70 70)" stroke-linecap="butt"></circle>`;
-    off += len; return seg;
-  }).join('');
-  return `<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="توزيع الحالات" style="flex:none;">
-    <circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--ds-line-2)" stroke-width="${W}"></circle>
-    ${arcs}
-    <text x="70" y="66" text-anchor="middle" font-size="25" font-weight="800" fill="var(--ds-ink)">${total}</text>
-    <text x="70" y="86" text-anchor="middle" font-size="11" fill="var(--ds-ink-3)">فعالية سارية</text>
-  </svg>`;
-}
+
 
 function trainerNames(order){
   return (order.trainerIds||[]).map(id=>{ const t=state.trainers.find(x=>x.id===id); return t?t.name:''; }).filter(Boolean).join('، ');
@@ -1739,19 +1722,7 @@ function phoneLink(phone){
   return `<a href="tel:${digits}" style="color:inherit;text-decoration:underline;white-space:nowrap;">${escapeHtml(p)}</a>`;
 }
 /* رقم هاتف + أيقونة اتصال + أيقونة واتساب، تُستخدم في أمر التكليف بجانب هاتف المشرف/مقدم المبادرة */
-function phoneLinkWithIcons(phone){
-  const p = (phone||'').toString().trim();
-  if(!p) return '-';
-  const digits = p.replace(/[^\d+]/g,'');
-  const bare = digits.replace(/^\+/,'').replace(/^0+/,'');
-  const waDigits = bare.length<=8 ? '974'+bare : bare;
-  const waSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#25D366" style="vertical-align:-1px;"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.8 14.09c-.24.68-1.4 1.3-1.94 1.38-.5.07-1.12.1-1.81-.11-.42-.13-.95-.31-1.64-.6-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.17-1.56-1.17-2.97s.74-2.11 1-2.4c.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.65.49.24.58.82 2 .89 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.29-.12.57.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.67.79 1.96.93.29.14.48.22.55.34.07.12.07.7-.17 1.38z"/></svg>`;
-  const telSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#1E9E57" style="vertical-align:-1px;"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.4 0 .7-.2 1l-2.3 2.2z"/></svg>`;
-  return `<span style="white-space:nowrap;color:#111;"><span class="num-f">${escapeHtml(p)}</span>
-    <a href="tel:${digits}" title="اتصال" style="text-decoration:none;margin-inline-start:5px;">${telSvg}</a>
-    <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener noreferrer" title="واتساب" style="text-decoration:none;margin-inline-start:3px;">${waSvg}</a>
-  </span>`;
-}
+
 
 /* ============ Order tables ============ */
 /* Enhances a report table: wraps it for horizontal scroll, adds a toolbar with
@@ -2188,15 +2159,7 @@ function ordExcelList(list, desc){
   exportToExcel('قائمة_الطلبات.xlsx', ORD_LIST_HDR, orderRowsFor(list),
     `قائمة طلبات الفعاليات والمبادرات (${list.length} ${eventWord(list.length)})${desc?' — '+desc:''}`);
 }
-function ordersTableHtmlPrint(list){
-  if(!list.length) return `<div class="empty-state">لا توجد بيانات ضمن هذه المعايير</div>`;
-  return `<table class="print-table"><thead><tr><th>م</th><th>العنوان</th><th>التاريخ</th><th>الوقت</th><th>المدرسة</th><th>مقدم المبادرة</th><th>الإنجاز</th></tr></thead><tbody>
-  ${list.map(o=>{
-    const school = state.schools.find(s=>s.id===o.schoolId);
-    return `<tr><td>${o.serial}</td><td>${escapeHtml(o.title)}</td><td>${fullDateStr(o.date)}</td><td>${escapeHtml(fullTimeRange(o.timeFrom,o.timeTo))}</td>
-      <td>${school?escapeHtml(school.name):''}</td><td>${trainerMiniTable(o)}</td><td>${doneBadge(o.completionStatus)}</td></tr>`;
-  }).join('')}</tbody></table>`;
-}
+
 
 
 /* مركز التشغيل مدمج في الرئيسية: جدول المراحل ولوحات المتابعة تحت لوحة الرئيسية */

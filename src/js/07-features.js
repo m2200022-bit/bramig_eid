@@ -195,13 +195,6 @@ function openCommandPalette(){
   q.addEventListener('input', build);
   build(); setTimeout(()=>q.focus(), 20);
 }
-function openOrdersFiltered(text){
-  currentPage='ordersList'; render();
-  setTimeout(()=>{
-    const el = document.getElementById('ord_listFind');
-    if(el){ el.value = text; el.dispatchEvent(new Event('input')); el.focus(); }
-  }, 30);
-}
 document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey) && (e.key==='k' || e.key==='K' || e.key==='ك')){ e.preventDefault(); openCommandPalette(); }
 });
@@ -222,100 +215,6 @@ const SET_GROUPS = [
 const SET_CARD = { schools:'المدارس والمشرفون', trainers:'مقدمو الفعاليات', users:'المستخدمون وحسابات الدخول', fields:'مجالات المبادرة',
   paths:'مسارات المبادرة', admreq:'الطلبات الإدارية', venues:'أماكن التنفيذ الفعلية', resources:'الموارد التي تُحجز',
   org:'بيانات الجهة والشعار', data:'إدارة البيانات', danger:'النسخ الاحتياطي والاسترجاع' };
-function renderSettingsHub(c){
-  const pending = state.trainerRequests.filter(r=>r.status==='pending').length;
-  if(currentRole!=='admin'){
-    const tabs = [['portal','بوابة مقدّم الفعالية','users'],['occasions','تقويم المناسبات','calendar']];
-    if(!tabs.find(t=>t[0]===settingsTab)) settingsTab = tabs[0][0];
-    c.innerHTML = `<div class="hub-tabs" role="tablist">${tabs.map(t=>`<button type="button" role="tab" class="hub-tab${t[0]===settingsTab?' on':''}" data-hub="${t[0]}">${icon(t[2],16)}<span>${escapeHtml(t[1])}</span></button>`).join('')}</div><div id="hubBody"></div>`;
-    setRenderSub(c.querySelector('#hubBody'), settingsTab);
-    c.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; render(); });
-    return;
-  }
-  if(settingsTab==='lists') settingsTab = 'schools';
-  let grp = SET_GROUPS.find(g=>g.subs.some(x=>x[0]===settingsTab));
-  if(!grp){ grp = SET_GROUPS[0]; settingsTab = grp.subs[0][0]; }
-  const badge = id => id==='approvals' && pending ? `<em>${pending}</em>` : '';
-  const cur = grp.subs.find(x=>x[0]===settingsTab);
-  c.innerHTML = `<div class="set-wrap">
-      <aside class="set-nav" aria-label="أقسام الإعدادات">
-        <div class="set-nav-hd">${icon('settings',16)} الإعدادات</div>
-        <input class="set-find" id="setFind" placeholder="ابحث عن قسم…" autocomplete="off">
-        ${SET_GROUPS.map(g=>`<div class="set-g" data-g="${g.id}"><div class="set-gh">${escapeHtml(g.l)}</div>
-          ${g.subs.map(x=>`<button type="button" class="set-it${x[0]===settingsTab?' on':''}${x[0]==='danger'?' warn':''}" data-hub="${x[0]}">${icon(x[2],15)}<span>${escapeHtml(x[1])}</span>${badge(x[0])}</button>`).join('')}</div>`).join('')}
-      </aside>
-      <section class="set-main">
-        <div class="set-crumb"><span>${escapeHtml(grp.l)}</span>${icon('chevronLeft',13)}<b>${escapeHtml(cur?cur[1]:'')}</b></div>
-        <div id="hubBody"></div>
-      </section></div>`;
-  setRenderSub(c.querySelector('#hubBody'), settingsTab);
-  c.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>{ settingsTab=b.dataset.hub; render(); });
-  const f = c.querySelector('#setFind');
-  f.oninput = ()=>{ const v=f.value.trim();
-    c.querySelectorAll('.set-it').forEach(b=>b.style.display = !v || b.textContent.includes(v) ? '' : 'none');
-    c.querySelectorAll('.set-g').forEach(g=>g.style.display = Array.from(g.querySelectorAll('.set-it')).some(b=>b.style.display!=='none') ? '' : 'none'); };
-  f.onkeydown = e=>{ if(e.key==='Enter'){ const b=Array.from(c.querySelectorAll('.set-it')).find(x=>x.style.display!=='none'); if(b) b.click(); } };
-}
-function setRenderSub(body, id){
-  /* أقسام مدمجة: المستهدفات داخل المواسم، والعمليات الحساسة داخل الأمان */
-  if(id==='targets') id = 'seasons';
-  if(id==='danger') id = 'security';
-  if(id==='seasons' && !body.__merged){
-    const a = document.createElement('div'), b = document.createElement('div'); body.innerHTML=''; body.append(a, b);
-    renderSeasonsTab(a); b.__merged = true; renderTargetsEditor(b); return;
-  }
-  if(id==='security' && !body.__merged){
-    const a = document.createElement('div'), b = document.createElement('div'); body.innerHTML=''; body.append(a, b);
-    renderSecurityTab(a); b.__merged = true; setRenderSub(b, '__danger'); return;
-  }
-  if(id==='__danger') id = 'danger';
-  if(id==='approvals') return renderApprovalsPage(body);
-  if(id==='portal') return renderTrainerPortalPage(body);
-  if(id==='audit'){ body.innerHTML = auditCardHtml(); return; }
-  if(id==='targets') return renderTargetsEditor(body);
-  if(id==='seasons') return renderSeasonsTab(body);
-  if(id==='security') return renderSecurityTab(body);
-  if(id==='catalog') return renderCatalogTab(body);
-  if(id==='occasions') return renderOccasionsTab(body);
-  /* أقسام صفحة القوائم: تُرسم الصفحة كاملة (لتبقى كل الوظائف مربوطة) ويُعرض القسم المطلوب فقط */
-  renderSettingsPage(body);
-  const cards = Array.from(body.querySelectorAll(':scope > .card'));
-  const title = el => { const h = el.querySelector('h2'); return h ? h.textContent.replace(/\s+/g,' ').trim() : ''; };
-  const dataCard = cards.find(x=>title(x).startsWith(SET_CARD.data));
-  if(id==='danger' && dataCard){
-    /* العمليات الحساسة: الاسترجاع والأرشفة وحذف المكرر — تُنقل (بأزرارها وروابطها) إلى بطاقة تحذيرية */
-    const dz = document.createElement('div'); dz.className = 'card set-danger';
-    dz.innerHTML = `<h2>${icon('alert',15)} عمليات تؤثر على البيانات</h2><div class="helper" style="margin-bottom:10px;">تأكّد من أخذ نسخة احتياطية قبل أي عملية هنا.</div><div class="set-dz"></div>`;
-    const dzb = dz.querySelector('.set-dz');
-    Array.from(dataCard.querySelectorAll('button, input[type=file]')).forEach(b=>{
-      const t = (b.textContent||'') + ' ' + (b.getAttribute('onclick')||'') + ' ' + (b.id||'');
-      if(/استيراد نسخة|dm_restoreFile|أرشفة سنة|openArchiveModal|حذف المكرر|dm_dedupe/.test(t)) dzb.appendChild(b);
-    });
-    body.insertBefore(dz, body.firstChild);
-  } else if(id==='data' && dataCard){
-    Array.from(dataCard.querySelectorAll('button, input[type=file]')).forEach(b=>{
-      const t = (b.textContent||'') + ' ' + (b.getAttribute('onclick')||'') + ' ' + (b.id||'');
-      if(/استيراد نسخة|dm_restoreFile|أرشفة سنة|openArchiveModal|حذف المكرر|dm_dedupe/.test(t)) b.style.display='none';
-    });
-    const n = document.createElement('div'); n.className = 'helper'; n.style.marginTop = '8px';
-    n.innerHTML = `الاسترجاع والأرشفة وحذف المكرر في قسم <a href="#" onclick="settingsTab='security';render();return false;">الأمان والعمليات الحساسة</a>.`;
-    dataCard.appendChild(n);
-  }
-  const want = SET_CARD[id];
-  cards.forEach(x=>{ if(!(want && title(x).startsWith(want)) && !(id==='danger' && title(x).startsWith(SET_CARD.danger))) x.style.display='none'; });
-  /* عدّاد وبحث للقوائم الطويلة */
-  cards.filter(x=>x.style.display!=='none').forEach(x=>{
-    const rows = x.querySelectorAll('table tbody tr'); const h = x.querySelector('h2');
-    const real = Array.from(rows).filter(r=>!r.querySelector('.empty-state'));
-    if(h && real.length && !h.querySelector('.set-n')){ const e=document.createElement('span'); e.className='set-n'; e.textContent=real.length; const tn = Array.from(h.childNodes).find(n=>n.nodeType===3 && n.textContent.trim());
-      if(tn){ const w=document.createElement('span'); w.className='set-tt'; tn.replaceWith(w); w.append(document.createTextNode(tn.textContent.trim()+' '), e); } else h.appendChild(e); }
-    if(real.length > 8 && !x.querySelector('#schSearch')){
-      const q = document.createElement('input'); q.className = 'set-q'; q.placeholder = 'بحث في القائمة…'; q.autocomplete='off';
-      const tb = x.querySelector('table'); tb.parentNode.insertBefore(q, tb);
-      q.oninput = ()=>{ const v = q.value.trim(); real.forEach(r=>r.style.display = !v || r.textContent.includes(v) ? '' : 'none'); };
-    }
-  });
-}
 
 /* ══════════════════════════════════════════════════════════════════
    الفعاليات الأسبوعية المتكررة (المصلى المتنقل وأمثاله)
@@ -537,40 +436,7 @@ function progressBarHtml(r){
   return `<div class="tg-bar" title="منجزة ${r.done} · مجدولة ${r.planned} · المستهدف ${r.target}">
     <i class="d" style="width:${d}%"></i><i class="p" style="width:${p}%"></i></div>`;
 }
-function yearOptions(sel){
-  const set = new Set([acadYearOf(todayStr())]);
-  state.orders.forEach(o=>{ if(o.date) set.add(acadYearOf(o.date)); });
-  (state.targets||[]).forEach(t=>set.add(t.year));
-  const cur = acadYearOf(todayStr()); const [a] = cur.split('-').map(Number); set.add(`${a+1}-${a+2}`);
-  return Array.from(set).filter(Boolean).sort().reverse().map(y=>`<option value="${y}" ${y===sel?'selected':''}>${acadYearLabel(y)}${y===cur?' (الحالية)':''}</option>`).join('');
-}
 let targetsYear = '';
-function renderTargetsEditor(c){
-  if(!targetsYear) targetsYear = acadYearOf(todayStr());
-  const rows = targetsProgress(targetsYear);
-  c.innerHTML = `<div class="card">
-    <h2>${icon('flag',15)} المستهدفات السنوية لكل مجال
-      <select id="tg_year" style="width:auto;">${yearOptions(targetsYear)}</select></h2>
-    <div class="helper" style="margin-bottom:10px;">حدّد عدد الفعاليات المستهدف لكل مجال في السنة الدراسية (من أغسطس إلى يوليو). يُحسب المنجز من الفعاليات المقيّمة «تم»، ويظهر المجدول بلون أفتح. يظهر التقدّم في الصفحة الرئيسية وفي تقرير «المستهدفات السنوية».</div>
-    <table class="set-table tg-tbl"><thead><tr><th style="text-align:right;">المجال</th><th style="width:120px;">المستهدف</th><th>المنجزة</th><th>المجدولة</th><th style="width:34%;">التقدّم</th><th>النسبة</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td style="text-align:right;font-weight:700;">${escapeHtml(r.name)}</td>
-      <td><input type="number" min="0" lang="en" class="num tg-in" data-f="${r.id}" value="${r.target||''}" style="width:90px;text-align:center;"></td>
-      <td>${r.done}</td><td>${r.planned}</td><td>${progressBarHtml(r)}</td>
-      <td><b class="tg-pct ${r.pct===null?'':r.pct>=100?'ok':r.pct>=60?'mid':'low'}">${r.pct===null?'—':r.pct+'%'}</b></td></tr>`).join('')}</tbody></table>
-    <div style="margin-top:12px;"><button class="btn btn-primary" id="tg_save">${icon('save',15)} حفظ المستهدفات</button></div>
-  </div>`;
-  c.querySelector('#tg_year').onchange = e=>{ targetsYear = e.target.value; renderTargetsEditor(c); };
-  c.querySelector('#tg_save').onclick = async ()=>{
-    state.targets = state.targets || [];
-    c.querySelectorAll('.tg-in').forEach(inp=>{
-      const id = `${targetsYear}|${inp.dataset.f}`, v = Number(inp.value)||0;
-      const ex = state.targets.find(x=>x.id===id);
-      if(v){ if(ex) ex.target = v; else state.targets.push({id, year:targetsYear, fieldId:inp.dataset.f, target:v}); }
-      else if(ex) state.targets = state.targets.filter(x=>x.id!==id);
-    });
-    await saveState(); toast('حُفظت المستهدفات'); renderTargetsEditor(c);
-  };
-}
 function appendHomeTargets(c){
   const year = acadYearOf(todayStr());
   const rows = targetsProgress(year).filter(r=>r.target).sort((a,b)=>(b.pct||0)-(a.pct||0));
@@ -661,130 +527,12 @@ function newOrderOnDate(d){
   currentPage='newOrder'; editingOrderId=null; render();
   setTimeout(()=>{ const f=document.getElementById('f_date'); if(f){ f.value=d; f.dispatchEvent(new Event('change')); f.dispatchEvent(new Event('input')); } }, 30);
 }
-function showDayList(d, items){
-  const today = todayStr();
-  const body = `<div class="rep-list">${items.map(({o})=>{ const st = orderState(o, today);
-    return `<button type="button" class="rep-row as-btn" data-id="${o.id}"><span class="rep-n">${o.serial}</span>
-      <span class="rep-d"><b>${escapeHtml(o.title||'')}</b> · ${o.timeFrom||''}-${o.timeTo||''}</span>
-      <span class="rep-notes"><span class="st st-${st.k}">${ST_NAMES[st.k]||st.l}</span></span></button>`; }).join('')}</div>`;
-  showInfoModal(`${dayNameOf(d)} ${fmtDateRaw(d)} — ${items.length} ${eventWord(items.length)}`, body, box=>{
-    box.style.maxWidth='520px';
-    box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{ closeModal(); setTimeout(()=>viewOrderReadOnly(b.dataset.id),60); });
-  });
-}
-function moveOrderToDate(id, newDate){
-  const o = state.orders.find(x=>x.id===id); if(!o || !newDate || o.date===newDate) return;
-  const span = Math.max(0, daysCount(o.date, orderEnd(o)) - 1);
-  const newTo = addDaysISO(newDate, span);
-  const cf = postponeConflicts(o, newDate, newTo, o.timeFrom, o.timeTo);
-  const ac = checkAcademicDate(newDate, newTo).filter(a=>a.level==='block');
-  const body = `
-    <div class="mv-sum"><b>${o.serial} — ${escapeHtml(o.title||'')}</b><br>
-      من <b>${dayNameOf(o.date)} ${fmtDateRaw(o.date)}</b> إلى <b>${dayNameOf(newDate)} ${fmtDateRaw(newDate)}</b>${span?` (حتى ${fmtDateRaw(newTo)})`:''}</div>
-    ${cf.length||ac.length ? `<div class="rep-banner dan">${icon('alert',14)} <span>${cf.map(c=>escapeHtml(c.line.split('\n')[0])).concat(ac.map(a=>escapeHtml(a.msg))).join('<br>')}</span></div>`
-      : `<div class="rep-banner ok">${icon('checkCircle',14)} <span>لا يوجد تضارب في التاريخ الجديد</span></div>`}
-    <div class="mv-opts">
-      <button type="button" class="mv-opt" data-mv="postpone">${icon('forward',18)}<span><b>ترحيل</b><i>يُسجَّل في أمر التكليف المطبوع أنها رُحّلت من التاريخ السابق</i></span></button>
-      <button type="button" class="mv-opt" data-mv="fix">${icon('edit',18)}<span><b>تصحيح التاريخ فقط</b><i>تغيير صامت — لخطأ إدخال أو تعديل قبل الاعتماد</i></span></button>
-    </div>`;
-  showInfoModal(`${icon('calendar',17)} نقل الفعالية`, body, box=>{
-    box.style.maxWidth='520px';
-    box.querySelectorAll('[data-mv]').forEach(b=>b.onclick = async ()=>{
-      const oldDate = o.date, oldTo = orderEnd(o);
-      if(b.dataset.mv==='postpone'){
-        o.status = 'postponed';
-        o.postponedFrom = oldDate; o.postponedFromTo = oldTo!==oldDate ? oldTo : '';
-        o.postponedFromTime = (o.timeFrom||o.timeTo) ? `${o.timeFrom||'—'} - ${o.timeTo||'—'}` : '';
-        o.postponedAt = todayStr(); o.postponedHadClash = cf.length;
-        o.adminNote = (o.adminNote?o.adminNote+' | ':'') + `تم ترحيلها من ${fmtDateRaw(oldDate)} إلى ${fmtDateRaw(newDate)}`;
-        o.date = newDate; o.dateTo = newTo;
-        logAudit('postpone', o, `من ${fmtDateRaw(oldDate)} إلى ${fmtDateRaw(newDate)} (بالسحب في التقويم)`, true);
-      } else {
-        o.date = newDate; o.dateTo = newTo;
-        logAudit('move', o, `من ${fmtDateRaw(oldDate)} إلى ${fmtDateRaw(newDate)}`, true);
-      }
-      await saveState(); closeModal(); toast(`نُقلت إلى ${fmtDateRaw(newDate)}`); render();
-    });
-  });
-}
 
 /* ══════════════════════════════════════════════════════════════════
    المقدّمون معًا — مقدّمو مبادرات يجتمعون في نفس المكان (نفس اليوم أو خلال الفترة)
    ══════════════════════════════════════════════════════════════════ */
 let coworkMode = 'day';
 function placeNameOf(o){ if(o.venue) return o.venue; const sc = state.schools.find(x=>x.id===o.schoolId); return sc ? sc.name : ''; }
-function coworkGroups(orders, F, T, mode){
-  const groups = new Map();
-  orders.forEach(o=>{
-    const place = placeNameOf(o); if(!place || !(o.trainerIds||[]).length) return;
-    if(mode==='day'){
-      let d = o.date < F ? F : o.date; const e = orderEnd(o) > T ? T : orderEnd(o); let g = 0;
-      while(d <= e && g < 62){ const k = place+'¦'+d; if(!groups.has(k)) groups.set(k,{place, date:d, orders:[]}); groups.get(k).orders.push(o); d = addDaysISO(d,1); g++; }
-    } else {
-      if(!groups.has(place)) groups.set(place,{place, orders:[]}); groups.get(place).orders.push(o);
-    }
-  });
-  return Array.from(groups.values()).map(g=>{
-    const tids = Array.from(new Set(g.orders.flatMap(o=>o.trainerIds||[])));
-    const dates = Array.from(new Set(g.orders.map(o=>o.date))).sort();
-    return {...g, trainers: tids.map(id=>state.trainers.find(t=>t.id===id)).filter(Boolean), dates,
-      people: g.orders.reduce((s,o)=>s+(Number(o.participantsCount)||0),0)};
-  }).filter(g=>g.trainers.length >= 2)
-    .sort((a,b)=>(a.date||a.dates[0]||'').localeCompare(b.date||b.dates[0]||'') || a.place.localeCompare(b.place,'ar'));
-}
-function coworkCardHtml(groups, F, T){
-  return `<h2>${icon('users',15)} المقدّمون معًا في نفس المكان — ${groups.length} ${groups.length>10||groups.length<3?'موقعًا':'مواقع'}
-      <span style="display:inline-flex;gap:6px;align-items:center;">
-        <span class="view-seg"><button type="button" data-cw="day" class="${coworkMode==='day'?'on':''}">نفس اليوم</button>
-          <button type="button" data-cw="period" class="${coworkMode==='period'?'on':''}">خلال الفترة</button></span>
-        <button class="icon-btn" id="cw_print" title="طباعة" aria-label="طباعة" style="width:32px;height:32px;padding:0;">${icon('printer',15)}</button>
-        <button class="icon-btn" id="cw_excel" title="تنزيل Excel" aria-label="تنزيل Excel" style="width:32px;height:32px;padding:0;">${icon('sheet',15)}</button>
-      </span></h2>
-    <div class="helper" style="margin-bottom:10px;">${coworkMode==='day'
-      ? 'الأماكن التي يحضرها مقدّمان أو أكثر <b>في اليوم نفسه</b>'
-      : 'الأماكن التي يخدمها مقدّمان أو أكثر <b>خلال الفترة</b>'} — من ${fmtDateRaw(F)} إلى ${fmtDateRaw(T)}.</div>
-    ${groups.length ? `<div class="tbl-scroll"><table class="cw-tbl" style="font-size:12.5px;"><thead><tr>
-      <th style="text-align:right;">المكان</th><th>${coworkMode==='day'?'التاريخ':'التواريخ'}</th><th style="text-align:right;">مقدّمو المبادرة</th>
-      <th style="text-align:right;">المبادرات</th><th>المستهدفون</th></tr></thead><tbody>
-      ${groups.map(g=>`<tr>
-        <td style="text-align:right;font-weight:700;">${escapeHtml(g.place)}</td>
-        <td style="white-space:nowrap;">${coworkMode==='day' ? `${dayNameOf(g.date)}<br><b>${fmtDateRaw(g.date)}</b>` : g.dates.map(fmtDateRaw).join('<br>')}</td>
-        <td style="text-align:right;">${g.trainers.map(t=>`<div class="cw-tr">${icon('user',12)} ${escapeHtml(t.name)}${t.phone?` <span>${escapeHtml(t.phone)}</span>`:''}</div>`).join('')}</td>
-        <td style="text-align:right;">${g.orders.map(o=>`<div class="cw-ev"><a href="#" onclick="viewOrderReadOnly('${o.id}');return false;"><b>${o.serial}</b> ${escapeHtml(o.title||'')}</a>
-          <span>${o.timeFrom||''}${o.timeTo?'–'+o.timeTo:''}${coworkMode==='period'?' · '+fmtDateRaw(o.date):''}</span></div>`).join('')}</td>
-        <td><b>${g.people}</b></td></tr>`).join('')}
-    </tbody></table></div>` : `<div class="empty-state">لا يوجد مقدّمان في مكان واحد ${coworkMode==='day'?'في اليوم نفسه ':''}خلال هذه الفترة</div>`}`;
-}
-function bindCowork(box, orders, F, T){
-  const draw = ()=>{
-    const groups = coworkGroups(orders, F, T, coworkMode);
-    box.innerHTML = coworkCardHtml(groups, F, T);
-    box.querySelectorAll('[data-cw]').forEach(b=>b.onclick=()=>{ coworkMode=b.dataset.cw; draw(); });
-    const rowsArr = groups.map(g=>[g.place, coworkMode==='day'?`${dayNameOf(g.date)} ${fmtDateRaw(g.date)}`:g.dates.map(fmtDateRaw).join('، '),
-      g.trainers.map(t=>t.name+(t.phone?` (${t.phone})`:'')).join('، '),
-      g.orders.map(o=>`${o.serial} - ${o.title||''} (${o.timeFrom||''}${o.timeTo?'-'+o.timeTo:''})`).join('، '), g.people]);
-    const COLS = ['المكان', coworkMode==='day'?'التاريخ':'التواريخ', 'مقدّمو المبادرة', 'المبادرات', 'المستهدفون'];
-    box.querySelector('#cw_print').onclick = ()=>{
-      if(!groups.length){ toast('لا توجد بيانات'); return; }
-      doPrintDoc(buildReportDoc({ titleAr:'المقدّمون معًا في نفس المكان',
-        subtitle:`${coworkMode==='day'?'في اليوم نفسه':'خلال الفترة'} — من ${fmtDateRaw(F)} إلى ${fmtDateRaw(T)}`,
-        kpis:[{v:groups.length,l:'🏫 المواقع'},{v:new Set(groups.flatMap(g=>g.trainers.map(t=>t.id))).size,l:'👥 المقدّمون'},
-              {v:new Set(groups.flatMap(g=>g.orders.map(o=>o.id))).size,l:'📋 المبادرات'}],
-        headers: COLS, colWidths:['48mm','30mm','58mm','auto','22mm'],
-        rows: groups.map(g=>[escapeHtml(g.place),
-          coworkMode==='day' ? `${dayNameOf(g.date)}<br>${fmtDateRaw(g.date)}` : g.dates.map(fmtDateRaw).join('<br>'),
-          g.trainers.map(t=>`${escapeHtml(t.name)}${t.phone?` — ${escapeHtml(t.phone)}`:''}`).join('<br>'),
-          g.orders.map(o=>`<b>${o.serial}</b> ${escapeHtml(o.title||'')} <span style="color:#777;">(${o.timeFrom||''}${o.timeTo?'-'+o.timeTo:''}${coworkMode==='period'?' · '+fmtDateRaw(o.date):''})</span>`).join('<br>'),
-          String(g.people)])
-      }), true, 'A4');
-    };
-    box.querySelector('#cw_excel').onclick = ()=>{
-      if(!groups.length){ toast('لا توجد بيانات'); return; }
-      exportToExcel(`المقدمون_معا_${F}_${T}.xlsx`, COLS, rowsArr, `المقدّمون معًا في نفس المكان — من ${fmtDateRaw(F)} إلى ${fmtDateRaw(T)}`);
-    };
-  };
-  draw();
-}
 
 /* ══════════════════════════════════════════════════════════════════
    تصحيح مسارات المبادرة من عناوينها
@@ -1055,7 +803,6 @@ async function provisionAuthUser(u, password, gen){
   const uid = cred.user.uid; await A.signOut().catch(()=>{});
   return uid;
 }
-function authMigratedAll(){ return (state.users||[]).every(u=>u.authUid); }
 function stripPasswordsIfLocked(){
   if(state && state.authMode==='firebase') (state.users||[]).forEach(u=>{ if('password' in u) delete u.password; });
 }
@@ -1131,99 +878,6 @@ async function setUserPassword(u, newPw){
   if(state.authMode!=='firebase') u.password = newPw; else delete u.password;
 }
 
-/* ══ لوحة الأمان (الإعدادات ← الأمان) ══ */
-function renderSecurityTab(c){
-  const users = state.users||[];
-  const done = users.filter(u=>u.authUid).length;
-  const locked = state.authMode==='firebase';
-  const rules = securityRulesText();
-  c.innerHTML = `<div class="card sec">
-    <h2>${icon('shield',17)} أمان الدخول والبيانات</h2>
-    <ol class="sec-steps">
-      <li class="${done===users.length?'ok':''}"><b>ترحيل الحسابات إلى Firebase</b> — ${done} من ${users.length} مستخدم
-        ${done<users.length?`<div><button class="btn btn-primary btn-sm" id="sec_migrate">${icon('refresh',14)} ترحيل كل الحسابات الآن</button></div>`:''}</li>
-      <li class="${locked?'ok':''}"><b>مسح كلمات المرور من قاعدة البيانات</b>
-        ${locked?' — تم':`<div><button class="btn btn-outline btn-sm" id="sec_strip" ${done<users.length?'disabled':''}>${icon('trash',14)} مسح كلمات المرور</button>
-        <span class="helper">يتاح بعد ترحيل الجميع. بعده لا تُحفظ أي كلمة مرور في النظام.</span></div>`}</li>
-      <li class="ok"><b>قواعد الحماية في Firebase</b> — منشورة ومطابقة لهذا النص (تحقق 18/12/2026). يُستخدم عند الحاجة لإعادة قسم نظام الفعاليات في Firestore ← Rules دون المساس بأقسام الأنظمة الأخرى:
-        <pre class="sec-rules" dir="ltr">${escapeHtml(rules)}</pre>
-        <button class="btn btn-outline btn-sm" id="sec_copy">${icon('copy',14)} نسخ القواعد</button></li>
-    </ol>
-    <table class="audit-tbl"><thead><tr><th>المستخدم</th><th>الدور</th><th>حساب Firebase</th></tr></thead><tbody>
-      ${users.map(u=>`<tr><td>${escapeHtml(u.displayName||u.username)} <small dir="ltr">(${escapeHtml(u.username)})</small></td><td>${u.role==='admin'?'مدير نظام':u.role==='user'?'مستخدم':'مقدم فعالية'}</td>
-        <td>${u.authUid?'<span class="badge ok">مُرحَّل</span>':'<span class="badge bad">لم يُرحَّل</span>'}</td></tr>`).join('')}
-    </tbody></table></div>`;
-  const mg = c.querySelector('#sec_migrate');
-  if(mg) mg.onclick = async ()=>{
-    mg.disabled = true; let ok=0, bad=[];
-    for(const u of users){
-      if(u.authUid) continue;
-      if(!u.password){ bad.push(u.username+' (بلا كلمة مرور)'); continue; }
-      mg.textContent = `جارٍ ترحيل ${u.username}…`;
-      try{ u.authUid = await provisionAuthUser(u, u.password, 1); u.authGen = 1; await addMember(u.authUid); ok++; }
-      catch(e){ bad.push(`${u.username} (${e.code||e.message})`); }
-    }
-    /* المستخدم الحالي ضمن الأعضاء أيضًا */
-    try{ const cu = fbAuth().currentUser; if(cu) await addMember(cu.uid); }catch(e){}
-    await saveState();
-    alert(`تم ترحيل ${ok} حساب.` + (bad.length?`\n\nتعذّر:\n${bad.join('\n')}`:''));
-    render();
-  };
-  const st = c.querySelector('#sec_strip');
-  if(st) st.onclick = async ()=>{
-    if(!authMigratedAll()){ toast('رحّل كل الحسابات أولًا'); return; }
-    if(!fbAuth().currentUser){ alert('سجّل الخروج ثم ادخل من جديد أولًا، ليتأكد النظام أن دخولك عبر Firebase يعمل.'); return; }
-    if(!confirm('سيتم حذف كلمات المرور من قاعدة البيانات نهائيًا، ويصبح الدخول عبر Firebase فقط.\nتأكد أنك تعرف كلمات مرور المستخدمين (لن تظهر بعد الآن).\nمتابعة؟')) return;
-    state.authMode = 'firebase'; stripPasswordsIfLocked();
-    await saveState(); toast('تم مسح كلمات المرور — الدخول الآن عبر Firebase فقط'); render();
-  };
-  c.querySelector('#sec_copy').onclick = ()=>{ navigator.clipboard.writeText(rules).then(()=>toast('تم نسخ القواعد')); };
-}
-function securityRulesText(){
-  /* مطابق للقواعد المنشورة في Firebase (آخر نشر 1 ديسمبر 2026) — تحقق 18 ديسمبر */
-  return `    // نظام طلبات الفعاليات والبرامج: الأعضاء المسجّلون فقط
-    function isEventsMember() {
-      return request.auth != null &&
-        exists(/databases/$(database)/documents/appAccess/members) &&
-        request.auth.uid in get(/databases/$(database)/documents/appAccess/members).data.uids;
-    }
-    match /appState/{doc=**} {
-      allow read, write: if isEventsMember();
-    }
-    match /appAccess/{doc=**} {
-      allow read: if request.auth != null;
-      allow write: if isEventsMember();
-    }
-    match /appLogin/{doc=**} {
-      allow get: if true;
-      allow list: if false;
-      allow write: if isEventsMember();
-    }
-
-    // ===== بوابة الحجز للجهات (نظام الفعاليات والبرامج) =====
-    // المواعيد المنشورة: يقرؤها الجميع، ويكتبها أعضاء نظام الفعاليات فقط
-    match /bookingPublic/{doc} {
-      allow read: if true;
-      allow write: if isEventsMember();
-    }
-    // طلبات الحجز: الجهة تنشئ طلبًا جديدًا فقط، وتتابعه برابطه السري (get)
-    // ولا يستعرض القائمة أو يعدّل أو يحذف إلا أعضاء نظام الفعاليات
-    match /bookingRequests/{id} {
-      allow get: if true;
-      allow list, update, delete: if isEventsMember();
-      allow create: if id.size() >= 16
-        && request.resource.data.keys().hasOnly(['status','programId','programName','date','timeFrom','timeTo','trainerId',
-             'schoolId','schoolName','contact','phone','count','placeType','note','alt','createdAt'])
-        && request.resource.data.status == 'new'
-        && request.resource.data.date is string && request.resource.data.date.size() == 10
-        && request.resource.data.contact is string && request.resource.data.contact.size() > 1 && request.resource.data.contact.size() < 80
-        && request.resource.data.phone is string && request.resource.data.phone.size() >= 8 && request.resource.data.phone.size() < 20
-        && request.resource.data.schoolName is string && request.resource.data.schoolName.size() < 130
-        && request.resource.data.note is string && request.resource.data.note.size() < 1000
-        && request.resource.data.alt is string && request.resource.data.alt.size() < 130;
-    }`;
-}
-
 /* ══════════════════════════════════════════════════════════════════
    أرشيف الأعوام داخل النظام (Firestore) + النسخة الاحتياطية اليومية
    • طلبات عام منتهٍ تُنقل إلى مستندات مستقلة appState/arch_<key>_p<n>
@@ -1231,8 +885,7 @@ function securityRulesText(){
    • عرض الأرشيف للقراءة فقط: تقارير وبحث وطباعة كالمعتاد.
    ══════════════════════════════════════════════════════════════════ */
 const ARCH_CHUNK = 700000;
-let __archMode = null;     /* {key,label,savedOrders,savedAudit} أثناء عرض أرشيف */
-function stateBytes(){ try{ return new TextEncoder().encode(JSON.stringify(state)).length; }catch(e){ return 0; } }
+let __archMode = null;
 /* حجم كل مستند على حدة — حد Firestore (1 MiB) ينطبق على كل مستند منفصلًا:
    الرئيسي appState/main (الطلبات وغيرها) و cfg (الشعار والمدارس) */
 function docBytes(){
@@ -1734,12 +1387,6 @@ function occDatesBetween(oc, from, to){
     let d = from, g = 0; while(d<=to && g<800){ const h = hijriMD(d); if(h.m===m && h.d===dd) out.push(d); d = addDaysISO(d,1); g++; } }
   return out;
 }
-function occRuleLabel(oc){
-  if(oc.type==='g'){ const [m,d]=oc.rule.split('-').map(Number); return `${d} ${['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][m-1]} سنويًا`; }
-  if(oc.type==='h'){ const [m,d]=oc.rule.split('-').map(Number); return `${d} ${['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'][m-1]} (هجري)`; }
-  if(oc.type==='nth'){ const [m,wd,n]=oc.rule.split('-').map(Number); return `${['الأول','الثاني','الثالث','الرابع'][n-1]} ${['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'][wd]} من ${['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][m-1]}`; }
-  return fmtDateRaw(oc.rule);
-}
 function ensureOccasions(){
   if(!Array.isArray(state.occasions)) state.occasions = [];
   if(!state.__occSeeded){
@@ -1754,76 +1401,9 @@ function upcomingOccasions(days){
     planned: state.orders.filter(o=>isLiveOrder(o) && o.date && dateRangesOverlap(addDaysISO(d,-7), addDaysISO(d,2), o.date, orderEnd(o))).length })))
     .sort((a,b)=>a.date.localeCompare(b.date));
 }
-function occasionsOnDays(from, to){
-  const m = {}; (state.occasions||[]).forEach(oc=>occDatesBetween(oc, from, to).forEach(d=>{ (m[d]=m[d]||[]).push(oc.name); })); return m;
-}
 function newOrderForOccasion(date, title){
   newOrderOnDate(date);
   setTimeout(()=>{ const t=document.getElementById('f_title'); if(t && title){ t.value = title; t.dispatchEvent(new Event('input')); } }, 80);
-}
-function editOccasion(id){
-  const oc = id ? state.occasions.find(x=>x.id===id) : {type:'g', rule:'', name:'', suggest:'', lead:21};
-  if(!oc) return;
-  const [a,b,c] = String(oc.rule||'').split('-');
-  const body = `<div class="oc-form">
-    <label>اسم المناسبة</label><input id="oe_name" value="${escapeHtml(oc.name||'')}">
-    <label>نوع التاريخ</label><select id="oe_type">
-      <option value="g" ${oc.type==='g'?'selected':''}>ميلادي ثابت كل سنة</option>
-      <option value="h" ${oc.type==='h'?'selected':''}>هجري ثابت كل سنة</option>
-      <option value="nth" ${oc.type==='nth'?'selected':''}>يوم محدد من الأسبوع في شهر (مثل الثلاثاء الثاني)</option>
-      <option value="once" ${oc.type==='once'?'selected':''}>تاريخ واحد فقط</option></select>
-    <div id="oe_rule"></div>
-    <label>البرامج المقترحة</label><input id="oe_sug" value="${escapeHtml(oc.suggest||'')}">
-    <label>التنبيه قبلها بـ (يوم)</label><input id="oe_lead" type="number" min="1" lang="en" value="${oc.lead||21}">
-    <div class="modal-actions" style="justify-content:flex-start;"><button class="btn btn-primary" id="oe_save">${icon('save',14)} حفظ</button></div></div>`;
-  showInfoModal(`${icon('calendar',17)} ${id?'تعديل مناسبة':'إضافة مناسبة'}`, body, box=>{
-    box.style.maxWidth='520px';
-    const MON = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-    const HMON = ['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
-    const opts = (arr, sel) => arr.map((n,i)=>`<option value="${i+1}" ${Number(sel)===i+1?'selected':''}>${n}</option>`).join('');
-    const days = sel => Array.from({length:31},(_,i)=>`<option value="${i+1}" ${Number(sel)===i+1?'selected':''}>${i+1}</option>`).join('');
-    const drawRule = ()=>{
-      const t = box.querySelector('#oe_type').value, r = box.querySelector('#oe_rule');
-      const same = t===oc.type;
-      if(t==='g') r.innerHTML = `<label>اليوم والشهر</label><div class="oc-row"><select id="oe_d">${days(same?b:1)}</select><select id="oe_m">${opts(MON, same?a:1)}</select></div>`;
-      else if(t==='h') r.innerHTML = `<label>اليوم والشهر الهجري</label><div class="oc-row"><select id="oe_d">${days(same?b:1)}</select><select id="oe_m">${opts(HMON, same?a:1)}</select></div>`;
-      else if(t==='nth') r.innerHTML = `<label>الترتيب واليوم والشهر</label><div class="oc-row"><select id="oe_n">${opts(['الأول','الثاني','الثالث','الرابع'], same?c:1)}</select>
-          <select id="oe_wd">${['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((n,i)=>`<option value="${i}" ${same&&Number(b)===i?'selected':''}>${n}</option>`).join('')}</select><select id="oe_m">${opts(MON, same?a:1)}</select></div>`;
-      else r.innerHTML = `<label>التاريخ</label><input id="oe_date" type="date" lang="en-GB" value="${same?oc.rule:''}">`;
-    };
-    box.querySelector('#oe_type').onchange = drawRule; drawRule();
-    box.querySelector('#oe_save').onclick = async ()=>{
-      const name = box.querySelector('#oe_name').value.trim(); if(!name){ toast('اكتب اسم المناسبة'); return; }
-      const t = box.querySelector('#oe_type').value; const v = k => (box.querySelector('#'+k)||{}).value;
-      const rule = t==='g' ? `${String(v('oe_m')).padStart(2,'0')}-${String(v('oe_d')).padStart(2,'0')}`
-                 : t==='h' ? `${v('oe_m')}-${v('oe_d')}` : t==='nth' ? `${v('oe_m')}-${v('oe_wd')}-${v('oe_n')}` : v('oe_date');
-      if(!rule){ toast('حدّد التاريخ'); return; }
-      const rec = {name, type:t, rule, suggest: box.querySelector('#oe_sug').value.trim(), lead: Number(box.querySelector('#oe_lead').value)||21};
-      if(id) Object.assign(oc, rec); else state.occasions.push(Object.assign({id:uid()}, rec));
-      await saveState(); closeModal(); toast('حُفظت المناسبة'); render();
-    };
-  });
-}
-function renderOccasionsTab(c){
-  ensureOccasions();
-  const up = upcomingOccasions(365);
-  const canEdit = currentRole==='admin';
-  c.innerHTML = `<div class="card"><h2>${icon('calendar',15)} تقويم المناسبات
-      ${canEdit?`<button class="btn btn-primary btn-sm" onclick="editOccasion()">${icon('plus',13)} إضافة مناسبة</button>`:''}</h2>
-    <div class="helper" style="margin-bottom:10px;">المناسبات خلال السنة القادمة بتاريخها الميلادي والهجري (تقويم أم القرى). «مخطط لها» = فعاليات في الأسبوع السابق للمناسبة أو يومها. تظهر المناسبة في الصفحة الرئيسية حين يقترب موعدها، وفي تقويم الطلبات.</div>
-    <table class="set-table occ-tbl"><thead><tr><th style="text-align:right;">المناسبة</th><th>التاريخ</th><th>الهجري</th><th>المتبقي</th><th>مخطط لها</th><th style="text-align:right;">برامج مقترحة</th><th></th></tr></thead><tbody>
-    ${up.map(x=>`<tr class="${x.left<=x.oc.lead&&!x.planned?'occ-warn':''}">
-      <td style="text-align:right;"><b>${escapeHtml(x.oc.name)}</b><div class="helper">${escapeHtml(occRuleLabel(x.oc))}</div></td>
-      <td style="white-space:nowrap;">${dayNameOf(x.date)}<br><b>${fmtDateRaw(x.date)}</b></td>
-      <td style="white-space:nowrap;" class="helper">${escapeHtml(hijriLabel(x.date))}</td>
-      <td><b>${x.left===0?'اليوم':x.left+' يوم'}</b></td>
-      <td>${x.planned?`<span class="st st-done">${x.planned}</span>`:`<span class="st st-late">لا شيء</span>`}</td>
-      <td style="text-align:right;" class="helper">${escapeHtml(x.oc.suggest||'')}</td>
-      <td style="white-space:nowrap;">${currentRole!=='trainer'?`<button class="icon-btn" title="طلب فعالية لهذه المناسبة" aria-label="طلب فعالية" onclick="newOrderForOccasion('${addDaysISO(x.date, 0)}', ${JSON.stringify(x.oc.name).replace(/"/g,'&quot;')})">${icon('filePlus',13)}</button>`:''}
-        ${canEdit?`<button class="icon-btn" title="تعديل" aria-label="تعديل" onclick="editOccasion('${x.oc.id}')">${icon('edit',13)}</button>
-        <button class="icon-btn danger" title="حذف" aria-label="حذف" onclick="if(confirm('حذف المناسبة؟')){state.occasions=state.occasions.filter(o=>o.id!=='${x.oc.id}');saveState();render();}">${icon('trash',13)}</button>`:''}</td></tr>`).join('')
-      || `<tr><td colspan="7"><div class="empty-state">لا توجد مناسبات</div></td></tr>`}
-    </tbody></table></div>`;
 }
 function appendHomeOccasions(c){
   ensureOccasions();
@@ -2515,90 +2095,6 @@ async function backupNow(opts){
 
 
 
-/* ══════ جدول المقدّمين: التقويم الزمني (صف لكل مقدّم × عمود لكل يوم) ══════ */
-function scTimelineInit(c, ctx){
-  const view = window.__schedView || 'tl';
-  c.classList.add('sc-page'); c.dataset.view = view;
-  const back = c.querySelector('.sc-views');
-  if(back && !back.querySelector('.sc-back')) back.insertAdjacentHTML('afterbegin', `<span class="sc-back-lbl">طريقة العرض:</span>`);
-  c.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ window.__schedView=b.dataset.sv; c.dataset.view=b.dataset.sv;
-    c.querySelectorAll('[data-sv]').forEach(x=>x.classList.toggle('on', x===b)); });
-  const {F, T, trainers, clashBy, isOff} = ctx;
-  const spanLen = Math.round((new Date(T)-new Date(F))/86400000)+1;
-  c.querySelectorAll('#tl_span [data-tls]').forEach(b=>{
-    const n = Number(b.dataset.tls); b.classList.toggle('on', Math.abs(spanLen-n)<=1);
-    b.onclick = ()=>{ window.__schedTo = addDaysISO(window.__schedFrom, n-1); render(); };
-  });
-  const shift = dir=>{ window.__schedFrom = addDaysISO(F, dir*spanLen); window.__schedTo = addDaysISO(T, dir*spanLen); render(); };
-  c.querySelector('#tl_prev').onclick = ()=>shift(-1);
-  c.querySelector('#tl_next').onclick = ()=>shift(1);
-  c.querySelector('#tl_today').onclick = ()=>{ const t=todayStr(); window.__schedFrom=t; window.__schedTo=addDaysISO(t, spanLen-1); render(); };
-  c.querySelector('#tl_work').onchange = e=>{ window.__tlWork = e.target.checked; draw(); };
-  const today = todayStr();
-  const evOf = (tid, d) => (state.orders||[]).filter(o=>isLiveOrder(o) && o.date && (o.trainerIds||[]).includes(tid) && d>=o.date && d<=orderEnd(o))
-      .sort((a,b)=>(a.timeFrom||'').localeCompare(b.timeFrom||''));
-  const schoolName = o=>{ const s=(state.schools||[]).find(x=>x.id===o.schoolId); return s?s.name:''; };
-  const leaveOf = (tid,d)=>{ try{ return trainerLeaveOn(tid,d); }catch(e){ return null; } };
-  function cols(){ const out=[]; let d=F, g=0; while(d<=T && g<62){ if(!(window.__tlWork!==false && isOff(d))) out.push(d); d=addDaysISO(d,1); g++; } return out; }
-  function draw(){
-    const D = cols(), box = c.querySelector('#tl_grid');
-    if(!trainers.length){ box.innerHTML = '<div class="pk-empty">لا يوجد مقدّمون مختارون</div>'; return; }
-    const DN = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-    let busyT = 0, freeT = 0, clashT = 0;
-    const rows = trainers.map(t=>{
-      let nEv = 0;
-      const cells = D.map(d=>{
-        const off = isOff(d), lv = leaveOf(t.id,d), evs = evOf(t.id,d);
-        const clash = !!(clashBy[t.id] && clashBy[t.id][d]);
-        nEv += evs.length; if(clash) clashT++;
-        const cls = ['tl-c', off?'off':'', d===today?'today':'', clash?'clash':''];
-        if(evs.length){ busyT++;
-          return `<td class="${cls.join(' ')} busy">${clash?`<span class="tl-x" title="تعارض">!</span>`:''}${evs.map(o=>`<button type="button" class="tl-ev" data-oid="${o.id}" title="${escapeHtml((o.title||'')+' — '+schoolName(o))}">
-              <b dir="ltr">${escapeHtml(o.timeFrom||'—')}</b><span>${escapeHtml(schoolName(o)||o.title||'')}</span></button>`).join('')}</td>`; }
-        if(lv) return `<td class="${cls.join(' ')} leave"><span class="tl-tag">إجازة</span></td>`;
-        if(off) return `<td class="${cls.join(' ')}"></td>`;
-        freeT++;
-        return `<td class="${cls.join(' ')} free"></td>`;
-      }).join('');
-      return `<tr data-tn="${escapeHtml(_pnz(t.name))}"><th class="tl-tr" scope="row"><b>${escapeHtml(t.name)}</b><em>${nEv?`${nEv} ${eventWord(nEv)}`:'لا فعاليات'}</em></th>${cells}</tr>`;
-    }).join('');
-    box.innerHTML = `${clashT?`<div class="tl-warn">${icon('alert',15)} يوجد <b>${clashT}</b> تعارض في هذه الفترة — مُعلَّم بإطار أحمر</div>`:''}
-      <div class="tl-scroll"><table class="tl-tbl"><thead><tr><th class="tl-tr">المقدّم</th>${D.map(d=>`<th class="${d===today?'today':''}${isOff(d)?' off':''}"><span>${DN[new Date(d+'T00:00:00').getDay()]}</span><b>${Number(d.slice(8,10))}/${Number(d.slice(5,7))}</b></th>`).join('')}</tr></thead>
-      <tbody>${rows}</tbody></table></div>`;
-    box.querySelectorAll('[data-oid]').forEach(b=>b.onclick=()=>viewOrderReadOnly(b.dataset.oid));
-    filt();
-    window.__tlPrint = ()=>{
-      const H = ['المقدّم', ...D.map(d=>`${DN[new Date(d+'T00:00:00').getDay()]}<br>${fmtDate(d)}`)];
-      const R = trainers.map(t=>[escapeHtml(t.name), ...D.map(d=>{
-        const evs = evOf(t.id,d); if(evs.length) return evs.map(o=>`<b>${escapeHtml(o.timeFrom||'')}</b> ${escapeHtml(schoolName(o)||o.title||'')}`).join('<br>');
-        if(leaveOf(t.id,d)) return '<span style="color:#9A6A00">إجازة</span>';
-        if(isOff(d)) return '<span style="color:#aaa">عطلة</span>';
-        return '<span style="color:#1E7A46">متاح</span>'; })]);
-      doPrintDoc(buildReportDoc({ titleAr:'التقويم الزمني لمقدّمي المبادرات', subtitle:`الفترة من ${fmtDate(F)} إلى ${fmtDate(T)}`,
-        kpis:[{v:trainers.length,l:'المقدّمون'},{v:busyT,l:'أيام مشغولة'},{v:freeT,l:'أيام متاحة'}], headers:H, rows:R }), true, 'A4');
-    };
-  }
-  c.querySelector('#tl_print').onclick = ()=>window.__tlPrint && window.__tlPrint();
-  function filt(){ const q = _pnz(window.__tlQ||''); c.querySelectorAll('#tl_grid tr[data-tn]').forEach(r=>{ r.style.display = !q || r.dataset.tn.includes(q) ? '' : 'none'; }); }
-  const qi = c.querySelector('#tl_q'); if(qi) qi.oninput = ()=>{ window.__tlQ = qi.value.trim(); filt(); };
-  const goView = v=>{ window.__schedView = v; c.dataset.view = v; c.querySelectorAll('[data-sv]').forEach(x=>x.classList.toggle('on', x.dataset.sv===v)); try{ window.scrollTo({top:0}); }catch(e){} };
-  const clk = id=>{ const el = document.getElementById(id); if(el) el.click(); };
-  c.querySelector('#tl_more').onclick = e=>pkMenu(e.currentTarget, [
-    {hd:'عروض أخرى'},
-    {ic:'list', l:'قائمة الفعاليات والتصفية', run:()=>goView('list')},
-    {ic:'users', l:'الإتاحة والتعارضات', run:()=>goView('av')},
-    {ic:'clipboard', l:'الطلبات الإدارية لكل مقدّم', run:()=>goView('req')},
-    '-', {hd:'أدوات'},
-    {ic:'users', l:'مجموعة المقدّمين وكشف الإتاحة', run:()=>openTrainerGroup()},
-    {ic:'sparkles', l:'اقتراح توزيع لجهة', run:()=>clk('sc_plan')},
-    {ic:'sheet', l:'تصدير Excel', run:()=>clk('sc_excel')},
-    {ic:'calendar', l: window.__tlWork!==false ? 'إظهار أيام العطلة' : 'أيام العمل فقط', run:()=>{ window.__tlWork = window.__tlWork===false; draw(); }},
-  ]);
-  draw();
-}
-
-
-
 /* ══════ الأرشفة والنسخ تلقائيًا ══════ */
 async function archiveRun({key, label, to, auto}){
   const list = (state.orders||[]).filter(o=>o.date && o.date<=to);
@@ -2667,3 +2163,7 @@ async function autoOnLogin(){
   }
 }
 
+
+/* ── بدائل مؤقتة: الدوال الحقيقية في حزمة «admin» تُحمَّل عند الحاجة ── */
+function renderSettingsHub(...a){ return __lazyCall('admin','renderSettingsHub',a); }
+function setRenderSub(...a){ return __lazyCall('admin','setRenderSub',a); }

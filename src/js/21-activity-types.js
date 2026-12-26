@@ -13,11 +13,8 @@ const ACT_TYPES = [
 /* مجالات الأنشطة الطلابية كما حددتها الإدارة (تُطابق أسماء المجالات تقريبيًا) */
 const ACT_STUDENT_FIELDS = ['ثقافي إجتماعي صحي','البرامج القيمية الترفيهية','ثقافي تنافسي','ثقافي تطويري معرفي','حملات','البرامج القيمية'];
 function actNorm(t){ return String(t||'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ').trim(); }
-function actTypeName(id){ return (ACT_TYPES.find(t=>t.id===id)||{}).name || '—'; }
-function actProgsOf(typeId){
-  const t = ACT_TYPES.find(x=>x.id===typeId); if(!t) return [];
-  return t.progs || state.fields.filter(f=>!f.inactive).map(f=>f.name);
-}
+
+
 /* التصنيف التلقائي — يُستخدم للطلبات القديمة ولاقتراح النوع في النموذج */
 function actGuess(o){
   const fld = (state.fields.find(f=>f.id===o.fieldId)||{}).name || '';

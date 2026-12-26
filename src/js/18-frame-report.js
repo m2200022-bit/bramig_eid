@@ -85,10 +85,7 @@ const FRX_CSS_OLD = `
   .frx-fr{padding:22px 6px 10px;} .frx-scroll{overflow-x:auto;} .frx-t{min-width:640px;} }
 @media print{ .frx-fr{box-shadow:none;} }`;
 function frxPh(){ return Object.assign({line1:'مؤسسة عيد الخيرية', line2:'مركز عيد الثقافي', line3:'قسم البرامج المجتمعية'}, state.printHeader||{}); }
-function frxLogo(src, alt){
-  const s = src && typeof safeImgSrc==='function' ? safeImgSrc(src) : '';
-  return s ? `<span class="frx-lg"><img src="${s}" alt="${escapeHtml(alt)}"></span>` : `<span class="frx-lg ph" title="${escapeHtml(alt)}">شعار<br>${escapeHtml(alt)}</span>`;
-}
+
 function frxHeaderHtml(){
   const ph = frxPh();
   const src = state.logo && typeof safeImgSrc==='function' ? safeImgSrc(state.logo) : '';

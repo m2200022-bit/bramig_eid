@@ -2997,19 +2997,8 @@ function printDocOpen(theme){
   }
   </style></head><body><div class="doc">`;
 }
-function printDocHeaderBlock(){
-  const ph = state.printHeader || {};
-  return `<div class="hdr">
-    ${state.logo?`<img src="${safeImgSrc(state.logo)}" style="height:26mm;max-width:60mm;object-fit:contain;background:transparent">`:`<span class="logo-ph">${BRAND_MARK_SVG}</span>`}
-    <div class="org-right"><div class="org-l1">${escapeHtml(ph.line1||'')}</div><div class="org-l2">${escapeHtml(ph.line2||'')}</div><div class="org-l3">${escapeHtml(ph.line3||'')}</div></div>
-  </div>`;
-}
-function printDocFooter(){
-  const ph = state.printHeader || {};
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString('ar-QA-u-nu-latn', {hour:'2-digit', minute:'2-digit'});
-  return `<div class="ftr">${escapeHtml(ph.line1||'')} — ${escapeHtml(ph.line2||'')} — تمت الطباعة بتاريخ ${fmtDate(todayStr())} الساعة ${timeStr}</div>`;
-}
+
+
 function printDocClose(){ return `</div></body></html>`; }
 /* Trainer name+phone: same style and same color for both boxes, uniform width across multiple trainers */
 function trainerMiniTable(o){
@@ -3129,15 +3118,8 @@ function repTrainers(o){
   return `<span class="tstack">${list.map(t=>
     `<i>${escapeHtml(t.name)}${t.phone?` <u>${escapeHtml(t.phone)}</u>`:''}</i>`).join('')}</span>`;
 }
-function trainerCell(o){
-  const list=(o.trainerIds||[]).map(id=>state.trainers.find(t=>t.id===id)).filter(Boolean);
-  if(!list.length) return '—';
-  return list.map(t=>`<div style="line-height:1.35;margin:2px 0;"><div style="font-weight:700;">${escapeHtml(t.name)}</div>${t.phone?`<div style="font-size:9pt;color:#666;">${escapeHtml(t.phone)}</div>`:''}</div>`).join('');
-}
-function trainerCellText(o){
-  const list=(o.trainerIds||[]).map(id=>state.trainers.find(t=>t.id===id)).filter(Boolean);
-  return list.map(t=>t.phone?`${t.name} (${t.phone})`:t.name).join(' / ');
-}
+
+
 function dateRangeStr(o){
   const s = o && o.date ? fmtDate(o.date) : '';
   const e = (o && orderEnd(o) !== o.date) ? fmtDate(orderEnd(o)) : '';
@@ -3243,34 +3225,9 @@ function qrTextForOrder(o){
   return L.join('\n');
 }
 /* Same dashed-column box but for people: name on top (bold), phone below (muted, clickable) — used for trainers/supervisor */
-function dashedPeopleBox(people){
-  const list = people.filter(Boolean);
-  if(!list.length) return '—';
-  /* يبدأ من نفس خط بقية المدخلات (بداية السطر) بدل التوسيط */
-  return `<div style="display:flex;flex-wrap:wrap;align-items:stretch;justify-content:flex-start;width:100%;">
-    ${list.map((p,i)=>`<div style="flex:0 1 auto; padding:0 ${i>0?'10px':'0'} 0 10px; text-align:right; ${i>0?`border-right:1px solid ${PRINT_LINE_COLOR};`:''}">
-      <div style="font-size:9pt; color:#161616; font-weight:400; line-height:1.1; white-space:nowrap;">${escapeHtml(p.name||'—')}</div>
-      <div style="font-size:10pt; color:#111; font-weight:400; line-height:1.1; white-space:nowrap; margin-top:1.6mm;">${p.phone?phoneLinkWithIcons(p.phone):'-'}</div>
-    </div>`).join('')}
-  </div>`;
-}
+
 /* يعرض الطلبات الإدارية المختارة لفعالية كجدول بثلاثة أعمدة: إداري، إعلامي، ضيافة */
-function adminRequestsTable(order){
-  const selectedIds = order.adminRequests||[];
-  const categories = ['إداري','إعلامي','ضيافة'];
-  const byCat = categories.map(cat=>({
-    cat,
-    items: state.adminRequestsList.filter(r=>(r.category||'إداري')===cat && selectedIds.includes(r.id))
-  }));
-  if(byCat.every(c=>c.items.length===0)) return '—';
-  const maxRows = Math.max(...byCat.map(c=>c.items.length));
-  let rowsHtml = '';
-  for(let i=0;i<maxRows;i++){
-    rowsHtml += `<tr>${byCat.map(c=>`<td style="border:1px solid ${PRINT_LINE_COLOR};padding:4px 10px;text-align:center;">${c.items[i]?escapeHtml(c.items[i].name):''}</td>`).join('')}</tr>`;
-  }
-  const fontFamily = "'IBM Plex Sans Arabic','Tajawal',sans-serif";
-  return `<table style="width:100%;border-collapse:collapse;font-family:${fontFamily};"><thead><tr>${categories.map(cat=>`<th style="border:1px solid ${PRINT_LINE_COLOR};background:${PRINT_LINE_COLOR};color:#fff;padding:5px 10px;font-size:9.5pt;font-weight:700;text-align:center;font-family:${fontFamily};">${cat}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
-}
+
 async function buildOrderPrintDoc(o, opts, copyLabel){
   opts = opts||{};
   const ph = Object.assign({slogan:'معاً.. نبنى جيل المستقبل', email:'cultural@eidcharity.net', phone:'5560 7826', city:'الدوحة - قطر', web:'www.eidcharity.net'}, state.printHeader || {});
