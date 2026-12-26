@@ -3525,15 +3525,8 @@ async function openQrCodeModal(id){
   const closeBtn = document.getElementById('qr_close');
   if(closeBtn) closeBtn.onclick=()=>overlay.classList.remove('open');
 }
-function emailOrder(id){
-  const o=state.orders.find(x=>x.id===id); if(!o) return;
-  const field = state.fields.find(f=>f.id===o.fieldId);
-  const school = state.schools.find(s=>s.id===o.schoolId);
-  const subject = `طلب رقم ${o.serial} — ${o.title}`;
-  const body = `عنوان المبادرة: ${o.title}\nالمجال: ${field?field.name:''}\nالتاريخ: ${fmtDate(o.date)}\nالوقت: ${o.timeFrom||''} - ${o.timeTo||''}\n${entityLabelOf(school).replace(/^ال/,'')}: ${school?school.name:''}\nمقدم المبادرة: ${trainerNames(o)}\nملاحظة الإدارة: ${o.adminNote||''}\n\n📎 تنبيه: افتح نافذة أمر التكليف التي فُتحت الآن، اضغط "تنزيل PDF"، ثم أرفق الملف المحفوظ يدويًا في هذه الرسالة (لا يمكن للمتصفح إرفاق الملف تلقائيًا لأسباب تتعلق بالخصوصية).`;
-  printOrderAdminCopy(id); // يفتح نافذة التقرير جاهزة لتنزيل PDF بجانب نافذة البريد
-  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
+/* الإرسال بالبريد (PDF نسخة الجهة الطالبة) في حزمة «tools» تُحمَّل عند الحاجة */
+function emailOrder(...a){ return __lazyCall('tools','emailOrder',a); }
 
 /* ============ Admin (Daily) Page ============ */
 function dailyReportTable(list){

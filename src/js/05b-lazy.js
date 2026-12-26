@@ -24,6 +24,8 @@ function lazyPage(c, name){
   lazyLoad(name).then(()=>render()).catch(e=>{
     c.innerHTML = `<div class="lazy-ld err">${escapeHtml(e.message)} <button class="btn btn-outline btn-sm" onclick="render()">إعادة المحاولة</button></div>`; });
 }
+/* تقرير الأيام المتاحة — حزمة tools */
+function openAvailReport(...a){ return __lazyCall('tools','openAvailReport',a); }
 function renderReportsPage(c){ lazyPage(c); }
 function renderAdminPage(c){ lazyPage(c); }
 function renderAdminRequestsReportPage(c){ lazyPage(c); }

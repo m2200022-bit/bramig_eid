@@ -142,8 +142,9 @@ function seasonData(s){
   const pend = live.filter(o=>o.date<=todayStr() && !o.completionStatus);
   return {list, live, done, days, people, byField, byPlace, pend, cancelled:list.length-live.length};
 }
-function seasonPrintReport(s){
+async function seasonPrintReport(s){
   if(!s) return;
+  try{ await lazyLoad('reports'); }catch(e){}   /* بنود الإحصائية في حزمة التقارير */
   const D = seasonData(s);
   const items = typeof statItemsCfg==='function' ? statItemsCfg() : [];
   const statRows = items.length ? (()=>{ const c={}; items.forEach(i=>c[i.id]=0); D.live.forEach(o=>{ const it=statClassify(o, items); if(it) c[it.id]++; });
