@@ -4855,3 +4855,15 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .em-spin{ width:28px; height:28px; border-radius:50%; border:3px solid #EADFD5; border-top-color:#7D2037; margin:12px auto; animation:em-rot .8s linear infinite; }
 @keyframes em-rot{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce){ .em-spin{ animation-duration:2.4s; } }
+
+/* التقرير الشامل: أعمدة مرتبة — نوع النشاط مدموج، الأرقام في الوسط */
+#content .cr-tbl th.cr-num, #content .cr-tbl td.cr-num{text-align:center;width:13%;}
+#content .cr-tbl.cr-split td.cr-type{font-weight:700;vertical-align:middle;background:var(--surface-2, rgba(120,30,60,.05));border-inline-start:3px solid var(--primary, #7a1b3a);white-space:nowrap;}
+#content .cr-tbl.cr-split td.cr-type + td{padding-inline-start:12px;}
+.cr-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;}
+.cr-pick label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;}
+#content table.cr-tbl.cr-split td.cr-lab{font-weight:700;text-align:right;}
+#content table.cr-tbl.cr-split td.cr-type{text-align:right;}
+#content table.cr-tbl.cr-split td.cr-lab{color:inherit;}
+.cr-pick input[type=checkbox]{width:16px!important;height:16px!important;min-height:0!important;flex:0 0 16px;margin:0;padding:0;}
+.cr-pick label{padding:6px 8px;border:1px solid #EFE4DA;border-radius:8px;background:#fff;}

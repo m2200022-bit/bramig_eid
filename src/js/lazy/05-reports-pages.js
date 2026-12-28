@@ -2654,6 +2654,44 @@ function crGroup(list, g){
   else arr.sort((a,b)=>b.n-a.n);
   return arr;
 }
+/* جدول التوزيع لتجميع واحد — مشترك بين الشاشة والطباعة والإكسل.
+   توزيعات «نوع النشاط ← …»: عمود لنوع النشاط (مدموج لكل نوع) وعمود للنشاط/المجال/المسار، مرتبة حسب النوع */
+function crTable(list, g, Blist){
+  const gl = (CR_GROUPS.find(x=>x[0]===g)||[])[1] || '';
+  let G = crGroup(list, g);
+  const GB = Blist ? new Map(crGroup(Blist, g).map(r=>[r.k, r])) : null;
+  const split = /^act(prog|field|path)$/.test(g);
+  const subL = {actprog:'النشاط', actfield:'المجال', actpath:'المسار'}[g];
+  if(split){
+    const tOrd = n => { const i = ACT_TYPES.findIndex(t=>t.name===n); return i<0 ? 99 : i; };
+    G.forEach(r=>{ const i = r.k.indexOf(' › '); r.t = i<0 ? r.k : r.k.slice(0,i); r.s = i<0 ? '—' : r.k.slice(i+3); });
+    G = G.slice().sort((a,b)=> tOrd(a.t)-tOrd(b.t) || b.n-a.n);
+  }
+  const cmp = r => GB ? [(GB.get(r.k)||{n:0}).n] : [];
+  const headers = (split ? ['نوع النشاط', subL] : [gl]).concat(['البرامج','المنجزة','الأيام','المستفيدون'], GB ? ['البرامج (المقارنة)'] : []);
+  const rows = G.map((r,i)=>{
+    const nums = [r.n, r.done, r.days, r.people].concat(cmp(r));
+    if(!split) return {r, i, label:[r.label||r.k], nums};
+    const first = !i || G[i-1].t !== r.t, span = first ? G.filter(x=>x.t===r.t).length : 0;
+    return {r, i, label:[r.t, r.s], nums, first, span};
+  });
+  return {g, gl, G, GB, split, headers, rows};
+}
+function crTableHtml(T, B){   /* الشاشة */
+  const n = T.headers.length;
+  return `<div class="tbl-scroll"><table class="cr-tbl${T.split?' cr-split':''}"><thead><tr>${T.headers.map((h,i)=>`<th${i<(T.split?2:1)?'':' class="cr-num"'}>${h}</th>`).join('')}</tr></thead>
+    <tbody>${T.rows.map(x=>`<tr data-drill="grp:${x.i}" tabindex="0">${T.split ? (x.first ? `<td class="cr-type" rowspan="${x.span}">${escapeHtml(x.label[0])}</td>` : '') + `<td class="cr-lab">${escapeHtml(x.label[1])}</td>` : `<td>${escapeHtml(x.label[0])}</td>`}
+      <td class="cr-num"><b>${x.nums[0]}</b></td><td class="cr-num">${x.nums[1]}</td><td class="cr-num">${x.nums[2]}</td><td class="cr-num">${x.nums[3]}</td>${B?`<td class="cr-num">${crDelta(x.r.n, T.GB ? (T.GB.get(x.r.k)||{n:0}).n : 0)}</td>`:''}</tr>`).join('')
+      || `<tr><td colspan="${n}"><div class="empty-state">لا توجد فعاليات في هذه الفترة والنطاق</div></td></tr>`}</tbody></table></div>`;
+}
+function crTablePrint(T){      /* الطباعة: نفس أعمدة الشاشة، نوع النشاط مدموج لكل نوع */
+  const W = (T.split ? ['36mm',''] : ['']).concat(['20mm','20mm','18mm','24mm'], T.GB ? ['26mm'] : []);
+  const nc = T.split ? 2 : 1;
+  return `<table class="cr-ptbl"><colgroup>${W.map(w=>`<col${w?` style="width:${w}"`:''}>`).join('')}</colgroup>
+    <thead><tr>${T.headers.map(h=>`<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(x=>`<tr>${
+      T.split ? (x.first ? `<td class="cr-ptype" rowspan="${x.span}">${escapeHtml(x.label[0])}</td>` : '') + `<td class="cr-plab">${escapeHtml(x.label[1])}</td>` : `<td class="cr-plab">${escapeHtml(x.label[0])}</td>`
+    }${x.nums.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${T.headers.length}">لا توجد بيانات</td></tr>`}</tbody></table>`;
+}
 function crMetrics(list, from, to, opt){
   const items = statItemsCfg();
   const mus = list.filter(o=>{ const it = statClassify(o, items); return it && it.id==='st10'; });
@@ -2708,7 +2746,7 @@ function drawComprehensive(box, from, to){
       else { cf = crShiftYear(F, -1); ct = crShiftYear(T, -1); }
       B = crMetrics(crOrders(cf, ct, st.scope), cf, ct, st);
     }
-    const G = crGroup(A.list, st.group), GB = B ? new Map(crGroup(B.list, st.group).map(r=>[r.k, r])) : null;
+    const TB = crTable(A.list, st.group, B && B.list), G = TB.rows.map(x=>x.r);
     const kp = [
       ['all','البرامج', A.n, B&&B.n, 'clipboard'], ['done','المنجزة', A.done, B&&B.done, 'checkCircle'],
       ['days','أيام النشاط', A.days, B&&B.days, 'calendar'], ['people','المستفيدون', A.people, B&&B.people, 'users'],
@@ -2725,9 +2763,7 @@ function drawComprehensive(box, from, to){
       ${st.quran && A.Q.records?`<div class="cr-sub">${icon('bookOpen',13)} الأنشطة القرآنية (${escapeHtml(A.Q.programs.join('، '))}): ${A.Q.students} طالب · ${A.Q.teachers} معلم — بالعدد الأكبر لكل برنامج · ${A.Q.execDays} يوم تنفيذ · حفظ ${A.Q.memPages} صفحة · مراجعة ${A.Q.revPages} صفحة</div>`:''}
       ${st.musalla && A.mus.length?`<div class="cr-sub">${icon('mapPin',13)} المصلى المتنقل: ${A.M.series} سلسلة · ${A.M.days} يوم زيارة · ${A.M.places} جهة · ${A.M.people} مستفيد</div>`:''}
       <h3 class="cr-h3">التوزيع حسب ${gl} <small>(انقر أي صف لعرض فعالياته)</small></h3>
-      <div class="tbl-scroll"><table class="cr-tbl"><thead><tr><th>${gl}</th><th>البرامج</th><th>المنجزة</th><th>الأيام</th><th>المستفيدون</th>${B?'<th>مقارنة البرامج</th>':''}</tr></thead>
-        <tbody>${G.map((r,i)=>`<tr data-drill="grp:${i}" tabindex="0"><td>${escapeHtml(r.label||r.k)}</td><td><b>${r.n}</b></td><td>${r.done}</td><td>${r.days}</td><td>${r.people}</td>${B?`<td>${crDelta(r.n, (GB.get(r.k)||{n:0}).n)}</td>`:''}</tr>`).join('')
-          || `<tr><td colspan="6"><div class="empty-state">لا توجد فعاليات في هذه الفترة والنطاق</div></td></tr>`}</tbody></table></div>
+      ${crTableHtml(TB, B)}
       <div id="cr_drill"></div>`;
     $('cr_out').querySelectorAll('[data-drill]').forEach(el=>{ const go = ()=>drill(el.dataset.drill);
       el.onclick = go; el.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } }; });
@@ -2754,25 +2790,56 @@ function drawComprehensive(box, from, to){
     box2.scrollIntoView({behavior:'smooth', block:'nearest'});
   };
   ['cr_from','cr_to','cr_scope','cr_group','cr_cmp','cr_q','cr_m'].forEach(id=>$(id).addEventListener('change', draw));
-  $('cr_print').onclick = ()=>{
-    const {A, B, G, kp, F, T, cf, ct} = cur; const gl = (CR_GROUPS.find(x=>x[0]===st.group)||[])[1];
+  /* الطباعة والإكسل: اختيار توزيع واحد أو أكثر في ملف واحد */
+  const pickGroups = (kind)=>{
+    const overlay = document.getElementById('modalOverlay'), mb = document.getElementById('modalBox');
+    mb.classList.remove('ev-modal'); mb.style.maxWidth = '520px';
+    const prev = (window.__crPick && window.__crPick.length) ? window.__crPick : [st.group];
+    mb.innerHTML = `<h3 style="margin:0 0 6px;">${icon(kind==='xl'?'sheet':'printer',16)} ${kind==='xl'?'تنزيل Excel':'طباعة التقرير الشامل'}</h3>
+      <p class="helper" style="margin:0 0 10px;">اختر التوزيعات المطلوبة — يظهر كل توزيع في جدول مستقل${kind==='xl'?' (ورقة مستقلة)':''}.</p>
+      <div class="cr-pick">${CR_GROUPS.map(([k,l])=>`<label><input type="checkbox" value="${k}" ${prev.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-start;margin-top:14px;">
+        <button class="btn" id="crp_go">${icon(kind==='xl'?'sheet':'printer',14)} ${kind==='xl'?'تنزيل':'طباعة'}</button>
+        <button class="btn btn-outline" id="crp_x">إلغاء</button></div>`;
+    overlay.classList.add('open');
+    mb.querySelector('#crp_x').onclick = closeModal;
+    mb.querySelector('#crp_go').onclick = ()=>{
+      const gs = [...mb.querySelectorAll('.cr-pick input:checked')].map(x=>x.value);
+      if(!gs.length){ toast('اختر توزيعًا واحدًا على الأقل'); return; }
+      window.__crPick = gs; closeModal(); (kind==='xl' ? doXl : doPrint)(gs);
+    };
+  };
+  const doPrint = gs=>{
+    const {A, B, kp, F, T, cf, ct} = cur;
     const scopeL = {all:'الكل', season:'برامج الموسم الدراسي', general:'البرامج العامة'}[st.scope];
-    const rows = G.map(r=>[escapeHtml(r.label||r.k), r.n, r.done, r.days, r.people].concat(B?[String((GB=>GB?GB.n:0)(crGroup(B.list, st.group).find(x=>x.k===r.k)))]:[]));
-    if(st.quran && A.Q.records) rows.push([`<b>الأنشطة القرآنية</b> — ${A.Q.students} طالب · ${A.Q.teachers} معلم (العدد الأكبر)`, A.Q.programs.length, '', A.Q.execDays, A.Q.students].concat(B?['']:[]));
-    if(st.musalla && A.mus.length) rows.push([`<b>المصلى المتنقل</b> — ${A.M.series} سلسلة · ${A.M.places} جهة`, A.mus.length, '', A.M.days, A.M.people].concat(B?['']:[]));
+    const Ts = gs.map(g=>crTable(A.list, g, B && B.list));
+    let body = Ts.map(t=>`<div class="sec-t">التوزيع حسب ${t.gl}</div>` + crTablePrint(t)).join('');
+    const ex = [];
+    if(st.quran && A.Q.records) ex.push([`الأنشطة القرآنية (${escapeHtml(A.Q.programs.join('، '))}) — ${A.Q.teachers} معلم (العدد الأكبر)`, A.Q.programs.length, A.Q.execDays, A.Q.students]);
+    if(st.musalla && A.mus.length) ex.push([`المصلى المتنقل — ${A.M.series} سلسلة · ${A.M.places} جهة`, A.mus.length, A.M.days, A.M.people]);
+    if(ex.length) body += `<div class="sec-t">الأنشطة القرآنية والمصلى المتنقل</div><table class="cr-ptbl"><colgroup><col><col style="width:20mm"><col style="width:18mm"><col style="width:24mm"></colgroup>
+      <thead><tr><th>البيان</th><th>البرامج</th><th>الأيام</th><th>المستفيدون</th></tr></thead><tbody>${ex.map(r=>`<tr><td class="cr-plab">${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const css = `<style>.rep-doc.v2 table.cr-ptbl{table-layout:fixed;width:100%;margin-bottom:5mm}
+      .rep-doc.v2 table.cr-ptbl td,.rep-doc.v2 table.cr-ptbl th{text-align:center;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+      .rep-doc.v2 table.cr-ptbl td.cr-plab{text-align:right}
+      .rep-doc.v2 table.cr-ptbl td.cr-ptype{font-weight:700}
+      .rep-doc.v2 table.cr-ptbl td.cr-ptype{background:#f7f1f3}</style>`;
     doPrintDoc(buildReportDoc({
       titleAr:'التقرير الشامل',
-      subtitle:`من ${fmtDate(F)} إلى ${fmtDate(T)} — النطاق: ${scopeL} — التوزيع حسب ${gl}${B?` — مقارنة مع ${fmtDate(cf)} – ${fmtDate(ct)}`:''}`,
+      subtitle:`من ${fmtDate(F)} إلى ${fmtDate(T)} — النطاق: ${scopeL} — التوزيع حسب ${Ts.map(t=>t.gl).join('، ')}${B?` — مقارنة مع ${fmtDate(cf)} – ${fmtDate(ct)}`:''}`,
       kpis: kp.slice(0,6).map(([k,l,v])=>({v, l})),
-      headers:[gl,'البرامج','المنجزة','الأيام','المستفيدون'].concat(B?['البرامج (المقارنة)']:[]),
-      colWidths:['auto','22mm','22mm','22mm','26mm'].concat(B?['30mm']:[]), rows
+      extraHtml: body + css
     }), true, 'A4');
   };
-  $('cr_xl').onclick = ()=>{
-    const {A, G, F, T} = cur; const gl = (CR_GROUPS.find(x=>x[0]===st.group)||[])[1];
-    exportToExcel(`التقرير_الشامل_${F}_${T}.xlsx`, [gl,'البرامج','المنجزة','الأيام','المستفيدون'],
-      G.map(r=>[r.label||r.k, r.n, r.done, r.days, r.people]), `التقرير الشامل (${fmtDate(F)} — ${fmtDate(T)}) حسب ${gl}`);
+  const doXl = gs=>{
+    const {A, B, F, T} = cur;
+    const sheets = gs.map(g=>{ const t = crTable(A.list, g, B && B.list);
+      return {name:t.gl.replace(/[\\\/?*\[\]:]/g,' ').replace(/←/g,'-').slice(0,30), headers:t.headers, rows:t.rows.map(x=>x.label.concat(x.nums))}; });
+    if(gs.length===1) exportToExcel(`التقرير_الشامل_${F}_${T}.xlsx`, sheets[0].headers, sheets[0].rows, `التقرير الشامل (${fmtDate(F)} — ${fmtDate(T)}) حسب ${crTable(A.list, gs[0]).gl}`);
+    else exportToExcelMultiSheet(`التقرير_الشامل_${F}_${T}.xlsx`, sheets, `التقرير الشامل (${fmtDate(F)} — ${fmtDate(T)})`);
   };
+  $('cr_print').onclick = ()=>pickGroups('print');
+  $('cr_xl').onclick = ()=>pickGroups('xl');
   $('cr_save').onclick = async ()=>{
     read(); const name = prompt('اسم القالب (مثال: تقرير الموسم حسب المجال مع القرآن):'); if(!name || !name.trim()) return;
     state.reportTemplates = (Array.isArray(state.reportTemplates)?state.reportTemplates:[]).concat([{id:uid(), name:name.trim(), scope:st.scope, group:st.group, cmp:st.cmp, quran:st.quran, musalla:st.musalla}]);
