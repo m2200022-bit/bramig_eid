@@ -2544,7 +2544,7 @@ const STAT_DEFAULTS = [
   {id:'st4',  ord:4,  name:'اللقاءات التربوية', kw:'لقاء،لقاءات،تربوي،تربوية'},
   {id:'st5',  ord:5,  name:'الورش المهارية', kw:'ورشة،ورش،مهارة،مهارات،مهاري،مهارية'},
   {id:'st6',  ord:6,  name:'المحاضرات التوعوية', kw:'محاضرة،محاضرات،توعوي،توعوية،توعية،ندوة'},
-  {id:'st7',  ord:7,  name:'ورش وفعاليات التعلم باللعب', kw:'باللعب،التعلم باللعب،ألعاب،العاب'},
+  {id:'st7',  ord:7,  name:'ورش وفعاليات التعلم باللعب', kw:'باللعب،التعلم باللعب،ألعاب،العاب،الفعاليات الحركية،فعاليات حركية'},
   {id:'st8',  ord:8,  name:'مهرجانات وملتقيات', kw:'مهرجان،مهرجانات،ملتقى،ملتقيات'},
   {id:'st9',  ord:9,  name:'الرحلات', kw:'رحلة،رحلات'},
   {id:'st10', ord:10, name:'المصلى المتنقل', kw:'المصلى المتنقل،مصلى'},
@@ -2614,7 +2614,7 @@ function openStatCfg(after){
    3) تفاصيل: قائمة الفعاليات خلف الرقم المنقور
    + النطاق (الموسم/البرامج العامة/الكل) + الأنشطة القرآنية + المصلى المتنقل + قوالب محفوظة
    ══════════════════════════════════════════════════════════════════ */
-const CR_GROUPS = [['field','المجال'],['path','المسار'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
+const CR_GROUPS = [['acttype','نوع النشاط'],['actprog','نوع النشاط ← النشاط'],['actfield','نوع النشاط ← المجال'],['actpath','نوع النشاط ← المسار'],['field','المجال (كما في الطلب)'],['path','المسار (كما في الطلب)'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
 const CR_CMP = [['none','بلا مقارنة'],['prev','الفترة السابقة المماثلة'],['lastYear','نفس الفترة من العام الماضي']];
 function crShiftYear(d, n){ if(!d) return d; const y = Number(d.slice(0,4))+n; let r = y+d.slice(4); if(r.slice(5)==='02-29') r = y+'-02-28'; return r; }
 function crOrders(from, to, scope){
@@ -2626,8 +2626,12 @@ function crOrders(from, to, scope){
     return true;
   });
 }
-function crKeysOf(o, g, items){
+function crKeysOf(o, g, items, loc){
   const nm = (arr,id)=> (arr.find(x=>x.id===id)||{}).name;
+  if(/^act/.test(g)){ const a = loc && loc.get(o.id); if(!a) return ['غير محدد'];
+    const tn = (ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type;
+    if(g==='acttype') return [tn];
+    return [tn + ' › ' + (g==='actprog' ? a.prog : g==='actfield' ? a.field : a.path)]; }
   if(g==='field') return [nm(state.fields,o.fieldId)||'غير محدد'];
   if(g==='path') return [nm(state.programTypes,o.programTypeId)||'غير محدد'];
   if(g==='place') return [nm(state.schools,o.schoolId)||'غير محدد'];
@@ -2639,7 +2643,9 @@ function crKeysOf(o, g, items){
 }
 function crGroup(list, g){
   const items = statItemsCfg(); const m = new Map();
-  list.forEach(o=>crKeysOf(o, g, items).forEach(k=>{
+  /* مواضع نوع النشاط/المجال/المسار بنفس قواعد تقرير «نوع النشاط» (على كل الطلبات حتى تثبت المواضع) */
+  const loc = /^act/.test(g) && typeof actLocate==='function' ? actLocate(state.orders.filter(isLiveOrder)) : null;
+  list.forEach(o=>crKeysOf(o, g, items, loc).forEach(k=>{
     const r = m.get(k) || {k, n:0, done:0, days:0, people:0, ids:[]};
     r.n++; if(o.completionStatus==='تم') r.done++; r.days += daysCount(o.date, orderEnd(o)); r.people += Number(o.participantsCount)||0; r.ids.push(o.id);
     m.set(k, r); }));

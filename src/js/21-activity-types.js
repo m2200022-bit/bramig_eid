@@ -11,7 +11,9 @@ const ACT_TYPES = [
   {id:'special', name:'الأنشطة النوعية', ic:'bookOpen', progs:['الرحيق','روح','الدورات القرآنية الصيفية والربيعية']},
 ];
 /* مجالات الأنشطة الطلابية كما حددتها الإدارة (تُطابق أسماء المجالات تقريبيًا) */
-const ACT_STUDENT_FIELDS = ['ثقافي إجتماعي صحي','البرامج القيمية الترفيهية','ثقافي تنافسي','ثقافي تطويري معرفي','حملات','البرامج القيمية'];
+const ACT_STUDENT_FIELDS = ['ثقافي إجتماعي صحي','البرامج القيمية الترفيهية','ثقافي تنافسي','ثقافي تطويري معرفي','نبراس الحياة','البرامج القيمية'];
+/* أسماء قديمة للأنشطة تُعرض بالاسم المعتمد */
+const actIsNabras = n => /^(ال)?حملات$|نبراس الحياه/.test(actNorm(n));
 function actNorm(t){ return String(t||'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ').trim(); }
 
 
@@ -49,10 +51,35 @@ async function actMigrateOnce(){
   try{ await saveState(); }catch(e){ console.warn('act migrate', e); }
   if(n) try{ logAudit('migrate', {id:'', serial:'', title:'نوع النشاط'}, `تصنيف ${n} طلبًا سابقًا ضمن نوع النشاط تلقائيًا`, true); }catch(e){}
 }
+/* إعادة التسمية المعتمدة في النظام — مرة واحدة (للمدير)، تسمية فقط بلا حذف:
+   مجال «حملات» ← «نبراس الحياة»، مسار «حملات» ← «دورة تدريبية»، مسار «التعلم باللعب» ← «الفعاليات الحركية» */
+async function actMigrateNames(){
+  if(currentRole!=='admin' || state.actNamesV>=1 || !(state.orders||[]).length) return;
+  if(typeof __readFailed!=='undefined' && __readFailed) return;
+  const log = [];
+  const byN = (arr, n)=>(arr||[]).find(x=>actNorm(x.name)===actNorm(n));
+  /* إن وُجد الاسم الجديد مسبقًا: تُنقل الطلبات إليه ويبقى السجل القديم كما هو (لا يُحذف) */
+  const ren = (arr, froms, to, label, key)=>froms.forEach(fn=>{ const x = byN(arr, fn); if(!x) return; const y = byN(arr, to);
+    if(!y){ log.push(`${label} «${x.name}» ← «${to}»`); x.name = to; return; }
+    let m = 0; (state.orders||[]).forEach(o=>{ if(o[key]===x.id){ o[key] = y.id; m++; } });
+    (state.fields||[]).forEach(f=>{ if(key==='programTypeId' && Array.isArray(f.paths) && f.paths.includes(x.id)){ f.paths = f.paths.filter(id=>id!==x.id); if(!f.paths.includes(y.id)) f.paths.push(y.id); } });
+    log.push(`${label} «${x.name}»: نُقل ${m} طلبًا إلى «${to}» (السجل القديم باقٍ)`); });
+  ren(state.fields, ['حملات','الحملات'], 'نبراس الحياة', 'مجال', 'fieldId');
+  ren(state.programTypes, ['حملات','الحملات'], 'دورة تدريبية', 'مسار', 'programTypeId');
+  ren(state.programTypes, ['التعلم باللعب'], 'الفعاليات الحركية', 'مسار', 'programTypeId');
+  (state.fields||[]).forEach(f=>{ if(Array.isArray(f.activities)) f.activities = f.activities.map(a=>actNorm(a)===actNorm('التعلم باللعب') ? 'الفعاليات الحركية' : a); });
+  let n = 0; (state.orders||[]).forEach(o=>{ if(o.actProgram && /^(ال)?حملات$/.test(actNorm(o.actProgram))){ o.actProgram = 'نبراس الحياة'; n++; } });
+  if(n) log.push(`${n} طلبًا من «حملات» إلى «نبراس الحياة»`);
+  /* بند الإحصائية «التعلم باللعب» يبقى يلتقط المسار بعد تسميته الجديدة */
+  (state.statItems||[]).forEach(it=>{ if(it.id==='st7' && typeof it.kw==='string' && !/الفعاليات الحركية/.test(it.kw)) it.kw = it.kw.replace(/[،,\s]*$/,'') + '،الفعاليات الحركية،فعاليات حركية'; });
+  state.actNamesV = 1;
+  try{ await saveState(); }catch(e){ console.warn('act names', e); }
+  if(log.length) try{ logAudit('migrate', {id:'', serial:'', title:'نوع النشاط'}, 'إعادة تسمية: ' + log.join('، '), true); }catch(e){}
+}
 (function(){
   if(typeof autoOnLogin!=='function') return;
   const _a = autoOnLogin;
-  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actMigrateOnce(); }, 2500); return r; };
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(async ()=>{ await actMigrateOnce(); await actMigrateNames(); }, 2500); return r; };
 })();
 
 /* ── خانة نوع النشاط في نموذج الطلب: قائمتان منسدلتان (النوع ← البرنامج) ── */
@@ -131,7 +158,10 @@ function actReportData(list, from, to){
       L.forEach(o=>{ const a = LOC.get(o.id), fn = a.field, pn = a.path;
         const f = fm.get(fn) || {name:fn, list:[], pm:new Map()}; f.list.push(o);
         const pp = f.pm.get(pn) || {name:pn, list:[]}; pp.list.push(o); f.pm.set(pn, pp); fm.set(fn, f); });
-      return [...fm.values()].map(f=>({name:f.name, ...sum(f.list), paths:[...f.pm.values()].map(x=>({name:x.name, ...sum(x.list)})).sort((a,b)=>b.events-a.events)}))
+      const withPlaces = x=>{ if(x.name!=='بقيمي أسمو') return x.name;   /* مع ذكر مكان التنفيذ */
+        const pm = new Map(); x.list.forEach(o=>{ const n = (typeof placeNameOf==='function' ? placeNameOf(o) : o.venue) || 'غير محدد'; pm.set(n, (pm.get(n)||0)+1); });
+        return x.name + ' — مكان التنفيذ: ' + [...pm].sort((a,b)=>b[1]-a[1]).map(([n,c])=>c>1?`${n} (${c})`:n).join('، '); };
+      return [...fm.values()].map(f=>({name:f.name, ...sum(f.list), paths:[...f.pm.values()].map(x=>({name:withPlaces(x), ...sum(x.list)})).sort((a,b)=>b.events-a.events)}))
         .sort((a,b)=>b.events-a.events); };
     let progs = [...g.progs.values()].map(p=>({name:p.name, ...sum(p.list), fields:sub(p.list)}));
     if(g.id==='special') Object.entries(qByProg).forEach(([k,b])=>{
@@ -146,12 +176,23 @@ function actReportData(list, from, to){
 
 /* دمج المسارات في التقرير: كل مجموعة تُعرض باسم واحد */
 const ACT_PATH_MERGE = [
-  {to:'فرسان التحدي', re:/فرسان التحدي|مواهب ومسابقات|مسابقات ذهنيه/},
-  {to:'بقيمي أسمو', re:/بقيمي اسمو/},
-  {to:'التعلم باللعب', re:/التعلم باللعب/},
+  {to:'دورة تدريبية', re:/^(ال)?حملات$|دوره تدريبيه|نبراس الحياه/},
+  {to:'فرسان التحدي', re:/فرسان التحدي|مواهب ومسابقات|مسابق|تنافس/},
+  {to:'بقيمي أسمو', re:/بقيمي اسمو|حفظ النعمه/},
+  {to:'الفعاليات الحركية', re:/التعلم باللعب|الفعاليات الحركيه/},
   {to:'لغتي هويتي', re:/لغتي هويتي/},
-  {to:'حملات', re:/^حملات$|^الحملات$/},
 ];
+/* قواعد المسار من محتوى الطلب (للأنشطة الطلابية والشبابية):
+   • رحلة، أو نشاط نُفِّذ خارج مكان الجهة الطالبة (له مكان تنفيذ)، أو «حفظ النعمة» ← بقيمي أسمو
+   • كل ما فيه مسابقة أو تنافس ← فرسان التحدي                                                 */
+function actPathRule(o){
+  const fld = (state.fields.find(f=>f.id===o.fieldId)||{}).name || '';
+  const pth = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
+  const body = actNorm([o.title, o.activities, o.notes].filter(Boolean).join(' '));
+  if(/حفظ النعمه|رحله|رحلات/.test(body) || String(o.venue||'').trim() || /بقيمي اسمو/.test(actNorm(pth))) return 'بقيمي أسمو';
+  if(/مسابق|تنافس/.test(actNorm([o.title, pth, fld].join(' ')))) return 'فرسان التحدي';
+  return null;
+}
 function actPathName(o){
   const n = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
   if(!n) return 'بلا مسار';
@@ -165,13 +206,21 @@ function actPathName(o){
      فلا يتكرر مسار ولا مجال في أكثر من مكان، وتُجمع أعداده كلها في موضعه. */
 function actCanonProg(type, prog){
   const L = actFormProgs(type); if(!prog) return 'أخرى';
+  if(type==='student' && actIsNabras(prog)) return 'نبراس الحياة';
   const k = actNorm(prog).replace(/ي/g,'');
   return L.find(x=>actNorm(x).replace(/ي/g,'')===k) || (type==='student' ? prog : (L.includes(prog) ? prog : 'أخرى'));
 }
 function actLocate(list){
   const base = new Map();
   list.forEach(o=>{ const a = actOf(o);
-    base.set(o.id, {type:a.type, prog:actCanonProg(a.type, a.prog), field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)}); });
+    const b = {type:a.type, prog:actCanonProg(a.type, a.prog), field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)};
+    if(b.type==='student'){
+      if(actIsNabras(b.field)) b.field = 'نبراس الحياة';
+      const r = actPathRule(o);
+      if(r) b.path = r;
+      else if(b.prog==='نبراس الحياة' || b.field==='نبراس الحياة') b.path = 'دورة تدريبية';   /* كل برامج الحملات ← نبراس الحياة / دورة تدريبية */
+    }
+    base.set(o.id, b); });
   const SEP = '\u0001';
   const top = m => { const r = {}; m.forEach((cnt,key)=>{ const i = key.lastIndexOf(SEP); const k = key.slice(0,i), v = key.slice(i+1); if(!r[k] || cnt > r[k].c) r[k] = {v, c:cnt}; }); const o = {}; Object.keys(r).forEach(k=>o[k]=r[k].v); return o; };
   const cnt = (fn)=>{ const m = new Map(); base.forEach(b=>{ const k = fn(b); if(k) m.set(k, (m.get(k)||0)+1); }); return top(m); };
@@ -184,6 +233,8 @@ function actLocate(list){
   /* مسار اسمه نشاط في القائمة (مثل «حملات») يوضع تحت ذلك النشاط */
   base.forEach(b=>{ const L = actFormProgs(b.type); const k = actNorm(b.path).replace(/ي/g,'');
     const m = L.find(x=>actNorm(x).replace(/ي/g,'')===k); if(m && m!==b.prog){ b.prog = m; b.field = m; } });
+  /* نبراس الحياة: مساره «دورة تدريبية» — في موضع واحد تحته */
+  base.forEach(b=>{ if(b.type==='student' && b.path==='دورة تدريبية'){ b.prog = 'نبراس الحياة'; b.field = 'نبراس الحياة'; } });
   return base;
 }
 /* صفوف التقرير الهرمي: نوع النشاط ← النشاط ← المجال ← المسار
