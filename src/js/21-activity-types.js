@@ -180,7 +180,7 @@ function actFormCellHtml(editing){
       <select id="f_actProg" ${cur?'':'disabled'}><option value="">-- اختر النوع أولًا --</option></select></div>
   </div>
   <div class="fmt-box" id="f_fmtBox" hidden>
-    <div class="fmt-head">${icon('layoutGrid',13)} <b>صيغة البرنامج</b> <span class="fmt-for" id="f_fmtFor"></span><span class="fmt-tip">اختر صيغة أو أكثر — الأكثر استخدامًا تأتي أولًا</span></div>
+    <div class="fmt-head">${icon('layoutGrid',13)} <b>البرامج المقدمة</b><span class="fmt-for" id="f_fmtFor" hidden></span><span class="fmt-tip">اختر برنامجًا أو أكثر — الأكثر استخدامًا يأتي أولًا</span></div>
     <div class="fmt-chips" id="f_fmtMain"></div>
     <button type="button" class="fmt-more" id="f_fmtMoreBtn">${icon('chevronDown',12)} صيغ أخرى</button>
     <div class="fmt-chips fmt-rest" id="f_fmtRest" hidden></div>
@@ -199,7 +199,7 @@ function actFormWire(editing){
                           : `<option value="">-- اختر النوع أولًا --</option>`;
     if(keepOld && type && prog && !pSel.value && L.length){ /* طلب قديم ببرنامج خارج القائمة: نُبقيه ظاهرًا */
       pSel.insertAdjacentHTML('beforeend', `<option selected>${escapeHtml(prog)}</option>`); }
-    hint.textContent = type==='student' ? 'اختيار النشاط هنا يضبط «مجال المبادرة» تلقائيًا.' : '';
+    hint.textContent = '';
   };
   /* الطلابية: النشاط = مجال المبادرة (تزامن في الاتجاهين) */
   const toField = ()=>{ if(tSel.value!=='student' || !fEl) return; const f = actFieldByName(pSel.value); if(f && fEl.value!==f.id){ syncing=true; fEl.value = f.id; fEl.dispatchEvent(new Event('change')); syncing=false; } };
@@ -229,7 +229,6 @@ function actFormWire(editing){
       const key = keyNow();
       box.hidden = !key || !pSel.value;
       if(box.hidden) return;
-      forEl.textContent = '— ' + fmtKeyName(key);
       const main = fmtSorted(key, U), u = U[key] || {};
       if(!fTouched && !sel.size){ const g = actFmtGuess(tEl && tEl.value, main.length ? main : null); if(g) sel.add(g); }
       const extra = [...sel].filter(x=>!main.includes(x));        /* مختارة من «صيغ أخرى» تظهر هنا أيضًا */

@@ -1678,7 +1678,7 @@ function renderOrderForm(sub){
       if(_t && !_t.value){ toast('يرجى اختيار نوع النشاط'); return; }
       if(_p && !_p.value){ toast('يرجى اختيار النشاط'); return; }
       const _F = typeof window.__fmtSel==='function' && document.getElementById('f_fmtBox') && !document.getElementById('f_fmtBox').hidden ? window.__fmtSel() : null;
-      if(_F && !_F.list.length && !editing){ toast('يرجى اختيار صيغة البرنامج'); return; } }
+      if(_F && !_F.list.length && !editing){ toast('يرجى اختيار البرامج المقدمة'); return; } }
     if(!fieldId){ toast('يرجى اختيار مجال المبادرة'); return; }
     if(!ptypeId){ toast('يرجى اختيار مسار المبادرة'); return; }
     if(!title){ toast('يرجى إدخال عنوان المبادرة'); return; }
@@ -2036,10 +2036,21 @@ function wizardizeOrderForm(sub, editing){
   const btnBy = sel=>sub.querySelector(sel);
 
   /* ① البيانات الأساسية */
-  { if($('f_actCell')){ const ga = grp(0, 'نوع النشاط', 'layoutGrid', 'cols-1'); put(ga, $('f_actCell')); }
-    const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
-    put(g0, tdOf('f_field'), tdOf('f_ptype'));
-    act(g0, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]'));
+  { if($('f_actCell')){
+      /* نوع النشاط ← النشاط/المجال ← المسار في صف واحد بمربعات على قدر محتواها */
+      const ga = grp(0, 'نوع النشاط والتصنيف', 'layoutGrid', 'cols-1'); put(ga, $('f_actCell'));
+      const row = $('f_actCell').querySelector('.act-row'), fTd = tdOf('f_field'), pTd = tdOf('f_ptype');
+      [fTd, pTd].forEach(td=>{ if(td && row){ td.classList.add('act-col'); row.appendChild(td); } });
+      act(ga, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]'));
+      /* الطلابية: النشاط هو المجال نفسه — مربع واحد «النشاط / المجال» */
+      const tS = $('f_actType'), pl = $('f_actCell').querySelector('label[for="f_actProg"]');
+      const syncF = ()=>{ const st = tS && tS.value==='student'; if(fTd) fTd.hidden = st;
+        if(pl) pl.innerHTML = `${icon('list',13)} ${st ? 'النشاط / المجال' : 'النشاط'}`; };
+      if(tS) tS.addEventListener('change', ()=>setTimeout(syncF, 0)); syncF();
+    } else {
+      const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
+      put(g0, tdOf('f_field'), tdOf('f_ptype'));
+      act(g0, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]')); }
     const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-1'); put(g1, tdOf('f_title'));
     const info = document.createElement('div'); info.className = 'wz-note';
     info.innerHTML = `${icon('info',15)} <span>أمر التكليف: <b>${editing ? escapeHtml(String(editing.serial)) : 'يُنشأ تلقائيًا عند الحفظ'}</b></span>`;

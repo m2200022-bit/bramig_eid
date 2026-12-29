@@ -4907,3 +4907,10 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .ord-pop-r input{width:100%;box-sizing:border-box;min-width:0;}
 .ord-pop-r .dwrap{display:block;width:100%;}
 .ord-pop-f{display:flex;align-items:center;gap:10px;} .ord-pop-n{color:#7A1B3A;font-weight:700;font-size:12.5px;}
+/* نوع النشاط والتصنيف: مربعات على قدر محتواها في صف واحد */
+.act-row{display:flex!important;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;}
+.act-row > .act-col{flex:0 0 auto;display:flex;flex-direction:column;gap:4px;padding:0;border:none;width:auto!important;}
+.act-row > .act-col[hidden]{display:none!important;}
+.act-row > .act-col label{margin:0;font-weight:700;font-size:12.5px;}
+.act-row > .act-col select{width:auto!important;min-width:130px;max-width:280px;}
+@media (max-width:700px){ .act-row > .act-col{flex:1 1 100%;} .act-row > .act-col select{width:100%!important;max-width:none;} }
