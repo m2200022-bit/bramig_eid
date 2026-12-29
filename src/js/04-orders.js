@@ -1591,7 +1591,8 @@ function renderOrderForm(sub){
     // التحقق من الحقول الإجبارية في كل الأقسام
     { const _t = document.getElementById('f_actType'), _p = document.getElementById('f_actProg');
       if(_t && !_t.value){ toast('يرجى اختيار نوع النشاط'); return; }
-      if(_p && !_p.value){ toast('يرجى اختيار النشاط'); return; } }
+      if(_p && !_p.value){ toast('يرجى اختيار النشاط'); return; }
+      const _x = document.getElementById('f_actFmt'); if(_x && !_x.value && !editing){ toast('يرجى اختيار صيغة البرنامج'); return; } }
     if(!fieldId){ toast('يرجى اختيار مجال المبادرة'); return; }
     if(!ptypeId){ toast('يرجى اختيار مسار المبادرة'); return; }
     if(!title){ toast('يرجى إدخال عنوان المبادرة'); return; }

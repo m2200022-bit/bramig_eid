@@ -2614,7 +2614,7 @@ function openStatCfg(after){
    3) تفاصيل: قائمة الفعاليات خلف الرقم المنقور
    + النطاق (الموسم/البرامج العامة/الكل) + الأنشطة القرآنية + المصلى المتنقل + قوالب محفوظة
    ══════════════════════════════════════════════════════════════════ */
-const CR_GROUPS = [['acttype','نوع النشاط'],['actprog','نوع النشاط ← النشاط'],['actfield','نوع النشاط ← المجال'],['actpath','نوع النشاط ← المسار'],['field','المجال (كما في الطلب)'],['path','المسار (كما في الطلب)'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
+const CR_GROUPS = [['fmt','صيغة البرنامج'],['actfmt','نوع النشاط ← صيغة البرنامج'],['acttype','نوع النشاط'],['actprog','نوع النشاط ← النشاط'],['actfield','نوع النشاط ← المجال'],['actpath','نوع النشاط ← المسار'],['field','المجال (كما في الطلب)'],['path','المسار (كما في الطلب)'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
 const CR_CMP = [['none','بلا مقارنة'],['prev','الفترة السابقة المماثلة'],['lastYear','نفس الفترة من العام الماضي']];
 function crShiftYear(d, n){ if(!d) return d; const y = Number(d.slice(0,4))+n; let r = y+d.slice(4); if(r.slice(5)==='02-29') r = y+'-02-28'; return r; }
 function crOrders(from, to, scope){
@@ -2628,7 +2628,9 @@ function crOrders(from, to, scope){
 }
 function crKeysOf(o, g, items, loc){
   const nm = (arr,id)=> (arr.find(x=>x.id===id)||{}).name;
+  if(g==='fmt') return [actFmtOf(o)];
   if(/^act/.test(g)){ const a = loc && loc.get(o.id); if(!a) return ['غير محدد'];
+    if(g==='actfmt') return [((ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type) + ' › ' + actFmtOf(o)];
     const tn = (ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type;
     if(g==='acttype') return [tn];
     return [tn + ' › ' + (g==='actprog' ? a.prog : g==='actfield' ? a.field : a.path)]; }
@@ -2660,8 +2662,8 @@ function crTable(list, g, Blist){
   const gl = (CR_GROUPS.find(x=>x[0]===g)||[])[1] || '';
   let G = crGroup(list, g);
   const GB = Blist ? new Map(crGroup(Blist, g).map(r=>[r.k, r])) : null;
-  const split = /^act(prog|field|path)$/.test(g);
-  const subL = {actprog:'النشاط', actfield:'المجال', actpath:'المسار'}[g];
+  const split = /^act(prog|field|path|fmt)$/.test(g);
+  const subL = {actprog:'النشاط', actfield:'المجال', actpath:'المسار', actfmt:'صيغة البرنامج'}[g];
   if(split){
     const tOrd = n => { const i = ACT_TYPES.findIndex(t=>t.name===n); return i<0 ? 99 : i; };
     G.forEach(r=>{ const i = r.k.indexOf(' › '); r.t = i<0 ? r.k : r.k.slice(0,i); r.s = i<0 ? '—' : r.k.slice(i+3); });

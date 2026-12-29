@@ -83,6 +83,71 @@ async function actMigrateNames(){
 })();
 
 /* ── خانة نوع النشاط في نموذج الطلب: قائمتان منسدلتان (النوع ← البرنامج) ── */
+/* ── صيغة البرنامج: الصيغ المعتمدة لكل مسار (الطلابية) أو برنامج (العامة والنوعية) ── */
+const ACT_FORMATS = {
+  student:{
+    'فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة إلكترونية','مسابقة قرآنية'],
+    'بقيمي أسمو':['مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية'],
+    'الفعاليات الحركية':['فعاليات حركية / ألعاب تربوية','مسابقة حركية','يوم مفتوح'],
+    'دورة تدريبية':['دورة تدريبية','ورشة تدريبية','ورشة مهارية','برنامج تدريبي'],
+    'لغتي هويتي':['مسرحية / عرض مسرحي','أمسية ثقافية','معرض','جلسة حوارية / نقاش'],
+    'رمضاني غير':['برنامج رمضاني','إفطار صائم','موعظة'],
+    'جيل المبادرة / التطوع':['حملة توعوية','محاضرة توعوية','محتوى توعوي (منشورات / مقاطع)'],
+    'مدارك':['درس علمي','حلقة نقاش','ندوة'],
+    'صحبة':['لقاء تربوي','جلسة حوارية / نقاش','خاطرة إيمانية'],
+  },
+  general:{
+    'المصلى المتنقل':['المصلى المتنقل','كلمات إيمانية','موعظة'],
+    'أواصر':['ملتقى','مهرجان','حفل تكريم','إفطار صائم','برنامج رمضاني'],
+    'ملتقى المربين':['لقاء تربوي','ندوة','محاضرة توعوية','جلسة حوارية / نقاش'],
+    'أخرى':['بث مباشر / لقاء عن بُعد','محتوى توعوي (منشورات / مقاطع)','حملة توعوية','معرض'],
+  },
+  special:{
+    'الرحيق':['دورة علمية','درس علمي','برنامج تدريبي'],
+    'روح':['خاطرة إيمانية','موعظة','مخيم / رحلات','حفل تكريم'],
+    'الدورات القرآنية الصيفية والربيعية':['حلقات قرآن','دورة قرآنية مكثفة','برنامج تجويد','مسابقة قرآنية','حفل تكريم'],
+  }
+};
+/* مسارات كل نشاط طلابي — حين لا يطابق المسارُ المختار مسارًا معتمدًا */
+const ACT_FMT_FIELD = {
+  'ثقافي تنافسي':['فرسان التحدي'], 'نبراس الحياة':['دورة تدريبية'], 'البرامج القيمية':['بقيمي أسمو','صحبة'],
+  'البرامج القيمية الترفيهية':['الفعاليات الحركية','فرسان التحدي','بقيمي أسمو'],
+  'ثقافي إجتماعي صحي':['بقيمي أسمو','جيل المبادرة / التطوع'],
+  'ثقافي تطويري معرفي':['لغتي هويتي','مدارك','رمضاني غير','جيل المبادرة / التطوع','دورة تدريبية'],
+};
+/* كلمات الاقتراح التلقائي من العنوان */
+const ACT_FMT_KW = [
+  ['مسابقة إلكترونية',/الكترون|اونلاين|رقمي/], ['مسابقة قرآنية',/مسابق.*(قران|حفظ|تلاو)|(قران|حفظ).*مسابق/], ['مسابقة حركية',/مسابق.*حرك|حرك.*مسابق/],
+  ['تحدي معرفي',/تحدي|تحديات/], ['مسابقات',/مسابق|دوري/],
+  ['مخيم / رحلات',/رحله|رحلات|مخيم/], ['زيارة ميدانية',/زياره|زيارات/], ['يوم مفتوح',/يوم مفتوح/],
+  ['فعاليات حركية / ألعاب تربوية',/حركي|العاب|لعب/], ['مسرحية / عرض مسرحي',/مسرح/], ['أمسية ثقافية',/امسيه/], ['معرض',/معرض/],
+  ['إفطار صائم',/افطار/], ['برنامج رمضاني',/رمضان/], ['حفل تكريم',/تكريم/], ['مهرجان',/مهرجان/], ['ملتقى',/ملتقي/],
+  ['حلقات قرآن',/حلق.*(قران|تحفيظ)|تحفيظ/], ['برنامج تجويد',/تجويد|تلاوه/], ['دورة قرآنية مكثفة',/دوره.*قران|قران.*مكثف/],
+  ['ورشة مهارية',/ورش.*مهار/], ['ورشة تدريبية',/ورشه|ورش/], ['دورة علمية',/دوره علميه|دوره شرعيه/], ['دورة تدريبية',/دوره/], ['برنامج تدريبي',/تدريب/],
+  ['ندوة',/ندوه/], ['محاضرة توعوية',/محاضر/], ['درس علمي',/درس/], ['حلقة نقاش',/حلقه نقاش/], ['جلسة حوارية / نقاش',/حوار|نقاش/],
+  ['حملة توعوية',/حمله/], ['مبادرة تطوعية',/مبادر|تطوع|حفظ النعمه/], ['لقاء تربوي',/لقاء/],
+  ['خاطرة إيمانية',/خاطر/], ['كلمات إيمانية',/كلمه|كلمات/], ['موعظة',/موعظ/],
+  ['بث مباشر / لقاء عن بُعد',/بث|عن بعد|زووم|تيمز/], ['محتوى توعوي (منشورات / مقاطع)',/منشور|مقاطع|محتوي/], ['المصلى المتنقل',/مصلي/],
+];
+const ACT_FMT_ALL = [...new Set(Object.values(ACT_FORMATS).flatMap(m=>Object.values(m).flat()))];
+/* الصيغ المناسبة لاختيارات النموذج: [صيغ المسار/البرنامج، بقية الصيغ] */
+function actFmtList(type, prog, pathName){
+  let main = [];
+  if(type==='student'){
+    const pk = pathName ? actPathName({programTypeId:null, __pn:pathName}) : '';
+    const key = Object.keys(ACT_FORMATS.student).find(k=>actNorm(k)===actNorm(pk));
+    if(key) main = ACT_FORMATS.student[key];
+    else { const ks = ACT_FMT_FIELD[actCanonProg('student', prog)] || []; main = [...new Set(ks.flatMap(k=>ACT_FORMATS.student[k]||[]))]; }
+  } else if(ACT_FORMATS[type]) main = ACT_FORMATS[type][actCanonProg(type, prog)] || [];
+  return [main, ACT_FMT_ALL.filter(x=>!main.includes(x))];
+}
+function actFmtGuess(title, allowed){
+  const t = actNorm(title); if(!t) return '';
+  for(const [f, re] of ACT_FMT_KW) if(re.test(t) && (!allowed || allowed.includes(f))) return f;
+  return '';
+}
+/* صيغة الطلب: المختارة، وإلا المقترحة من العنوان (للطلبات القديمة في التقارير) */
+function actFmtOf(o){ return o.programFormat || actFmtGuess(o.title) || 'غير محدد'; }
 function actFormProgs(type){ const t = ACT_TYPES.find(x=>x.id===type); return t ? (t.progs || ACT_STUDENT_FIELDS) : []; }
 function actFieldByName(n){ const k = actNorm(n).replace(/ي/g,''); return state.fields.find(f=>actNorm(f.name).replace(/ي/g,'')===k); }
 function actFormCellHtml(editing){
@@ -92,6 +157,8 @@ function actFormCellHtml(editing){
       <select id="f_actType"><option value="">-- اختر نوع النشاط --</option>${ACT_TYPES.map(t=>`<option value="${t.id}" ${cur&&cur.type===t.id?'selected':''}>${t.name}</option>`).join('')}</select></div>
     <div class="act-col"><label for="f_actProg">${icon('list',13)} النشاط</label>
       <select id="f_actProg" ${cur?'':'disabled'}><option value="">-- اختر النوع أولًا --</option></select></div>
+    <div class="act-col"><label for="f_actFmt">${icon('layoutGrid',13)} صيغة البرنامج</label>
+      <select id="f_actFmt"><option value="">-- اختر الصيغة --</option></select></div>
   </div><p class="helper act-hint" id="f_actHint"></p></td></tr>`;
 }
 function actFormWire(editing){
@@ -123,11 +190,31 @@ function actFormWire(editing){
     if(tSel.value==='student'){ const f = state.fields.find(x=>x.id===fEl.value); if(f) fill('student', f.name); } else guess(); });
   ['f_title','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
   if(editing){ const c = actOf(editing); fill(c.type, c.prog, true); } else fill('', null);
+  /* صيغة البرنامج: قائمة المسار/البرنامج أولًا، ثم بقية الصيغ */
+  const xSel = document.getElementById('f_actFmt');
+  if(xSel){
+    let fTouched = !!(editing && editing.programFormat);
+    const ptEl = document.getElementById('f_ptype'), tEl = document.getElementById('f_title');
+    const fillFmt = ()=>{
+      const pn = ptEl ? (state.programTypes.find(p=>p.id===ptEl.value)||{}).name : '';
+      const [main, rest] = actFmtList(tSel.value, pSel.value, pn);
+      let curV = xSel.value || (editing && editing.programFormat) || '';
+      if(!fTouched){ const g = actFmtGuess(tEl && tEl.value, main.length ? main : null) || actFmtGuess(tEl && tEl.value); if(g) curV = g; }
+      const opt = v=>`<option ${v===curV?'selected':''}>${escapeHtml(v)}</option>`;
+      xSel.innerHTML = `<option value="">-- اختر الصيغة --</option>` + (main.length ? `<optgroup label="صيغ ${escapeHtml(pn && tSel.value==='student' ? actPathName({__pn:pn}) : (pSel.value||'النشاط'))}">${main.map(opt).join('')}</optgroup><optgroup label="صيغ أخرى">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''))
+        + (curV && !ACT_FMT_ALL.includes(curV) ? `<option selected>${escapeHtml(curV)}</option>` : '');
+    };
+    xSel.addEventListener('change', ()=>{ fTouched = true; });
+    [tSel, pSel, ptEl, tEl, fEl].forEach(el=>{ if(el) el.addEventListener('change', ()=>setTimeout(fillFmt, 0)); });
+    if(tEl) tEl.addEventListener('input', ()=>{ if(!fTouched) fillFmt(); });
+    fillFmt();
+  }
 }
 function actFormRead(){
   const tSel = document.getElementById('f_actType'), pSel = document.getElementById('f_actProg');
   if(!tSel || !tSel.value) return null;
-  return {actType:tSel.value, actProgram:(pSel && pSel.value) || 'أخرى'};
+  const xSel = document.getElementById('f_actFmt');
+  return Object.assign({actType:tSel.value, actProgram:(pSel && pSel.value) || 'أخرى'}, xSel && xSel.value ? {programFormat:xSel.value} : {});
 }
 
 /* ── تقرير «نوع النشاط»: تجميع البرامج تحت الأنواع الثلاثة ── */
@@ -194,7 +281,7 @@ function actPathRule(o){
   return null;
 }
 function actPathName(o){
-  const n = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
+  const n = o.__pn || (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || '';
   if(!n) return 'بلا مسار';
   const k = actNorm(n); const m = ACT_PATH_MERGE.find(x=>x.re.test(k));
   return m ? m.to : n.trim();
