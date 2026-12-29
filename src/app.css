@@ -4895,3 +4895,15 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .ord-bar .ord-range input[type=date]{min-width:128px;}
 @media (max-width:700px){ .ord-bar .ord-range{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);width:100%;box-sizing:border-box;} .ord-bar .ord-range .dwrap{min-width:0;width:100%;display:block;} .ord-bar .ord-range input[type=date]{min-width:0!important;width:100%!important;box-sizing:border-box;} }
 .ord-bar .ord-per select{min-width:120px;}
+/* نافذة الفترة تحت بطاقات الطلبات */
+.ord-pop{position:absolute;z-index:900;background:#fff;border:1px solid #E2D3C4;border-radius:14px;box-shadow:0 12px 32px rgba(60,20,30,.18);padding:12px;font-size:13px;direction:rtl;box-sizing:border-box;}
+.ord-pop-h{display:flex;align-items:center;gap:6px;margin-bottom:10px;color:#5b4b40;}
+.ord-pop-h b{color:#7A1B3A;} .ord-pop-x{margin-inline-start:auto;background:none;border:none;font-size:20px;line-height:1;cursor:pointer;color:#8a7a6e;}
+.ord-pop-q{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.ord-pop-q button{border:1px solid #E2D3C4;background:#faf6f2;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:#5b4b40;}
+.ord-pop-q button:hover{border-color:#B08D57;background:#fff;}
+.ord-pop-r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+.ord-pop-r label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#6b5a4e;}
+.ord-pop-r input{width:100%;box-sizing:border-box;min-width:0;}
+.ord-pop-r .dwrap{display:block;width:100%;}
+.ord-pop-f{display:flex;align-items:center;gap:10px;} .ord-pop-n{color:#7A1B3A;font-weight:700;font-size:12.5px;}

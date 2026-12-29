@@ -191,11 +191,50 @@ function renderOrderPage(c){
       </div>
       <div id="ord_listResult"></div></div>`;
     document.getElementById('ord_newBtn').onclick = ()=>{ currentPage='newOrder'; editingOrderId=null; render(); };
-    sub.querySelectorAll('[data-ordst]').forEach(b=>b.onclick = ()=>{
-      window.__ordSt = (window.__ordSt===b.dataset.ordst) ? '' : b.dataset.ordst;
+    const ordSetSt = k=>{ window.__ordSt = k;
       sub.querySelectorAll('[data-ordst]').forEach(x=>{ const on = x.dataset.ordst===window.__ordSt; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-      window.__ordPage = 1; drawFiltered();
+      window.__ordPage = 1; drawFiltered(); };
+    /* النقر على بطاقة: تُختار ويظهر تحتها «من تاريخ — إلى تاريخ» لعرض فعاليات هذه البطاقة في الفترة المطلوبة */
+    sub.querySelectorAll('[data-ordst]').forEach(b=>b.onclick = ()=>{
+      if(window.__ordSt===b.dataset.ordst && document.getElementById('ordPerPop')){ ordClosePop(); ordSetSt(''); return; }
+      ordSetSt(b.dataset.ordst); ordPerPop(b);
     });
+    function ordClosePop(){ const p = document.getElementById('ordPerPop'); if(p) p.remove(); document.removeEventListener('mousedown', ordPopOut, true); }
+    function ordPopOut(e){ const p = document.getElementById('ordPerPop'); if(p && !p.contains(e.target) && !e.target.closest('[data-ordst]')) ordClosePop(); }
+    function ordPerPop(card){
+      ordClosePop();
+      const lbl = (card.querySelector('.l')||{}).textContent || 'الطلبات';
+      const pop = document.createElement('div'); pop.id = 'ordPerPop'; pop.className = 'ord-pop'; pop.setAttribute('role','dialog');
+      pop.innerHTML = `<div class="ord-pop-h">${icon('calendar',14)} <b>${escapeHtml(lbl)}</b> — اختر الفترة<button type="button" class="ord-pop-x" aria-label="إغلاق">×</button></div>
+        <div class="ord-pop-q">${[['month','هذا الشهر'],['lastMonth','الشهر الماضي'],['week','هذا الأسبوع'],['acad','العام الدراسي'],['','كل التواريخ']].map(([k,l])=>`<button type="button" data-pq="${k}">${l}</button>`).join('')}</div>
+        <div class="ord-pop-r"><label>من <input type="date" id="op_from" data-nohint="1" value="${window.__ordFrom||''}"></label><label>إلى <input type="date" id="op_to" data-nohint="1" value="${window.__ordTo||''}"></label></div>
+        <div class="ord-pop-f"><button type="button" class="pk-btn pri" id="op_go">${icon('search',14)} عرض الفعاليات</button><span class="ord-pop-n" id="op_n"></span></div>`;
+      document.body.appendChild(pop);
+      const r = card.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 16);
+      pop.style.width = w + 'px';
+      pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
+      pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width/2 - w/2)) + 'px';
+      try{ attachDateDisplays(); }catch(e){}            /* عرض التاريخ يوم/شهر/سنة كبقية النظام */
+      const fi = pop.querySelector('#op_from'), ti = pop.querySelector('#op_to'), nEl = pop.querySelector('#op_n');
+      const preview = ()=>{ const F = fi.value, T = ti.value, td = todayStr(), k = window.__ordSt;
+        const n = (state.orders||[]).filter(o=>{ if(!o.date) return false; const e0 = orderEnd(o)||o.date;
+          if((T && o.date > T) || (F && e0 < F)) return false; if(!k) return true; const st = orderState(o, td).k;
+          return k==='off' ? (st==='hold'||st==='draft') : st===k; }).length;
+        nEl.textContent = `${n} ${eventWord(n)}`; };
+      const apply = ()=>{ let F = fi.value, T = ti.value; if(F && T && T < F){ const x = F; F = T; T = x; }
+        window.__ordFrom = F; window.__ordTo = T; window.__ordPerK = (F||T) ? 'custom' : '';
+        const tf = document.getElementById('ord_from'), tt = document.getElementById('ord_to'), tp = document.getElementById('ord_per');
+        if(tf){ tf.value = F; tf.dispatchEvent(new Event('input')); } if(tt){ tt.value = T; tt.dispatchEvent(new Event('input')); } if(tp) tp.value = window.__ordPerK;
+        ordClosePop(); drawFiltered();
+        const cd = document.getElementById('ordListCard'); if(cd) cd.scrollIntoView({block:'start', behavior:'smooth'}); };
+      pop.querySelectorAll('[data-pq]').forEach(q=>q.onclick = ()=>{ const rr = q.dataset.pq ? ordPerRange(q.dataset.pq) : null; fi.value = rr ? rr[0] : ''; ti.value = rr ? rr[1] : ''; preview(); });
+      [fi, ti].forEach(el=>el.addEventListener('change', preview));
+      pop.querySelector('#op_go').onclick = apply;
+      pop.querySelector('.ord-pop-x').onclick = ordClosePop;
+      pop.addEventListener('keydown', e=>{ if(e.key==='Escape') ordClosePop(); if(e.key==='Enter') apply(); });
+      setTimeout(()=>document.addEventListener('mousedown', ordPopOut, true), 0);
+      preview(); fi.focus();
+    }
     document.getElementById('ord_exportBtn').onclick = e=>{
       const fkv = (document.getElementById('ord_filterKind')||{}).value, fvv = (document.getElementById('ord_filterVal')||{}).value;
       const wantCx = window.__ordSt==='off' || (fkv==='status' && fvv==='cancelled') || (fkv==='completion' && fvv==='الغيت');
