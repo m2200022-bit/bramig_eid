@@ -14,20 +14,31 @@ function pptBuild(m){
   const clip = o=>{ const a = o.date<start?start:o.date, e = orderEnd(o), b = e>end?end:e; return a<=b ? daysCount(a,b) : 0; };
   const placeOf = o=>{ if(o.venue) return o.venue; const s=(state.schools||[]).find(x=>x.id===o.schoolId); return s?s.name:''; };
   const nm = (arr,id)=>{ const x=(arr||[]).find(z=>z.id===id); return x?x.name:''; };
-  const byPath = new Map();
-  live.forEach(o=>{ const k=o.programTypeId||''; if(!byPath.has(k)) byPath.set(k,[]); byPath.get(k).push(o); });
   const slides = [{kind:'cover', title:'التقرير الشهري', sub:'البرامج المجتمعية'}];
-  Array.from(byPath.entries()).sort((a,b)=>b[1].length-a[1].length).forEach(([pid,L])=>{
+  /* التجميع بقواعد «نوع النشاط»: الطلابية ← شريحة لكل مسار (بعد الدمج)، العامة والنوعية ← شريحة لكل برنامج.
+     عنوان القسم = نوع النشاط (لا المجال)، والعنوان = المسار/البرنامج */
+  const LOC = typeof actLocate==='function' ? actLocate(live) : null;
+  const groups = new Map();
+  live.forEach(o=>{
+    const a = LOC && LOC.get(o.id);
+    const tId = a ? a.type : '', tName = a ? ((ACT_TYPES.find(t=>t.id===a.type)||{}).name || '') : '';
+    const title = a ? (a.type==='student' ? a.path : a.prog) : (nm(state.programTypes,o.programTypeId) || 'غير محدد');
+    const k = tId + '|' + title;
+    if(!groups.has(k)) groups.set(k, {tId, section:tName || 'البرامج', title, L:[]});
+    groups.get(k).L.push(o); });
+  const tOrd = id=>{ const i = (typeof ACT_TYPES!=='undefined' ? ACT_TYPES : []).findIndex(t=>t.id===id); return i<0 ? 9 : i; };
+  /* البرامج = صيغ البرامج المدخلة في الطلبات (وإن لم تُدخل: المقترحة من العنوان) */
+  const fmtNames = L=>{ const c = new Map();
+    L.forEach(o=>{ let f = typeof fmtsOf==='function' ? fmtsOf(o) : [];
+      if(!f.length && typeof actFmtGuess==='function'){ const g = actFmtGuess(o.title); if(g) f = [g]; }
+      f.forEach(x=>c.set(x, (c.get(x)||0)+1)); });
+    return [...c.entries()].sort((a,b)=>b[1]-a[1]).map(([x])=>x); };
+  [...groups.values()].sort((a,b)=>tOrd(a.tId)-tOrd(b.tId) || b.L.length-a.L.length).forEach(G=>{
+    const L = G.L;
     const days = L.reduce((s,o)=>s+clip(o),0);
     const hrs = Math.round(L.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.date)*clip(o),0)*10)/10;
-    /* البرامج = الأنشطة المعرّفة للمجال في «إدارة مجالات المبادرة» */
-    const fieldObjs = (()=>{ const lk = typeof fieldsForPath==='function' ? fieldsForPath(pid) : [];
-      return lk.length ? lk : [...new Set(L.map(o=>o.fieldId))].map(id=>(state.fields||[]).find(f=>f.id===id)).filter(Boolean); })();
-    const progs = [...new Set(fieldObjs.flatMap(f=>typeof fActs==='function' ? fActs(f) : (f.activities||[])))];
-    const fields = [...new Set(L.map(o=>nm(state.fields,o.fieldId)).filter(Boolean))];
-    const linked = (typeof fieldsForPath==='function' ? fieldsForPath(pid) : []).map(f=>f.name);
-    const section = (linked.length ? linked : fields).join(' / ') || 'البرامج';
-    slides.push({kind:'data', section, title: nm(state.programTypes,pid) || 'غير محدد', rows:[
+    const progs = fmtNames(L);
+    slides.push({kind:'data', section:G.section, title:G.title, rows:[
       [ppt2(days),'أيام'], [ppt2(hrs),'ساعات'],
       [ppt2(progs.length), progs.length ? `برامج ((${progs.join('، ')}))` : 'برامج'],
       [ppt2(new Set(L.flatMap(o=>o.trainerIds||[])).size),'مدربين'],
@@ -126,7 +137,7 @@ function drawPptMonthly(box, back){
       <button class="btn btn-outline" id="pp_rebuild" title="إعادة بناء الشرائح من بيانات الشهر (تُفقد التعديلات اليدوية)">${icon('refresh',15)} تحديث من البيانات</button>
       <span class="helper" id="pp_state"></span>
     </div>
-    <div class="helper" style="margin-top:8px;">لكل مسار شريحة: المجال عنوانًا، والمسار تحته، والتفاصيل في الجدول. اضغط على أي نص لتعديله، وأضف صفوفًا أو شرائح كما تحتاج، ثم «حفظ التعديلات» لتبقى لهذا الشهر.</div>
+    <div class="helper" style="margin-top:8px;">لكل مسار شريحة: نوع النشاط عنوانًا، والمسار أو البرنامج تحته، و«البرامج» من صيغ البرامج المدخلة، والتفاصيل في الجدول. اضغط على أي نص لتعديله، وأضف صفوفًا أو شرائح كما تحتاج، ثم «حفظ التعديلات» لتبقى لهذا الشهر.</div>
     <div class="pp-grid" id="pp_grid"></div></div>`;
   const $ = id=>document.getElementById(id);
   const stateTxt = ()=>{ $('pp_state').textContent = state.pptReports[m] ? 'تعرض نسخة معدّلة محفوظة لهذا الشهر' : 'مبنية تلقائيًا من بيانات الشهر'; };
