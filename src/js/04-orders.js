@@ -152,6 +152,13 @@ function renderOrderPage(c){
         <div class="pk-search ord-find">${icon('search',16)}
           <input id="ord_listFind" placeholder="ابحث بالرقم أو العنوان أو المدرسة أو المقدّم..." autocomplete="off" aria-label="بحث في الطلبات">
         </div>
+        <div class="field ord-per"><label for="ord_per">${icon('calendar',13)} الفترة</label>
+          <select id="ord_per" title="الفترة">
+            <option value="">كل التواريخ</option><option value="today">اليوم</option><option value="week">هذا الأسبوع</option>
+            <option value="month">هذا الشهر</option><option value="lastMonth">الشهر الماضي</option><option value="acad">العام الدراسي الحالي</option>
+            <option value="custom">فترة مخصصة…</option>
+          </select></div>
+        <div class="ord-range" role="group" aria-label="من تاريخ إلى تاريخ"><span>من</span><input type="date" id="ord_from" data-nohint="1" title="من تاريخ" value="${window.__ordFrom||''}"><span>إلى</span><input type="date" id="ord_to" data-nohint="1" title="إلى تاريخ" value="${window.__ordTo||''}"></div>
         <div class="field"><label for="ord_filterKind">تصفية حسب</label>
           <select id="ord_filterKind" title="تصفية حسب">
             <option value="">تصفية حسب…</option>
@@ -216,6 +223,7 @@ function renderOrderPage(c){
       const fk = document.getElementById('ord_filterKind'), fv = document.getElementById('ord_filterVal');
       if(fk.value && fv.value) parts.push(`${fk.selectedOptions[0].textContent}: ${fv.selectedOptions[0].textContent}`);
       const q = (document.getElementById('ord_listFind').value||'').trim(); if(q) parts.push(`بحث: ${q}`);
+      if(window.__ordFrom || window.__ordTo) parts.push(`الفترة: ${window.__ordFrom?fmtDate(window.__ordFrom):'…'} — ${window.__ordTo?fmtDate(window.__ordTo):'…'}`);
       return parts.join(' · ');
     }
 
@@ -240,7 +248,43 @@ function renderOrderPage(c){
       document.getElementById('ord_filterValWrap').style.display='none';
       document.getElementById('ord_filterVal').innerHTML='';
       const _lf=document.getElementById('ord_listFind'); if(_lf) _lf.value='';
+      window.__ordFrom = window.__ordTo = window.__ordPerK = '';
+      ['ord_per','ord_from','ord_to'].forEach(id=>{ const el = document.getElementById(id); if(el){ el.value = ''; el.dispatchEvent(new Event('input')); } });
       drawFiltered();
+    };
+    /* ── الفترة: من تاريخ إلى تاريخ — تُطبَّق مع البطاقات والبحث والتصفية، وتتحدّث أرقام البطاقات حسبها ── */
+    const ordPerRange = k=>{
+      const t = todayStr(), d = new Date(t+'T00:00:00'), iso = x=>x.toISOString().slice(0,10);
+      const loc = x=>{ const z = new Date(x.getTime() - x.getTimezoneOffset()*60000); return iso(z); };
+      const y = d.getFullYear(), m = d.getMonth();
+      if(k==='today') return [t, t];
+      if(k==='week'){ const s0 = new Date(d); s0.setDate(d.getDate() - d.getDay()); const e0 = new Date(s0); e0.setDate(s0.getDate()+6); return [loc(s0), loc(e0)]; }
+      if(k==='month') return [loc(new Date(y,m,1)), loc(new Date(y,m+1,0))];
+      if(k==='lastMonth') return [loc(new Date(y,m-1,1)), loc(new Date(y,m,0))];
+      if(k==='acad'){ const a = m>=7 ? y : y-1; return [`${a}-08-01`, `${a+1}-07-31`]; }
+      return null;
+    };
+    { const ps = document.getElementById('ord_per'), fi = document.getElementById('ord_from'), ti = document.getElementById('ord_to');
+      ps.value = window.__ordPerK || (window.__ordFrom||window.__ordTo ? 'custom' : '');
+      ps.addEventListener('change', ()=>{ window.__ordPerK = ps.value;
+        if(ps.value==='custom'){ fi.focus(); try{ fi.showPicker && fi.showPicker(); }catch(e){} return; }
+        const r = ordPerRange(ps.value); fi.value = r ? r[0] : ''; ti.value = r ? r[1] : '';
+        [fi, ti].forEach(el=>el.dispatchEvent(new Event('input')));      /* تحديث عرض التاريخ */
+        window.__ordFrom = fi.value; window.__ordTo = ti.value; drawFiltered(); });
+      [fi, ti].forEach(el=>el.addEventListener('change', ()=>{
+        if(fi.value && ti.value && ti.value < fi.value){ const x = fi.value; fi.value = ti.value; ti.value = x; [fi, ti].forEach(el=>el.dispatchEvent(new Event('input'))); }
+        window.__ordFrom = fi.value; window.__ordTo = ti.value; window.__ordPerK = (fi.value||ti.value) ? 'custom' : ''; ps.value = window.__ordPerK; drawFiltered(); })); }
+    const inPer = o=>{ const F = window.__ordFrom, T = window.__ordTo; if(!F && !T) return true;
+      const s0 = o.date || '', e0 = (typeof orderEnd==='function' ? orderEnd(o) : o.dateTo) || s0; if(!s0) return false;
+      return (!T || s0 <= T) && (!F || e0 >= F); };
+    const ordKpiUpdate = base=>{
+      const td = todayStr(), cnt = k=>base.filter(o=>orderState(o, td).k===k).length, dn = cnt('done');
+      const V = {'':base.length, new:cnt('new'), run:cnt('run'), late:cnt('late'), done:dn, off:cnt('hold')+cnt('draft')};
+      sub.querySelectorAll('[data-ordst]').forEach(b=>{ const v = b.querySelector('.v'); if(v) v.textContent = V[b.dataset.ordst];
+        const s1 = b.querySelector('.s'); if(!s1) return;
+        if(b.dataset.ordst==='') s1.textContent = `${base.filter(isLiveOrder).length} سارية`;
+        if(b.dataset.ordst==='done') s1.textContent = base.length ? `${Math.round(dn/base.length*100)}% من الإجمالي` : '—';
+        if(b.dataset.ordst==='off') s1.textContent = `${cnt('hold')} مؤجّلة · ${cnt('draft')} ملغاة`; });
     };
     function drawFiltered(){
       const q = (document.getElementById('ord_listFind')||{}).value || '';
@@ -278,6 +322,8 @@ function renderOrderPage(c){
           return nz([o.title, sc&&sc.name, sv&&sv.name, ...trs].filter(Boolean).join(' ')).includes(nq);
         });
       }
+      if(window.__ordFrom || window.__ordTo){ list = list.filter(inPer); }
+      ordKpiUpdate((state.orders||[]).filter(inPer));
       if(trainerFilter){ list = list.filter(o=>(o.trainerIds||[]).includes(trainerFilter)); }
       if(fieldFilter){ list = list.filter(o=>o.fieldId===fieldFilter); }
       if(pathFilter){ list = list.filter(o=>o.programTypeId===pathFilter); }
@@ -291,7 +337,7 @@ function renderOrderPage(c){
       const cntEl = document.getElementById('ord_count'); if(cntEl) cntEl.textContent = list.length;
       const box = document.getElementById('ord_listResult');
       /* إعادة الترقيم للصفحة الأولى عند تغيّر البحث أو التصفية */
-      const sig = [q, kind, val, sortMode, window.__ordSt].join('|');
+      const sig = [q, kind, val, sortMode, window.__ordSt, window.__ordFrom, window.__ordTo].join('|');
       if(sig !== window.__ordSig){ window.__ordSig = sig; window.__ordPage = 1; }
       if(!window.__ordPer){ try{ window.__ordPer = Number(localStorage.getItem('ordPer'))||25; }catch(e){ window.__ordPer = 25; } }
       const per = window.__ordPer, pages = Math.max(1, Math.ceil(list.length/per));

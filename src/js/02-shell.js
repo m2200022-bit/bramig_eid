@@ -318,6 +318,7 @@ function attachDateDisplays(){
 function attachDateHints(){
   document.querySelectorAll('input[type="date"]').forEach(inp=>{
     if(inp.closest('td') && inp.classList.contains('qs-field')) return; // جدول التعديل السريع: مساحته ضيقة
+    if(inp.dataset.nohint) return;                                     // أدوات شريط ضيقة (فترة الطلبات)
     let hint = inp.nextElementSibling;
     if(!hint || !hint.classList || !hint.classList.contains('date-hint')){
       hint = document.createElement('div');

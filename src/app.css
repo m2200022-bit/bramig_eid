@@ -4890,3 +4890,8 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .fmt-row .fmt-chip{cursor:default;}
 @media (max-width:700px){ .fmt-row{grid-template-columns:1fr;} .fmt-tip{margin-inline-start:0;} }
 .fmt-box[hidden],.fmt-rest[hidden]{display:none!important;}
+/* الطلبات: الفترة من — إلى */
+.ord-bar .ord-range{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#6b5a4e;white-space:nowrap;}
+.ord-bar .ord-range input[type=date]{min-width:128px;}
+@media (max-width:700px){ .ord-bar .ord-range{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);width:100%;box-sizing:border-box;} .ord-bar .ord-range .dwrap{min-width:0;width:100%;display:block;} .ord-bar .ord-range input[type=date]{min-width:0!important;width:100%!important;box-sizing:border-box;} }
+.ord-bar .ord-per select{min-width:120px;}
