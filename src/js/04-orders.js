@@ -2017,7 +2017,7 @@ function wizardizeOrderForm(sub, editing){
       <span class="wz-bar-st" id="wzBarSt"></span>
       <span class="wz-auto" id="wzAuto" hidden>${icon('refresh',14)}<span></span><button type="button">إلغاء</button></span>
       <span class="sp">
-        ${editing?'':`<button type="button" class="pk-btn" id="wzDraft">${icon('save2',15)} حفظ كمسودة</button>`}
+        ${editing?`<button type="button" class="pk-btn pri wz-savenow" id="wzSaveNow" title="حفظ التعديلات مباشرة دون المرور على بقية الخطوات">${icon('checkCircle',15)} حفظ التعديلات</button>`:`<button type="button" class="pk-btn" id="wzDraft">${icon('save2',15)} حفظ كمسودة</button>`}
         <button type="button" class="pk-btn" id="wzPrev">${icon('chevronRight',15)} السابق</button>
         <button type="button" class="pk-btn pri" id="wzNext">التالي ${icon('chevronLeft',15)}</button>
       </span>
@@ -2267,7 +2267,7 @@ function wizardizeOrderForm(sub, editing){
   }
   wz.querySelectorAll('.wz-stepper [data-go]').forEach(b=>b.onclick = ()=>go(Number(b.dataset.go)));
   /* الانتقال التلقائي إلى المرحلة التالية عند اكتمال المرحلة (١–٣) */
-  const AUTO_STEPS = [0,1,2];
+  const AUTO_STEPS = editing ? [] : [0,1,2];   /* عند التعديل لا ننتقل تلقائيًا — يبقى المستخدم في الخطوة التي يعدّلها */
   const okAt = {}; AUTO_STEPS.forEach(i=>{ okAt[i] = stepOk(i); });
   let autoT = null;
   const autoPill = $('wzAuto');
@@ -2302,6 +2302,12 @@ function wizardizeOrderForm(sub, editing){
   { const ti = $('f_title'); if(ti) ti.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); ti.blur(); checkAuto(true); } }); }
   ['f_date','f_dateTo','f_daysCount'].forEach(id=>{ const el = $(id); if(el){ el.addEventListener('change', ()=>setTimeout(updAvail,30)); el.addEventListener('input', ()=>setTimeout(updAvail,30)); } });
   $('wzPrev').onclick = ()=>go((window.__wzStep||0)-1);
+  /* حفظ التعديلات من أي خطوة: بقية البيانات محفوظة أصلًا في النموذج */
+  if($('wzSaveNow')) $('wzSaveNow').onclick = ()=>{
+    const bad = WORK.find(k=>!stepOk(k));
+    if(bad!==undefined){ go(bad); markErr(bad, true); toast(`أكمل البيانات الإلزامية في «${STEPS[bad].t}» ثم احفظ`); return; }
+    $('saveOrderBtn').click();
+  };
   $('wzNext').onclick = ()=>{
     const i = window.__wzStep||0;
     if(i===STEPS.length-1){
