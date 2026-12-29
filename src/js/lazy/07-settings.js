@@ -55,6 +55,7 @@ function setRenderSub(body, id){
   if(id==='seasons') return renderSeasonsTab(body);
   if(id==='security') return renderSecurityTab(body);
   if(id==='catalog') return renderCatalogTab(body);
+  if(id==='formats') return renderFmtTab(body);
   if(id==='occasions') return renderOccasionsTab(body);
   /* أقسام صفحة القوائم: تُرسم الصفحة كاملة (لتبقى كل الوظائف مربوطة) ويُعرض القسم المطلوب فقط */
   renderSettingsPage(body);

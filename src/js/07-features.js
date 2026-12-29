@@ -206,7 +206,7 @@ document.addEventListener('keydown', e=>{
 /* الإعدادات: 5 مجموعات، لكل مجموعة أقسام فرعية — إعادة ترتيب للشاشة فقط دون حذف أي قائمة أو صلاحية */
 const SET_GROUPS = [
   {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['users','المستخدمون وحسابات الدخول','shield']]},
-  {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
+  {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['formats','صيغ البرامج','layoutGrid'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
   {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
   {id:'plan', l:'التخطيط', ic:'flag', subs:[['seasons','المواسم الدراسية والمستهدفات','calendar'],['occasions','تقويم المناسبات','calendar']]},
   {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان والعمليات الحساسة','shield']]},

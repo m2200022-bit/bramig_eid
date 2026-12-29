@@ -1592,7 +1592,8 @@ function renderOrderForm(sub){
     { const _t = document.getElementById('f_actType'), _p = document.getElementById('f_actProg');
       if(_t && !_t.value){ toast('يرجى اختيار نوع النشاط'); return; }
       if(_p && !_p.value){ toast('يرجى اختيار النشاط'); return; }
-      const _x = document.getElementById('f_actFmt'); if(_x && !_x.value && !editing){ toast('يرجى اختيار صيغة البرنامج'); return; } }
+      const _F = typeof window.__fmtSel==='function' && document.getElementById('f_fmtBox') && !document.getElementById('f_fmtBox').hidden ? window.__fmtSel() : null;
+      if(_F && !_F.list.length && !editing){ toast('يرجى اختيار صيغة البرنامج'); return; } }
     if(!fieldId){ toast('يرجى اختيار مجال المبادرة'); return; }
     if(!ptypeId){ toast('يرجى اختيار مسار المبادرة'); return; }
     if(!title){ toast('يرجى إدخال عنوان المبادرة'); return; }

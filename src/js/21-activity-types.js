@@ -130,24 +130,45 @@ const ACT_FMT_KW = [
   ['بث مباشر / لقاء عن بُعد',/بث|عن بعد|زووم|تيمز/], ['محتوى توعوي (منشورات / مقاطع)',/منشور|مقاطع|محتوي/], ['المصلى المتنقل',/مصلي/],
 ];
 const ACT_FMT_ALL = [...new Set(Object.values(ACT_FORMATS).flatMap(m=>Object.values(m).flat()))];
-/* الصيغ المناسبة لاختيارات النموذج: [صيغ المسار/البرنامج، بقية الصيغ] */
-function actFmtList(type, prog, pathName){
-  let main = [];
-  if(type==='student'){
-    const pk = pathName ? actPathName({programTypeId:null, __pn:pathName}) : '';
-    const key = Object.keys(ACT_FORMATS.student).find(k=>actNorm(k)===actNorm(pk));
-    if(key) main = ACT_FORMATS.student[key];
-    else { const ks = ACT_FMT_FIELD[actCanonProg('student', prog)] || []; main = [...new Set(ks.flatMap(k=>ACT_FORMATS.student[k]||[]))]; }
-  } else if(ACT_FORMATS[type]) main = ACT_FORMATS[type][actCanonProg(type, prog)] || [];
-  return [main, ACT_FMT_ALL.filter(x=>!main.includes(x))];
-}
 function actFmtGuess(title, allowed){
   const t = actNorm(title); if(!t) return '';
   for(const [f, re] of ACT_FMT_KW) if(re.test(t) && (!allowed || allowed.includes(f))) return f;
   return '';
 }
-/* صيغة الطلب: المختارة، وإلا المقترحة من العنوان (للطلبات القديمة في التقارير) */
-function actFmtOf(o){ return o.programFormat || actFmtGuess(o.title) || 'غير محدد'; }
+/* ── مكتبة الصيغ لكل برنامج/مسار: state.fmtLib[key] = [أسماء]؛ تبدأ من التوزيع المعتمد أعلاه
+   المفتاح: student|<المسار المعتمد أو النشاط>  /  general|<البرنامج>  /  special|<البرنامج> ── */
+function fmtKey(type, prog, pathName){
+  if(!type) return '';
+  if(type==='student'){
+    const pk = pathName ? actPathName({__pn:pathName}) : '';
+    const k = pk && pk!=='بلا مسار' ? (Object.keys(ACT_FORMATS.student).find(x=>actNorm(x)===actNorm(pk)) || pk) : actCanonProg('student', prog);
+    return 'student|' + k;
+  }
+  return type + '|' + actCanonProg(type, prog);
+}
+const fmtKeyName = key => String(key||'').split('|').slice(1).join('|');
+function fmtDefault(key){
+  const t = key.split('|')[0], k = fmtKeyName(key);
+  if(t==='student'){ if(ACT_FORMATS.student[k]) return ACT_FORMATS.student[k].slice();
+    return [...new Set((ACT_FMT_FIELD[k]||[]).flatMap(x=>ACT_FORMATS.student[x]||[]))]; }
+  return ((ACT_FORMATS[t]||{})[k] || []).slice();
+}
+function fmtLib(key){ const L = state.fmtLib || {}; return Array.isArray(L[key]) ? L[key].slice() : fmtDefault(key); }
+function fmtSetLib(key, arr){ state.fmtLib = Object.assign({}, state.fmtLib||{}, {[key]:[...new Set(arr.filter(Boolean))]}); }
+function fmtsOf(o){ return Array.isArray(o.programFormats) && o.programFormats.length ? o.programFormats : (o.programFormat ? [o.programFormat] : []); }
+function fmtOrderKey(o){ const a = actOf(o); return fmtKey(a.type, a.prog, (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || ''); }
+/* عدد مرات استخدام كل صيغة لكل مفتاح — من الطلبات المحفوظة */
+function fmtUsageAll(){
+  const U = {};
+  (state.orders||[]).forEach(o=>{ const f = fmtsOf(o); if(!f.length || (typeof isLiveOrder==='function' && !isLiveOrder(o) && o.status!=='done')) return;
+    const k = fmtOrderKey(o); const u = U[k] = U[k] || {}; f.forEach(x=>{ u[x] = (u[x]||0) + 1; }); });
+  return U;
+}
+/* الصيغ المرتبة: الأكثر استخدامًا أولًا ثم ترتيب المكتبة */
+function fmtSorted(key, U){ const u = (U||{})[key] || {}, L = fmtLib(key); return L.map((x,i)=>[x,i]).sort((a,b)=>(u[b[0]]||0)-(u[a[0]]||0) || a[1]-b[1]).map(x=>x[0]); }
+const fmtCanEdit = ()=> ['admin','user'].includes(typeof currentRole!=='undefined' ? currentRole : '');
+/* صيغ الطلب للتقارير: المختارة، وإلا المقترحة من العنوان (للطلبات القديمة) */
+function actFmtOf(o){ const f = fmtsOf(o); if(f.length) return f; const g = actFmtGuess(o.title); return [g || 'غير محدد']; }
 function actFormProgs(type){ const t = ACT_TYPES.find(x=>x.id===type); return t ? (t.progs || ACT_STUDENT_FIELDS) : []; }
 function actFieldByName(n){ const k = actNorm(n).replace(/ي/g,''); return state.fields.find(f=>actNorm(f.name).replace(/ي/g,'')===k); }
 function actFormCellHtml(editing){
@@ -157,8 +178,12 @@ function actFormCellHtml(editing){
       <select id="f_actType"><option value="">-- اختر نوع النشاط --</option>${ACT_TYPES.map(t=>`<option value="${t.id}" ${cur&&cur.type===t.id?'selected':''}>${t.name}</option>`).join('')}</select></div>
     <div class="act-col"><label for="f_actProg">${icon('list',13)} النشاط</label>
       <select id="f_actProg" ${cur?'':'disabled'}><option value="">-- اختر النوع أولًا --</option></select></div>
-    <div class="act-col"><label for="f_actFmt">${icon('layoutGrid',13)} صيغة البرنامج</label>
-      <select id="f_actFmt"><option value="">-- اختر الصيغة --</option></select></div>
+  </div>
+  <div class="fmt-box" id="f_fmtBox" hidden>
+    <div class="fmt-head">${icon('layoutGrid',13)} <b>صيغة البرنامج</b> <span class="fmt-for" id="f_fmtFor"></span><span class="fmt-tip">اختر صيغة أو أكثر — الأكثر استخدامًا تأتي أولًا</span></div>
+    <div class="fmt-chips" id="f_fmtMain"></div>
+    <button type="button" class="fmt-more" id="f_fmtMoreBtn">${icon('chevronDown',12)} صيغ أخرى</button>
+    <div class="fmt-chips fmt-rest" id="f_fmtRest" hidden></div>
   </div><p class="helper act-hint" id="f_actHint"></p></td></tr>`;
 }
 function actFormWire(editing){
@@ -190,31 +215,66 @@ function actFormWire(editing){
     if(tSel.value==='student'){ const f = state.fields.find(x=>x.id===fEl.value); if(f) fill('student', f.name); } else guess(); });
   ['f_title','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
   if(editing){ const c = actOf(editing); fill(c.type, c.prog, true); } else fill('', null);
-  /* صيغة البرنامج: قائمة المسار/البرنامج أولًا، ثم بقية الصيغ */
-  const xSel = document.getElementById('f_actFmt');
-  if(xSel){
-    let fTouched = !!(editing && editing.programFormat);
+  /* صيغة البرنامج: أزرار تتعلّم — صيغ البرنامج/المسار أولًا (الأكثر استخدامًا)، ثم «صيغ أخرى» */
+  const box = document.getElementById('f_fmtBox');
+  if(box){
     const ptEl = document.getElementById('f_ptype'), tEl = document.getElementById('f_title');
-    const fillFmt = ()=>{
-      const pn = ptEl ? (state.programTypes.find(p=>p.id===ptEl.value)||{}).name : '';
-      const [main, rest] = actFmtList(tSel.value, pSel.value, pn);
-      let curV = xSel.value || (editing && editing.programFormat) || '';
-      if(!fTouched){ const g = actFmtGuess(tEl && tEl.value, main.length ? main : null) || actFmtGuess(tEl && tEl.value); if(g) curV = g; }
-      const opt = v=>`<option ${v===curV?'selected':''}>${escapeHtml(v)}</option>`;
-      xSel.innerHTML = `<option value="">-- اختر الصيغة --</option>` + (main.length ? `<optgroup label="صيغ ${escapeHtml(pn && tSel.value==='student' ? actPathName({__pn:pn}) : (pSel.value||'النشاط'))}">${main.map(opt).join('')}</optgroup><optgroup label="صيغ أخرى">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''))
-        + (curV && !ACT_FMT_ALL.includes(curV) ? `<option selected>${escapeHtml(curV)}</option>` : '');
+    const mainEl = document.getElementById('f_fmtMain'), restEl = document.getElementById('f_fmtRest'), forEl = document.getElementById('f_fmtFor');
+    const sel = new Set(editing ? fmtsOf(editing) : []);
+    let fTouched = sel.size > 0, U = fmtUsageAll();
+    const keyNow = ()=> fmtKey(tSel.value, pSel.value, ptEl ? (state.programTypes.find(p=>p.id===ptEl.value)||{}).name : '');
+    window.__fmtSel = ()=>({key:keyNow(), list:[...sel]});
+    const chip = (f, on, n, del)=>`<button type="button" class="fmt-chip${on?' on':''}" data-f="${escapeHtml(f)}">${on?icon('check',11)+' ':''}${escapeHtml(f)}${n?`<small>${n}</small>`:''}${del?`<span class="fmt-x" data-x="${escapeHtml(f)}" title="حذف من صيغ هذا البرنامج">×</span>`:''}</button>`;
+    const draw = ()=>{
+      const key = keyNow();
+      box.hidden = !key || !pSel.value;
+      if(box.hidden) return;
+      forEl.textContent = '— ' + fmtKeyName(key);
+      const main = fmtSorted(key, U), u = U[key] || {};
+      if(!fTouched && !sel.size){ const g = actFmtGuess(tEl && tEl.value, main.length ? main : null); if(g) sel.add(g); }
+      const extra = [...sel].filter(x=>!main.includes(x));        /* مختارة من «صيغ أخرى» تظهر هنا أيضًا */
+      const all = [...new Set(ACT_FMT_ALL.concat(Object.values(state.fmtLib||{}).flat()))];
+      mainEl.innerHTML = main.concat(extra).map(f=>chip(f, sel.has(f), u[f], fmtCanEdit() && main.includes(f))).join('')
+        + (fmtCanEdit() ? `<span class="fmt-add"><button type="button" class="fmt-chip fmt-addbtn" id="f_fmtAdd">${icon('plus',11)} إضافة صيغة</button></span>` : '')
+        + (!main.length && !extra.length && !fmtCanEdit() ? '<span class="helper">لا توجد صيغ لهذا البرنامج بعد — اختر من «صيغ أخرى».</span>' : '');
+      restEl.innerHTML = all.filter(x=>!main.includes(x) && !sel.has(x)).map(f=>chip(f, false)).join('');
     };
-    xSel.addEventListener('change', ()=>{ fTouched = true; });
-    [tSel, pSel, ptEl, tEl, fEl].forEach(el=>{ if(el) el.addEventListener('change', ()=>setTimeout(fillFmt, 0)); });
-    if(tEl) tEl.addEventListener('input', ()=>{ if(!fTouched) fillFmt(); });
-    fillFmt();
+    box.addEventListener('click', ev=>{
+      const x = ev.target.closest('.fmt-x');
+      if(x){ ev.stopPropagation(); const key = keyNow(), f = x.dataset.x, n = (U[key]||{})[f] || 0;
+        if(n && !confirm(`الصيغة «${f}» مستخدمة في ${n} طلبًا لهذا البرنامج.\nحذفها يزيلها من القائمة فقط، وتبقى الطلبات السابقة كما هي. متابعة؟`)) return;
+        fmtSetLib(key, fmtLib(key).filter(y=>y!==f)); sel.delete(f); saveState(); toast(`حُذفت «${f}» من صيغ ${fmtKeyName(key)}`); draw(); return; }
+      if(ev.target.closest('#f_fmtAdd')){
+        const wrap = ev.target.closest('.fmt-add');
+        wrap.innerHTML = `<input type="text" class="fmt-input" id="f_fmtNew" placeholder="اسم الصيغة ثم Enter" maxlength="40">`;
+        const inp = wrap.querySelector('input'); inp.focus();
+        const done = ()=>{ const v = inp.value.trim().replace(/\s+/g,' ');
+          if(v){ const key = keyNow(); fmtSetLib(key, fmtLib(key).concat([v])); sel.add(v); fTouched = true; saveState(); toast(`أُضيفت «${v}» إلى صيغ ${fmtKeyName(key)}`); }
+          draw(); };
+        inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); done(); } if(e.key==='Escape'){ inp.value=''; done(); } });
+        inp.addEventListener('blur', done, {once:true});
+        return; }
+      const c = ev.target.closest('.fmt-chip[data-f]');
+      if(c){ const f = c.dataset.f; fTouched = true; sel.has(f) ? sel.delete(f) : sel.add(f); draw(); }
+    });
+    document.getElementById('f_fmtMoreBtn').onclick = ()=>{ restEl.hidden = !restEl.hidden; };
+    [tSel, pSel, ptEl, fEl].forEach(el=>{ if(el) el.addEventListener('change', ()=>setTimeout(draw, 0)); });
+    /* تغيّر العنوان يُطلق عند مغادرة الحقل — نؤخّر الاقتراح حتى لا يضيع نقر المستخدم على زر صيغة */
+    if(tEl) tEl.addEventListener('change', ()=>setTimeout(()=>{ if(!fTouched){ const before = [...sel].join('|'); sel.clear(); draw(); if([...sel].join('|')===before) return; } }, 300));
+    draw();
   }
 }
 function actFormRead(){
   const tSel = document.getElementById('f_actType'), pSel = document.getElementById('f_actProg');
   if(!tSel || !tSel.value) return null;
-  const xSel = document.getElementById('f_actFmt');
-  return Object.assign({actType:tSel.value, actProgram:(pSel && pSel.value) || 'أخرى'}, xSel && xSel.value ? {programFormat:xSel.value} : {});
+  const r = {actType:tSel.value, actProgram:(pSel && pSel.value) || 'أخرى'};
+  const F = typeof window.__fmtSel==='function' ? window.__fmtSel() : null;
+  if(F && F.list.length){
+    r.programFormats = F.list; r.programFormat = F.list[0];
+    /* التعلّم: الصيغة المختارة من «صيغ أخرى» تنضم لصيغ هذا البرنامج للمرات القادمة */
+    if(F.key){ const L = fmtLib(F.key); const add = F.list.filter(x=>!L.includes(x)); if(add.length) fmtSetLib(F.key, L.concat(add)); }
+  }
+  return r;
 }
 
 /* ── تقرير «نوع النشاط»: تجميع البرامج تحت الأنواع الثلاثة ── */
@@ -340,4 +400,38 @@ function actFlatRows(D){
     });
   });
   return out;
+}
+
+/* ── الإعدادات: «صيغ البرامج» — لكل برنامج/مسار أزرار صيغه، إضافة وحذف ── */
+function renderFmtTab(body){
+  const U = fmtUsageAll(), can = fmtCanEdit();
+  const keys = [];
+  ACT_TYPES.forEach(t=>{
+    const names = t.id==='student' ? Object.keys(ACT_FORMATS.student) : (t.progs||[]);
+    const extra = Object.keys(state.fmtLib||{}).concat(Object.keys(U)).filter(k=>k.startsWith(t.id+'|')).map(fmtKeyName);
+    [...new Set(names.concat(extra))].forEach(n=>keys.push([t, t.id+'|'+n]));
+  });
+  body.innerHTML = `<div class="card"><h3 style="margin-top:0;">${icon('layoutGrid',16)} صيغ البرامج</h3>
+    <p class="helper">لكل برنامج أو مسار صيغه التي تظهر أولًا في نموذج الطلب (الأكثر استخدامًا في المقدمة). الرقم الصغير = عدد مرات الاستخدام.
+    الحذف يزيل الصيغة من القائمة فقط، ولا يغيّر الطلبات السابقة.</p>
+    ${ACT_TYPES.map(t=>`<div class="fmt-sec"><div class="fmt-sec-t">${icon(t.ic,14)} ${t.name}</div>
+      ${keys.filter(([tt])=>tt.id===t.id).map(([,k])=>{ const u = U[k]||{};
+        return `<div class="fmt-row" data-k="${escapeHtml(k)}"><div class="fmt-row-n">${escapeHtml(fmtKeyName(k))}</div><div class="fmt-chips">
+          ${fmtSorted(k, U).map(f=>`<span class="fmt-chip on">${escapeHtml(f)}${u[f]?`<small>${u[f]}</small>`:''}${can?`<span class="fmt-x" data-x="${escapeHtml(f)}" title="حذف">×</span>`:''}</span>`).join('') || '<span class="helper">لا صيغ</span>'}
+          ${can?`<input type="text" class="fmt-input" placeholder="+ صيغة جديدة ثم Enter" maxlength="40">`:''}</div></div>`; }).join('')}</div>`).join('')}
+    ${can?`<div style="margin-top:12px;"><button class="btn btn-outline btn-sm" id="fmt_reset">${icon('refresh',13)} استعادة التوزيع المعتمد</button></div>`:''}</div>`;
+  if(!can) return;
+  body.querySelectorAll('.fmt-row').forEach(row=>{
+    const k = row.dataset.k;
+    row.addEventListener('click', ev=>{ const x = ev.target.closest('.fmt-x'); if(!x) return;
+      const f = x.dataset.x, n = (U[k]||{})[f]||0;
+      if(n && !confirm(`«${f}» مستخدمة في ${n} طلبًا. حذفها من القائمة فقط؟`)) return;
+      fmtSetLib(k, fmtLib(k).filter(y=>y!==f)); saveState(); renderFmtTab(body); });
+    const inp = row.querySelector('.fmt-input');
+    if(inp) inp.addEventListener('keydown', e=>{ if(e.key!=='Enter') return; e.preventDefault(); const v = inp.value.trim().replace(/\s+/g,' ');
+      if(v){ fmtSetLib(k, fmtLib(k).concat([v])); saveState(); renderFmtTab(body); } });
+  });
+  const r = document.getElementById('fmt_reset');
+  if(r) r.onclick = ()=>{ if(!confirm('استعادة صيغ كل البرامج إلى التوزيع المعتمد؟ (الصيغ المضافة يدويًا ستُزال من القوائم، والطلبات لا تتغير)')) return;
+    state.fmtLib = {}; saveState(); renderFmtTab(body); };
 }

@@ -2628,9 +2628,9 @@ function crOrders(from, to, scope){
 }
 function crKeysOf(o, g, items, loc){
   const nm = (arr,id)=> (arr.find(x=>x.id===id)||{}).name;
-  if(g==='fmt') return [actFmtOf(o)];
+  if(g==='fmt') return actFmtOf(o);
   if(/^act/.test(g)){ const a = loc && loc.get(o.id); if(!a) return ['غير محدد'];
-    if(g==='actfmt') return [((ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type) + ' › ' + actFmtOf(o)];
+    if(g==='actfmt'){ const tn0 = (ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type; return actFmtOf(o).map(f=>tn0 + ' › ' + f); }
     const tn = (ACT_TYPES.find(t=>t.id===a.type)||{}).name || a.type;
     if(g==='acttype') return [tn];
     return [tn + ' › ' + (g==='actprog' ? a.prog : g==='actfield' ? a.field : a.path)]; }
