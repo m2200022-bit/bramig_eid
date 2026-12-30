@@ -373,9 +373,10 @@ function actLocate(list){
   /* المسار ← المجال الأكثر تكرارًا معه (داخل نفس النوع) */
   const pathHome = cnt(b=> b.path==='بلا مسار' ? null : b.type+'|'+b.path+SEP+b.field);
   base.forEach(b=>{ const h = pathHome[b.type+'|'+b.path]; if(h) b.field = h; });
-  /* المجال ← النشاط الأكثر تكرارًا معه (داخل نفس النوع) */
-  const fieldHome = cnt(b=> b.field==='بلا مجال' ? null : b.type+'|'+b.field+SEP+b.prog);
-  base.forEach(b=>{ const h = fieldHome[b.type+'|'+b.field]; if(h) b.prog = h; });
+  /* المجال ← النشاط الأكثر تكرارًا معه — للطلابية فقط (فيها النشاط هو المجال).
+     في العامة والنوعية النشاط مختار صراحةً (أواصر، المصلى المتنقل…) فلا يُغيَّر وإن اشتركا في مجال */
+  const fieldHome = cnt(b=> b.type!=='student' || b.field==='بلا مجال' ? null : b.type+'|'+b.field+SEP+b.prog);
+  base.forEach(b=>{ if(b.type!=='student') return; const h = fieldHome[b.type+'|'+b.field]; if(h) b.prog = h; });
   /* مسار اسمه نشاط في القائمة (مثل «حملات») يوضع تحت ذلك النشاط */
   base.forEach(b=>{ const L = actFormProgs(b.type); const k = actNorm(b.path).replace(/ي/g,'');
     const m = L.find(x=>actNorm(x).replace(/ي/g,'')===k); if(m && m!==b.prog){ b.prog = m; b.field = m; } });

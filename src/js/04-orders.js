@@ -23,7 +23,7 @@ function renderOrderPage(c){
     <span id="ordPageTitle" style="font-size:16px;font-weight:700;color:var(--maroon-800);white-space:nowrap;"></span>
     <span id="ordNoteBar" style="display:none;align-items:center;min-width:0;"></span>
     <div style="position:relative; margin-inline-start:auto;">
-      <input id="ord_quickFind" placeholder="🔎 ابحث بالرقم أو العنوان أو المدرسة أو المقدّم..."
+      <input id="ord_quickFind" placeholder="🔎 ابحث بالرقم أو العنوان أو الجهة أو المقدّم أو النشاط أو المسار..."
              style="width:320px; min-height:34px;" autocomplete="off">
       <div id="ord_quickFindRes" style="display:none; position:absolute; top:calc(100% + 4px); right:0; z-index:40;
            width:340px; max-height:260px; overflow:auto; background:#fff; border:1px solid var(--line);
@@ -150,7 +150,7 @@ function renderOrderPage(c){
       </div>
       <div class="pk-toolbar ord-bar">
         <div class="pk-search ord-find">${icon('search',16)}
-          <input id="ord_listFind" placeholder="ابحث بالرقم أو العنوان أو المدرسة أو المقدّم..." autocomplete="off" aria-label="بحث في الطلبات">
+          <input id="ord_listFind" placeholder="ابحث بالرقم أو العنوان أو الجهة أو المقدّم أو النشاط أو المسار..." autocomplete="off" aria-label="بحث في الطلبات">
         </div>
         <div class="field ord-per"><label for="ord_per">${icon('calendar',13)} الفترة</label>
           <select id="ord_per" title="الفترة">
@@ -162,9 +162,12 @@ function renderOrderPage(c){
         <div class="field"><label for="ord_filterKind">تصفية حسب</label>
           <select id="ord_filterKind" title="تصفية حسب">
             <option value="">تصفية حسب…</option>
+            <option value="acttype">نوع النشاط</option>
+            <option value="actprog">النشاط</option>
+            <option value="path">المسار</option>
+            <option value="fmt">البرامج المقدمة</option>
             <option value="trainer">مقدم المبادرة</option>
             <option value="field">مجال المبادرة</option>
-            <option value="path">مسار المبادرة</option>
             <option value="completion">الإنجاز</option>
             <option value="status">الحالة</option>
           </select>
@@ -269,7 +272,15 @@ function renderOrderPage(c){
     function optionsForKind(kind){
       if(kind==='trainer') return state.trainers.map(t=>({v:t.id, l:t.name}));
       if(kind==='field') return state.fields.map(f=>({v:f.id, l:f.name}));
-      if(kind==='path') return state.programTypes.map(p=>({v:p.id, l:p.name}));
+      if(kind==='path' || kind==='actprog' || kind==='acttype'){
+        /* بقواعد «نوع النشاط» نفسها (المسارات المدموجة مثل فرسان التحدي تُعرض مرة واحدة) */
+        const L = ordLoc(), seen = new Map(), tn = id=>(ACT_TYPES.find(t=>t.id===id)||{}).name || id;
+        if(kind==='acttype') return ACT_TYPES.map(t=>({v:t.id, l:t.name}));
+        L.forEach(a=>{ const nm = kind==='path' ? a.path : a.prog; const k = a.type+'|'+nm; if(nm && !seen.has(k)) seen.set(k, {v:k, l:`${nm} — ${tn(a.type)}`, t:a.type}); });
+        const ord = id=>{ const i = ACT_TYPES.findIndex(t=>t.id===id); return i<0?9:i; };
+        return [...seen.values()].sort((a,b)=>ord(a.t)-ord(b.t) || a.l.localeCompare(b.l,'ar')); }
+      if(kind==='fmt'){ const set = new Set(); (state.orders||[]).forEach(o=>(typeof fmtsOf==='function'?fmtsOf(o):[]).forEach(f=>set.add(f)));
+        return [...set].sort((a,b)=>a.localeCompare(b,'ar')).map(f=>({v:f, l:f})); }
       if(kind==='completion') return [{v:'تم',l:'تم الإنجاز'},{v:'لم يتم',l:'لم يتم الإنجاز'},{v:'الغيت',l:'أُلغيت'},{v:'المشرف لا يرد',l:'المشرف لا يرد'},{v:'__pending',l:'لم تنجز بعد'}];
       if(kind==='status') return [{v:'active',l:'نشطة'},{v:'cancelled',l:'ملغاة'},{v:'postponed',l:'مؤجّلة'}];
       return [];
@@ -332,6 +343,8 @@ function renderOrderPage(c){
       const trainerFilter    = kind==='trainer' ? val : '';
       const fieldFilter      = kind==='field' ? val : '';
       const pathFilter       = kind==='path' ? val : '';
+      const actFilter        = (kind==='acttype' || kind==='actprog') ? val : '';
+      const fmtFilter        = kind==='fmt' ? val : '';
       const completionFilter = kind==='completion' ? val : '';
       const statusFilter     = kind==='status' ? val : '';
       const sortMode = (document.getElementById('ord_sort')||{}).value || 'soon';
@@ -352,20 +365,28 @@ function renderOrderPage(c){
         const nz = s => String(s||'').replace(/[\u064B-\u0652\u0640]/g,'')
           .replace(/[أإآا]/g,'ا').replace(/[ىي]/g,'ي').replace(/ة/g,'ه')
           .replace(/\s+/g,' ').trim().toLowerCase();
-        const nq = nz(q);
+        const nq = nz(q), LOCq = ordLoc();
         list = list.filter(o=>{
           if(String(o.serial).includes(q.trim())) return true;
           const sc = state.schools.find(x=>x.id===o.schoolId);
           const sv = sc ? (sc.supervisors||[]).find(x=>x.id===o.supervisorId) : null;
           const trs = (o.trainerIds||[]).map(id=>{ const t=state.trainers.find(y=>y.id===id); return t?t.name:''; });
-          return nz([o.title, sc&&sc.name, sv&&sv.name, ...trs].filter(Boolean).join(' ')).includes(nq);
+          /* يشمل أيضًا نوع النشاط والنشاط والمسار والبرامج المقدمة */
+          const a = LOCq && LOCq.get(o.id), tn = a ? (ACT_TYPES.find(t=>t.id===a.type)||{}).name : '';
+          const pn = (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name;
+          return nz([o.title, sc&&sc.name, sv&&sv.name, ...trs, tn, a&&a.prog, a&&a.path, pn, ...(typeof fmtsOf==='function'?fmtsOf(o):[])].filter(Boolean).join(' ')).includes(nq);
         });
       }
       if(window.__ordFrom || window.__ordTo){ list = list.filter(inPer); }
       ordKpiUpdate((state.orders||[]).filter(inPer));
       if(trainerFilter){ list = list.filter(o=>(o.trainerIds||[]).includes(trainerFilter)); }
       if(fieldFilter){ list = list.filter(o=>o.fieldId===fieldFilter); }
-      if(pathFilter){ list = list.filter(o=>o.programTypeId===pathFilter); }
+      if(pathFilter){ const L = ordLoc(); list = pathFilter.includes('|')
+          ? list.filter(o=>{ const a = L.get(o.id); return a && (a.type+'|'+a.path)===pathFilter; })
+          : list.filter(o=>o.programTypeId===pathFilter); }
+      if(actFilter){ const L = ordLoc(); list = list.filter(o=>{ const a = L.get(o.id); if(!a) return false;
+          return kind==='acttype' ? a.type===actFilter : (a.type+'|'+a.prog)===actFilter; }); }
+      if(fmtFilter){ list = list.filter(o=>(typeof fmtsOf==='function'?fmtsOf(o):[]).includes(fmtFilter)); }
       if(completionFilter){
         list = list.filter(o=> completionFilter==='__pending' ? !o.completionStatus : o.completionStatus===completionFilter);
       }
@@ -3927,3 +3948,12 @@ function repTableHtml(headers, rows, opts){
        + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
+
+/* مواضع الطلبات بقواعد «نوع النشاط» (نوع ← نشاط ← مسار) — تُحسب مرة لكل تغيّر في الطلبات */
+function ordLoc(){
+  const sig = (state.orders||[]).length + ':' + Math.floor(Date.now()/1500);   /* ذاكرة قصيرة: تكفي لجلسة كتابة البحث وتتجدد بعد أي تعديل */
+  if(window.__ordLocSig===sig && window.__ordLocMap) return window.__ordLocMap;
+  window.__ordLocSig = sig;
+  window.__ordLocMap = typeof actLocate==='function' ? actLocate((state.orders||[]).filter(o=>o.date)) : new Map();
+  return window.__ordLocMap;
+}
