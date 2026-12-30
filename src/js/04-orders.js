@@ -2114,8 +2114,15 @@ function wizardizeOrderForm(sub, editing){
     { const ex = document.createElement('div'); ex.className = 'ex-tr';
       ex.innerHTML = `<label for="f_extraTr">${icon('users',13)} مقدّمون من خارج الكادر</label>
         <input type="number" id="f_extraTr" min="0" max="999" inputmode="numeric" placeholder="0" value="${editing && Number(editing.extraTrainers) ? Number(editing.extraTrainers) : ''}">
+        <span class="ex-tot" id="f_extraTot"></span>
         <span class="helper">عددهم فقط — يظهر بجانب الأسماء «+ العدد» ويُحتسب في التقارير</span>`;
-      g4.querySelector('.wz-grid').appendChild(ex); } }
+      g4.querySelector('.wz-grid').appendChild(ex);
+      /* المجموع الحي: المختارون من الكادر + من خارجه */
+      const tot = ()=>{ const n = document.querySelectorAll('#trainerMS input[type=checkbox]:checked').length, e = Math.max(0, parseInt($('f_extraTr').value,10)||0);
+        $('f_extraTot').innerHTML = e ? `المجموع: <b>${n}</b> + <b>${e}</b> = <b>${n+e}</b> مقدّمين` : (n ? `المختارون: <b>${n}</b>` : ''); };
+      $('f_extraTr').addEventListener('input', tot);
+      const ms = $('trainerMS'); if(ms){ ms.addEventListener('change', tot); ms.addEventListener('click', ()=>setTimeout(tot, 0)); }
+      tot(); } }
   /* ③ المكان والجهات */
   { const g0 = grp(2, 'نوع الجهة والمستفيدون ومكان التنفيذ', 'building', 'cols-3');
     const ptTop = $('f_placeTypeTop'), ptBot = $('f_placeType');
