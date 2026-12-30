@@ -841,7 +841,7 @@ function renderReportsPage(c){
       const benef = L.reduce((s,o)=>s+(Number(o.participantsCount)||0),0);
       const hrs = Math.round(L.reduce((s,o)=>s+(Number(computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo))||0),0)*10)/10;
       const places = new Set(L.map(o=>o.venue || o.schoolId).filter(Boolean)).size;
-      const trs = new Set(L.flatMap(o=>o.trainerIds||[])).size;
+      const trs = trCount(L);
       const pct = L.length ? Math.round(done.length/L.length*100) : 0;
       const K = [
         {k:'monthly', l:'الفعاليات', v:L.length, s:'الملغاة لا تُحتسب', ic:'clipboard', ...PK_KC.all, t:'فتح: الفعاليات حسب الفترة'},
@@ -1105,7 +1105,7 @@ function renderReportsPage(c){
         events: list.length,
         days: list.reduce((s,o)=>s+clipDays(o,mb),0),
         hours: Math.round(hrs*10)/10,
-        trainers: new Set(list.flatMap(o=>o.trainerIds||[])).size,
+        trainers: trCount(list),
         people: list.reduce((s,o)=>s+(Number(o.participantsCount)||0),0),
         placesN: pe.length,
         repeated: pe.filter(([,c])=>c>1).length,
@@ -1558,7 +1558,7 @@ function renderReportsPage(c){
           hours:  Math.round(list.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10,
           people: list.reduce((s,o)=>s+(Number(o.participantsCount)||0),0),
           schools:new Set(list.map(o=>o.schoolId).filter(Boolean)).size,
-          trainers:new Set(list.flatMap(o=>o.trainerIds||[])).size }))
+          trainers:trCount(list) }))
         /* مقر الجهة الطالبة في الذيل دائمًا — ليس مكانًا من أماكن المؤسسة */
         .sort((a,b)=> (a.venue===HOST)-(b.venue===HOST) || b.events-a.events);
 
@@ -1567,7 +1567,7 @@ function renderReportsPage(c){
         hours:  Math.round(groups.reduce((s,g)=>s+g.hours,0)*10)/10,
         people: groups.reduce((s,g)=>s+g.people,0),
         schools:new Set(base.map(o=>o.schoolId).filter(Boolean)).size,
-        trainers:new Set(base.flatMap(o=>o.trainerIds||[])).size };
+        trainers:trCount(base) };
 
       return { groups, tot, base, from, to };
     }
@@ -1759,7 +1759,7 @@ function renderReportsPage(c){
           days: list.reduce((s,o)=>s+daysCount(o.date,o.dateTo),0),
           hours: Math.round(list.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10,
           events: list.length,
-          trainers: new Set(list.flatMap(o=>o.trainerIds||[])).size,
+          trainers: trCount(list),
           people: list.reduce((s,o)=>s+(Number(o.participantsCount)||0),0),
           places: new Set(list.map(o=>o.schoolId).filter(Boolean)).size,
           venues: venuesSummary(list), venuesTxt: venuesSummaryText(list),
@@ -1770,7 +1770,7 @@ function renderReportsPage(c){
         days: rows.reduce((s,r)=>s+r.days,0),
         hours: Math.round(rows.reduce((s,r)=>s+r.hours,0)*10)/10,
         events: rows.reduce((s,r)=>s+r.events,0),
-        trainers: new Set(base.flatMap(o=>o.trainerIds||[])).size,
+        trainers: trCount(base),
         people: rows.reduce((s,r)=>s+r.people,0),
         places: new Set(base.map(o=>o.schoolId).filter(Boolean)).size,
         venues: venuesSummary(base), venuesTxt: venuesSummaryText(base),
@@ -1802,7 +1802,7 @@ function renderReportsPage(c){
       const {list, from, to} = statBase();
       const D = actReportData(list, from, to);
       const all = {events:0, days:0, hours:0, people:0}; D.forEach(g=>{ all.events+=g.tot.events; all.days+=g.tot.days; all.hours+=g.tot.hours; all.people+=g.tot.people; });
-      all.hours = Math.round(all.hours*10)/10; all.trainers = new Set(list.flatMap(o=>o.trainerIds||[])).size; const _sp = D.find(g=>g.id==='special'); if(_sp) _sp.progs.forEach(p=>{ if(p.quran) all.trainers += p.quran.teachers; }); all.places = new Set(list.map(o=>o.schoolId).filter(Boolean)).size;
+      all.hours = Math.round(all.hours*10)/10; all.trainers = trCount(list); const _sp = D.find(g=>g.id==='special'); if(_sp) _sp.progs.forEach(p=>{ if(p.quran) all.trainers += p.quran.teachers; }); all.places = new Set(list.map(o=>o.schoolId).filter(Boolean)).size;
       return {D, all, from, to};
     }
     const actCells = r => [r.events, r.days, r.hours, r.trainers, r.people, r.places];
@@ -1853,7 +1853,7 @@ function renderReportsPage(c){
       const sch = list.map(o=>state.schools.find(x=>x.id===o.schoolId)).filter(Boolean);
       const schoolsN = new Set(sch.filter(isSchoolEntity).map(x=>x.id)).size;
       const sups = new Set(list.map(o=>o.supervisorId).filter(Boolean));
-      const trs = new Set(list.flatMap(o=>o.trainerIds||[]));
+      const trs = {size: trCount(list)};   /* يشمل المقدّمين من خارج الكادر */
       const counts = {}, byItem = {}; const unk = [];
       items.forEach(it=>{ counts[it.id]=0; byItem[it.id]=[]; });
       list.forEach(o=>{ const it = statClassify(o, items); if(it){ counts[it.id]++; byItem[it.id].push(o); } else unk.push(o); });
@@ -2703,7 +2703,7 @@ function crMetrics(list, from, to, opt){
     days:list.reduce((a,o)=>a+daysCount(o.date, orderEnd(o)),0),
     people:list.reduce((a,o)=>a+(Number(o.participantsCount)||0),0),
     places:new Set(list.map(o=>o.schoolId).filter(Boolean)).size,
-    trainers:new Set(list.flatMap(o=>o.trainerIds||[])).size };
+    trainers:trCount(list) };
 }
 function crDelta(a, b){
   if(b==null) return '';

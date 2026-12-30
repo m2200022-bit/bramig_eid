@@ -1154,7 +1154,7 @@ function bindMultiTrainer(box, orders, F, T){
     if(!list.length){ toast('لا توجد بيانات'); return; }
     doPrintDoc(buildReportDoc({ titleAr:'فعاليات يشارك فيها أكثر من مقدّم مبادرة',
       subtitle:`من ${fmtDateRaw(F)} إلى ${fmtDateRaw(T)}`,
-      kpis:[{v:list.length,l:'📋 الفعاليات'},{v:new Set(list.flatMap(o=>o.trainerIds||[])).size,l:'👥 المقدّمون'}],
+      kpis:[{v:list.length,l:'📋 الفعاليات'},{v:trCount(list),l:'👥 المقدّمون'}],
       headers: COLS, colWidths:['10mm','52mm','28mm','42mm','52mm','46mm','24mm','auto'],
       rows: list.map(o=>{ const sc = state.schools.find(x=>x.id===o.schoolId); const t = trs(o);
         return [String(o.serial), escapeHtml(o.title||''), `${dayNameOf(o.date)}<br>${dateTxt(o)}`, escapeHtml(timeTxt(o)),
@@ -1520,7 +1520,7 @@ function stageSummary(list){
     schools:new Set(list.map(o=>o.schoolId).filter(Boolean)).size,
     people:list.reduce((s,o)=>s+(Number(o.participantsCount)||0),0),
     hours:Math.round(list.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.dateTo),0)*10)/10,
-    trainers:new Set(list.flatMap(o=>o.trainerIds||[])).size };
+    trainers:trCount(list) };
 }
 /* واجهة التقرير — تُستخدم في جدول المقدّمين (نافذة) وفي صفحة التقارير */
 function bindStageReport(box, getOrders, getRange, opts){

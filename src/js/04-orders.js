@@ -912,7 +912,13 @@ function renderOrderForm(sub){
         </td>
       </tr>
       ${editing ? (editing.seriesId ? `<tr><td colspan="7"><div class="rep-box on">${icon('refresh',15)}
-        <span>هذا الموعد <b>${editing.seriesIndex||'?'} من ${editing.seriesTotal||'?'}</b> في سلسلة أسبوعية — التعديل هنا يخصّ هذا الموعد فقط.</span></div></td></tr>` : '') : `
+        <span>هذا الموعد <b>${editing.seriesIndex||'?'} من ${editing.seriesTotal||'?'}</b> في سلسلة أسبوعية — طبّق التعديل على:</span>
+        <span class="ser-scope">
+          <label><input type="radio" name="f_serScope" value="one" checked> هذا الموعد فقط</label>
+          <label><input type="radio" name="f_serScope" value="after"> هذا الموعد وما بعده</label>
+          <label><input type="radio" name="f_serScope" value="all"> السلسلة كاملة</label>
+        </span>
+        <span class="helper" style="flex-basis:100%;">التعديل على السلسلة يشمل كل البيانات (العنوان، الوقت، المقدّمين، الجهة، الطلبات…) عدا تاريخ كل موعد، ولا يمسّ المواعيد المنجزة أو الملغاة.</span></div></td></tr>` : '') : `
       <tr><td colspan="7">
         <div class="rep-box" id="f_repBox">
           <label class="rep-tg"><input type="checkbox" id="f_repeat"><span class="rep-sw"></span>
@@ -1807,6 +1813,7 @@ function renderOrderForm(sub){
       requesterNote: document.getElementById('f_reqNote').value, adminNote: document.getElementById('f_adminNote').value,
       adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
       ...((typeof actFormRead==='function' && actFormRead()) || {}),
+      ...(document.getElementById('f_extraTr') ? {extraTrainers: Math.max(0, parseInt(document.getElementById('f_extraTr').value,10)||0)} : {}),
     };
     if(editing){
       if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||'';
@@ -1821,8 +1828,25 @@ function renderOrderForm(sub){
           amendBefore = JSON.parse(JSON.stringify(editing));
         }
       }
+      const serSnap = editing.seriesId ? JSON.parse(JSON.stringify(editing)) : null;
       Object.assign(editing, orderData); logAudit('edit', editing);
       if(amendBefore) amendRecord(editing, amendBefore, null, amendReason);
+      /* تعديل السلسلة كباقة واحدة: ننسخ الحقول التي تغيّرت فقط إلى بقية المواعيد (عدا التاريخ) */
+      const scope = (document.querySelector('input[name="f_serScope"]:checked')||{}).value || 'one';
+      if(serSnap && scope!=='one'){
+        const SKIP = new Set(['id','serial','date','dateTo','daysCount','seriesId','seriesIndex','seriesTotal','seriesDays','createdAt','issuedAt','version',
+          'status','completionStatus','notDoneReason','evaluatedBy','evaluatedAt','supervisorRating','schoolRating','studentsRating','recommendSchool','amendments','refSerial','refId']);
+        const changed = Object.keys(orderData).filter(k=>!SKIP.has(k) && JSON.stringify(serSnap[k])!==JSON.stringify(orderData[k]));
+        const others = state.orders.filter(x=>x.seriesId===editing.seriesId && x.id!==editing.id && isLiveOrder(x) && x.completionStatus!=='تم'
+          && (scope==='all' || (x.date||'') >= (editing.date||'')));
+        if(changed.length && others.length){
+          others.forEach(x=>{ const b4 = JSON.parse(JSON.stringify(x));
+            changed.forEach(k=>{ x[k] = JSON.parse(JSON.stringify(orderData[k])); });
+            if(amendReason) try{ amendRecord(x, b4, null, amendReason + ' (ضمن تعديل السلسلة)'); }catch(e){}
+            logAudit('edit', x, 'ضمن تعديل السلسلة من الأمر ' + editing.serial, true); });
+          setTimeout(()=>toast(`طُبّق التعديل على ${others.length+1} موعدًا في السلسلة`), 400);
+        }
+      }
     }
     else {
       orderData.id = uid(); orderData.createdAt = Date.now(); orderData.issuedAt = Date.now(); orderData.version = 1;
@@ -2085,7 +2109,13 @@ function wizardizeOrderForm(sub, editing){
     const ms = $('trainerMS'); const po = ms ? ms.closest('.pick-one') : null;
     const g4 = grp(1, 'مقدّمو المبادرة', 'users', 'cols-1');
     if(po){ const help = po.nextElementSibling; g4.querySelector('.wz-grid').appendChild(po); if(help && help.classList.contains('helper')) g4.querySelector('.wz-grid').appendChild(help); }
-    act(g4, btnBy('[onclick="quickAddTrainer()"]')); }
+    act(g4, btnBy('[onclick="quickAddTrainer()"]'));
+    /* مقدّمون من خارج الكادر: عدد فقط (مثل: علي، نبيل، صالح + 4) */
+    { const ex = document.createElement('div'); ex.className = 'ex-tr';
+      ex.innerHTML = `<label for="f_extraTr">${icon('users',13)} مقدّمون من خارج الكادر</label>
+        <input type="number" id="f_extraTr" min="0" max="999" inputmode="numeric" placeholder="0" value="${editing && Number(editing.extraTrainers) ? Number(editing.extraTrainers) : ''}">
+        <span class="helper">عددهم فقط — يظهر بجانب الأسماء «+ العدد» ويُحتسب في التقارير</span>`;
+      g4.querySelector('.wz-grid').appendChild(ex); } }
   /* ③ المكان والجهات */
   { const g0 = grp(2, 'نوع الجهة والمستفيدون ومكان التنفيذ', 'building', 'cols-3');
     const ptTop = $('f_placeTypeTop'), ptBot = $('f_placeType');

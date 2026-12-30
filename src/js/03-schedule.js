@@ -1709,7 +1709,16 @@ function renderHome(c){
 
 
 function trainerNames(order){
-  return (order.trainerIds||[]).map(id=>{ const t=state.trainers.find(x=>x.id===id); return t?t.name:''; }).filter(Boolean).join('، ');
+  const n = (order.trainerIds||[]).map(id=>{ const t=state.trainers.find(x=>x.id===id); return t?t.name:''; }).filter(Boolean).join('، ');
+  const ex = Number(order.extraTrainers)||0;          /* مقدّمون من خارج الكادر: «… + 4» */
+  return ex ? (n ? `${n} + ${ex}` : `${ex} من خارج الكادر`) : n;
+}
+/* عدد المقدّمين في قائمة طلبات: المسجّلون (بلا تكرار) + من خارج الكادر
+   (في السلسلة الأسبوعية يُحتسب العدد الإضافي مرة واحدة: أكبر قيمة في السلسلة) */
+function trCount(list){
+  const ids = new Set((list||[]).flatMap(o=>o.trainerIds||[]));
+  const ex = new Map(); (list||[]).forEach(o=>{ const n = Number(o.extraTrainers)||0; if(!n) return; const k = o.seriesId||o.id; ex.set(k, Math.max(ex.get(k)||0, n)); });
+  return ids.size + [...ex.values()].reduce((a,b)=>a+b,0);
 }
 function trainerPhones(order){
   return (order.trainerIds||[]).map(id=>{ const t=state.trainers.find(x=>x.id===id); return t?t.phone:''; }).filter(Boolean).join('، ');

@@ -86,8 +86,8 @@ async function actMigrateNames(){
 /* ── صيغة البرنامج: الصيغ المعتمدة لكل مسار (الطلابية) أو برنامج (العامة والنوعية) ── */
 const ACT_FORMATS = {
   student:{
-    'فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة إلكترونية','مسابقة قرآنية'],
-    'بقيمي أسمو':['مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية'],
+    'فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة ثقافية','مسابقة مهارية','مسابقة قرآنية'],
+    'بقيمي أسمو':['ورشة تدريبية','مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية'],
     'الفعاليات الحركية':['فعاليات حركية / ألعاب تربوية','مسابقة حركية','يوم مفتوح'],
     'دورة تدريبية':['دورة تدريبية','ورشة تدريبية','ورشة مهارية','برنامج تدريبي'],
     'لغتي هويتي':['مسرحية / عرض مسرحي','أمسية ثقافية','معرض','جلسة حوارية / نقاش'],
@@ -98,14 +98,14 @@ const ACT_FORMATS = {
   },
   general:{
     'المصلى المتنقل':['المصلى المتنقل','كلمات إيمانية','موعظة'],
-    'أواصر':['لقاء تربوي','فعاليات حركية / ألعاب تربوية','درس تربوي','لقاء أخوي'],
+    'أواصر':['لقاء تربوي أخوي','تحديات رياضية','مسابقات حركية وثقافية','جلسة إيمانية'],
     'ملتقى المربين':['لقاء تربوي','ندوة','محاضرة توعوية','جلسة حوارية / نقاش'],
     'أخرى':['ملتقى','مهرجان','حفل تكريم','إفطار صائم','برنامج رمضاني','بث مباشر / لقاء عن بُعد','محتوى توعوي (منشورات / مقاطع)','حملة توعوية','معرض'],
   },
   special:{
     'الرحيق':['دورة علمية','درس علمي','برنامج تدريبي'],
     'روح':['حلقات قرآن'],
-    'الدورات القرآنية الصيفية والربيعية':['حلقات قرآن','دورة قرآنية مكثفة','برنامج تجويد','مسابقة قرآنية','حفل تكريم'],
+    'الدورات القرآنية الصيفية والربيعية':['حلقات الحفظ والمراجعة','تأمل أسماء الله الحسنى','جوائز تحفيزية'],
   }
 };
 /* مسارات كل نشاط طلابي — حين لا يطابق المسارُ المختار مسارًا معتمدًا */
@@ -152,6 +152,19 @@ function fmtDefault(key){
   if(t==='student'){ if(ACT_FORMATS.student[k]) return ACT_FORMATS.student[k].slice();
     return [...new Set((ACT_FMT_FIELD[k]||[]).flatMap(x=>ACT_FORMATS.student[x]||[]))]; }
   return ((ACT_FORMATS[t]||{})[k] || []).slice();
+}
+/* تحديث المكتبات المحفوظة مرة واحدة بالتوزيع الجديد (مع إبقاء ما أضافه المستخدم بنفسه) */
+const FMT_LIB_V = 2;
+function fmtLibUpgrade(){
+  if(!state.fmtLib || (state.fmtLibV||0) >= FMT_LIB_V) return false;
+  const OLD = {'student|فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة إلكترونية','مسابقة قرآنية'],
+    'general|أواصر':['لقاء تربوي','فعاليات حركية / ألعاب تربوية','درس تربوي','لقاء أخوي'],
+    'special|الدورات القرآنية الصيفية والربيعية':['حلقات قرآن','دورة قرآنية مكثفة','برنامج تجويد','مسابقة قرآنية','حفل تكريم'],
+    'student|بقيمي أسمو':['مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية']};
+  Object.keys(OLD).forEach(k=>{ const cur = state.fmtLib[k]; if(!Array.isArray(cur)) return;
+    const mine = cur.filter(x=>!OLD[k].includes(x));
+    state.fmtLib[k] = [...new Set(fmtDefault(k).concat(mine))]; });
+  state.fmtLibV = FMT_LIB_V; return true;
 }
 function fmtLib(key){ const L = state.fmtLib || {}; return Array.isArray(L[key]) ? L[key].slice() : fmtDefault(key); }
 function fmtSetLib(key, arr){ state.fmtLib = Object.assign({}, state.fmtLib||{}, {[key]:[...new Set(arr.filter(Boolean))]}); }
@@ -221,6 +234,7 @@ function actFormWire(editing){
     const ptEl = document.getElementById('f_ptype'), tEl = document.getElementById('f_title');
     const mainEl = document.getElementById('f_fmtMain'), restEl = document.getElementById('f_fmtRest'), forEl = document.getElementById('f_fmtFor');
     const sel = new Set(editing ? fmtsOf(editing) : []);
+    if(fmtLibUpgrade()) try{ saveState(); }catch(e){}
     let fTouched = sel.size > 0, U = fmtUsageAll();
     const keyNow = ()=> fmtKey(tSel.value, pSel.value, ptEl ? (state.programTypes.find(p=>p.id===ptEl.value)||{}).name : '');
     window.__fmtSel = ()=>({key:keyNow(), list:[...sel]});
@@ -286,7 +300,7 @@ function actReportData(list, from, to){
   list.forEach(o=>{ const a = LOC.get(o.id); const g = T.find(x=>x.id===a.type) || T[0];
     g.list.push(o); const p = g.progs.get(a.prog) || {name:a.prog, list:[]}; p.list.push(o); g.progs.set(a.prog, p); });
   const sum = (L)=>{ const r = {events:0, days:0, hours:0, people:0}; L.forEach(o=>{ const s=stat(o); r.events++; r.days+=s.days; r.hours+=s.hours; r.people+=s.people; });
-    r.hours = Math.round(r.hours*10)/10; r.trainers = new Set(L.flatMap(o=>o.trainerIds||[])).size; r.places = new Set(L.map(o=>o.schoolId).filter(Boolean)).size; return r; };
+    r.hours = Math.round(r.hours*10)/10; r.trainers = trCount(L); r.places = new Set(L.map(o=>o.schoolId).filter(Boolean)).size; return r; };
   /* سجلات الأنشطة القرآنية (روح والرحيق) تدخل تحت الأنشطة النوعية — الطلاب بالعدد الأكبر */
   const Q = typeof quranAgg==='function' ? quranAgg(from, to) : null;
   const qByProg = {};

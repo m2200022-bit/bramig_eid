@@ -41,7 +41,7 @@ function pptBuild(m){
     slides.push({kind:'data', section:G.section, title:G.title, rows:[
       [ppt2(days),'أيام'], [ppt2(hrs),'ساعات'],
       [ppt2(progs.length), progs.length ? `برامج ((${progs.join('، ')}))` : 'برامج'],
-      [ppt2(new Set(L.flatMap(o=>o.trainerIds||[])).size),'مدربين'],
+      [ppt2(trCount(L)), /مصل/.test(actNorm(G.title)) ? 'مشرف ومتطوع' : 'مدربين'],
       [String(L.reduce((s,o)=>s+(Number(o.participantsCount)||0),0)),'مستفيد'],
       [ppt2(new Set(L.map(placeOf).filter(Boolean)).size),'عدد أماكن التنفيذ'] ]});
   });

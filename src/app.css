@@ -4914,3 +4914,11 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .act-row > .act-col label{margin:0;font-weight:700;font-size:12.5px;}
 .act-row > .act-col select{width:auto!important;min-width:130px;max-width:280px;}
 @media (max-width:700px){ .act-row > .act-col{flex:1 1 100%;} .act-row > .act-col select{width:100%!important;max-width:none;} }
+/* مقدّمون من خارج الكادر + نطاق تعديل السلسلة */
+.ex-tr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.ex-tr label{font-weight:700;font-size:12.5px;margin:0;}
+.ex-tr input{width:90px!important;text-align:center;}
+.ex-tr .helper{font-size:11.5px;}
+.ser-scope{display:inline-flex;gap:12px;flex-wrap:wrap;margin-inline-start:8px;}
+.ser-scope label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;}
+.ser-scope input{width:auto!important;margin:0;}
