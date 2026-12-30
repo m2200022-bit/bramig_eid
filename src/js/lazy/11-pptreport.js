@@ -141,7 +141,10 @@ function drawPptMonthly(box, back){
     <div class="pp-grid" id="pp_grid"></div></div>`;
   const $ = id=>document.getElementById(id);
   const stateTxt = ()=>{ $('pp_state').textContent = state.pptReports[m] ? 'تعرض نسخة معدّلة محفوظة لهذا الشهر' : 'مبنية تلقائيًا من بيانات الشهر'; };
-  const load = ()=>{ slides = state.pptReports[m] ? JSON.parse(JSON.stringify(state.pptReports[m])) : pptBuild(m); draw(); stateTxt(); };
+  /* المصلى المتنقل: «مشرف ومتطوع» بدل «مدربين» — حتى في النسخ المعدّلة المحفوظة سابقًا */
+  const fixLabels = L=>{ (L||[]).forEach(sl=>{ if(sl && sl.kind==='data' && /مصل/.test(actNorm(String(sl.title||'') + ' ' + String(sl.section||''))) && Array.isArray(sl.rows))
+      sl.rows.forEach(r=>{ if(Array.isArray(r) && /^\s*(مدربين|متدربين|المدربين)\s*$/.test(String(r[1]||''))) r[1] = 'مشرف ومتطوع'; }); }); return L; };
+  const load = ()=>{ slides = fixLabels(state.pptReports[m] ? JSON.parse(JSON.stringify(state.pptReports[m])) : pptBuild(m)); draw(); stateTxt(); };
   const collect = ()=>{ $('pp_grid').querySelectorAll('.ps').forEach(el=>{ const s = slides[+el.dataset.i];
       el.querySelectorAll('[data-k]').forEach(x=>{ s[x.dataset.k] = x.innerText.trim(); });
       el.querySelectorAll('td[data-r]').forEach(x=>{ s.rows[+x.dataset.r][+x.dataset.c] = x.innerText.trim(); }); }); };
