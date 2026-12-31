@@ -100,7 +100,7 @@ function pptSlideHtml(s, i, m, edit){
       <div class="ps-ttl"${ce} data-k="title">${escapeHtml(s.title||'')}</div>
       <table class="ps-tbl">${(s.rows||[]).map((r,ri)=>`<tr><td class="v"${ce} data-r="${ri}" data-c="0">${escapeHtml(r[0])}</td><td class="l"${ce} data-r="${ri}" data-c="1">${escapeHtml(r[1])}</td>${edit?`<td class="x"><button type="button" data-delrow="${ri}" title="حذف الصف">×</button></td>`:''}</tr>`).join('')}</table>
       ${edit?`<button type="button" class="ps-add" data-addrow="1">${icon('plus',13)} إضافة صف</button>`:''}
-      ${s.inits ? `<div class="ps-init"><b>عنوان المبادرة</b><div${ce} data-k="inits">${escapeHtml(s.inits||'')}</div></div>` : ''}`;
+      ${s.inits ? `<div class="ps-init"${ce} data-k="inits">${escapeHtml(s.inits||'')}</div>` : ''}`;
   const nr = (s.rows||[]).length;
   const hi = s.kind==='data' && !!s.inits;
   return `<div class="ps${nr>7?' many':''}${nr>9?' xmany':''}${hi?' has-init':''}" data-i="${i}">${head}${body}${foot}</div>`;
@@ -123,11 +123,10 @@ const PPT_CSS = `
 .ps-tbl td.l{background:#EFEAE4;color:#2B1A1F;border-radius:0 1cqw 1cqw 0;}
 .ps-tbl td.x{width:0;padding:0;} .ps-tbl td.x button{all:unset;cursor:pointer;color:#B3261E;font-weight:900;padding:0 1.5cqw;font-size:3cqw;line-height:1;}
 .ps-tbl td.v{white-space:nowrap;} .ps-tbl td{line-height:1.35;}
-.ps-init{margin:2.5cqw 9cqw 0;border:.4cqw solid ${PPT_G};border-radius:1.6cqw;padding:1.4cqw 2.4cqw;text-align:center;font-size:2.9cqw;color:#2B1A1F;line-height:1.5;}
-.ps-init b{display:block;color:${PPT_M};font-size:2.6cqw;margin-bottom:.4cqw;}
+.ps-init{margin:1cqw 9cqw 0;text-align:center;font-size:2.9cqw;font-weight:700;color:${PPT_M};line-height:1.5;}
 .ps.has-init .ps-sec{margin-top:4cqw;} .ps.has-init .ps-ttl{margin-bottom:3cqw;} .ps.has-init .ps-tbl{border-spacing:0 .8cqw;} .ps.has-init .ps-tbl td{padding:1.2cqw 2cqw;}
 .ps.has-init.many .ps-sec{margin-top:2cqw;font-size:6.4cqw;} .ps.has-init.many .ps-ttl{margin-bottom:1.6cqw;font-size:5.4cqw;}
-.ps.xmany .ps-init{margin-top:1.2cqw;font-size:2.4cqw;padding:.8cqw 2cqw;}
+.ps.xmany .ps-init{margin-top:.6cqw;font-size:2.4cqw;}
 .ps-add{all:unset;cursor:pointer;margin:1cqw auto 0;font-size:2.8cqw;color:${PPT_M};border:1px dashed ${PPT_G};border-radius:99px;padding:.6cqw 3cqw;display:inline-flex;align-items:center;gap:1cqw;align-self:center;}
 .ps-cover{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;text-align:center;}
 .ps-cover .t{font-size:12cqw;font-weight:900;color:${PPT_M};} .ps-cover .m{font-size:9cqw;font-weight:900;color:${PPT_G};line-height:1.2;}
@@ -207,6 +206,8 @@ function loadPptxGen(){
     sc.src='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
     sc.onload=()=>res(window.PptxGenJS); sc.onerror=()=>rej(new Error('تعذّر تحميل مكتبة PowerPoint — تحقق من الإنترنت')); document.head.appendChild(sc); });
 }
+/* علامة اتجاه (من اليمين لليسار) حول النص: تمنع انعكاس الأقواس «(( ))» في PowerPoint كما في ملف PDF */
+const RL = t => t ? '\u200F' + String(t).replace(/\)/g, ')\u200F').replace(/\(/g, '\u200F(') + '\u200F' : t;
 async function pptDownload(slides, m){
   toast('جارٍ إنشاء ملف PowerPoint…');
   const P = await loadPptxGen(); const p = new P();
@@ -234,16 +235,15 @@ async function pptDownload(slides, m){
       sl.addText(s.title||'', {x:0.5,y:6.4,w:6.5,h:0.6, fontSize:22, color:M, align:'center', rtlMode:true, fontFace:F});
       sl.addText(s.sub||'', {x:0.5,y:7.0,w:6.5,h:0.7, fontSize:26, bold:true, color:'2E5E4E', align:'center', rtlMode:true, fontFace:F});
     } else {
-      sl.addText(s.section||'', {x:0.4,y:1.5,w:6.7,h:1.1, fontSize:30, bold:true, color:G, align:'center', valign:'middle', rtlMode:true, fontFace:F, fit:'shrink'});
-      sl.addText(s.title||'', {x:0.4,y:2.65,w:6.7,h:0.75, fontSize:24, bold:true, color:M, align:'center', rtlMode:true, fontFace:F, fit:'shrink'});
+      sl.addText(RL(s.section||''), {x:0.4,y:1.5,w:6.7,h:1.1, fontSize:30, bold:true, color:G, align:'center', valign:'middle', rtlMode:true, fontFace:F, fit:'shrink'});
+      sl.addText(RL(s.title||''), {x:0.4,y:2.65,w:6.7,h:0.75, fontSize:24, bold:true, color:M, align:'center', rtlMode:true, fontFace:F, fit:'shrink'});
       const rows = (s.rows||[]).map(r=>[
         {text:r[0]||'', options:{fill:{color:G2}, color:'FFFFFF', bold:true, align:'center', valign:'middle'}},
-        {text:r[1]||'', options:{fill:{color:'EFEAE4'}, color:'2B1A1F', bold:true, align:'center', valign:'middle', rtlMode:true}} ]);
+        {text:RL(r[1]||''), options:{fill:{color:'EFEAE4'}, color:'2B1A1F', bold:true, align:'center', valign:'middle', rtlMode:true}} ]);
       if(rows.length) sl.addTable(rows, {x:0.85, y:3.7, w:5.8, colW:[2.2,3.6], fontSize:13, fontFace:F, rowH:0.46,
         border:{type:'solid', pt:3, color:'FFFFFF'}, autoPage:false});
-      if(s.inits){ const yy = Math.min(9.2, 3.7 + rows.length*0.46 + 0.25);
-        sl.addText([{text:'عنوان المبادرة', options:{bold:true, color:M, fontSize:10, breakLine:true}},{text:s.inits, options:{color:'2B1A1F', fontSize:11}}],
-          {x:1.0, y:yy, w:5.5, h:0.85, align:'center', valign:'middle', rtlMode:true, fontFace:F, fit:'shrink', line:{color:G, width:1.5}}); }
+      if(s.inits){ const yy = Math.min(9.4, 3.7 + rows.length*0.46 + 0.04);   /* أسفل الجدول مباشرة، بلا مربع ولا عنوان */
+        sl.addText(RL(s.inits), {x:0.85, y:yy, w:5.8, h:0.6, fontSize:12, bold:true, color:M, align:'center', valign:'top', rtlMode:true, fontFace:F, fit:'shrink'}); }
     }
   });
   await p.writeFile({fileName:`التقرير الشهري - ${ml.name} ${ml.year}.pptx`});
