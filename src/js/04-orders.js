@@ -3113,7 +3113,7 @@ function doPrintDoc(htmlStr, landscape, pageSize, fileName){
     if(m) derivedTitle = m[1];
   }
   /* اسم الملف = عنوان التقرير + الفترة الموجودة في أسفله (مثل: تقرير الطلبات الإدارية 03-01-2027 - 09-01-2027) */
-  if(!derivedTitle){ const t0 = htmlStr.match(/<title>([^<]*)<\/title>/); if(t0) derivedTitle = t0[1]; }
+  if(!derivedTitle){ const t0 = htmlStr.match(/<title>([^<]*)<\/title>/) || htmlStr.match(/class="frx-tt">([^<]*)</) || htmlStr.match(/class="idh-t"><h1[^>]*>([^<]*)</); if(t0) derivedTitle = t0[1].split(' — ')[0]; }
   if(derivedTitle){
     const seg = (htmlStr.match(/class="p">[\s\S]{0,400}/) || htmlStr.match(/class="idh-p">[\s\S]{0,400}/) || [''])[0];
     const ds = seg.match(/\d{1,2}\/\d{1,2}\/\d{4}/g);
@@ -3124,8 +3124,11 @@ function doPrintDoc(htmlStr, landscape, pageSize, fileName){
   const titleTag = derivedTitle ? `<title>${escapeHtml(derivedTitle)}</title>` : '';
   /* صفحة واحدة قدر الاستطاعة: إذا زاد المحتوى قليلًا عن صفحة (حتى 45%) يُصغَّر ليتسع لصفحة واحدة عند الطباعة */
   const pageHmm = (landscape ? 210 : 297) - (frp ? 18 : idp ? 20 : 8);
-  const fitJs = `<script>(function(){var H=${pageHmm}*3.7795;function fit(){var d=document.querySelector('.doc');if(!d)return;d.style.zoom='';var h=d.getBoundingClientRect().height,T=H*0.95;if(h>T&&h<=H*1.45){d.style.zoom=Math.max(0.68,T/h).toFixed(3);}}
-    window.addEventListener('beforeprint',function(){setTimeout(fit,0);fit();});window.addEventListener('afterprint',function(){var d=document.querySelector('.doc');if(d)d.style.zoom='';});})();<\/script>`;
+  const fitJs = `<script>(function(){var H=${pageHmm}*3.7795;var st=document.createElement('style');document.head.appendChild(st);
+    function fit(){var d=document.querySelector('.doc');if(!d)return;st.textContent='';d.style.zoom='';var bz=document.body.style.zoom;document.body.style.zoom='';var h=d.getBoundingClientRect().height,T=H*0.95;document.body.style.zoom=bz;
+      if(h>T&&h<=H*1.45){var z=Math.max(0.68,T/h).toFixed(3);st.textContent='@media print{.doc{zoom:'+z+'}}';}}
+    if(document.readyState==='complete')fit();else window.addEventListener('load',fit);setTimeout(fit,600);
+    window.addEventListener('beforeprint',fit);})();<\/script>`;
   const printCss = titleTag+'<style>'+pCSS+'@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print{display:none !important;}}</style>';
   let full = htmlStr.replace(/<title>[^<]*<\/title>/, '').replace('</head>', printCss+'</head>').replace(/<\/body>(?![\s\S]*<\/body>)/, fitJs+'</body>');
   // التقارير تستخدم class="doc rep-doc"، لذا نطابق أي صيغة حتى يظهر الشريط في كل المستندات
