@@ -41,13 +41,15 @@ function pptBuild(m){
     slides.push({kind:'data', section:G.section, title:G.title, rows:[
       [ppt2(days),'أيام'], [ppt2(hrs),'ساعات'],
       [ppt2(progs.length), progs.length ? `برامج ((${progs.join('، ')}))` : 'برامج'],
-      [ppt2(trCount(L)), /مصل/.test(actNorm(G.title)) ? 'مشرف ومتطوع' : 'مدربين'],
+      [ppt2(trCount(L)), /مصل/.test(actNorm(G.title)) ? 'مشرف ومتطوع' : G.tId==='special' ? 'مشرفين ومدرسين' : 'مدربين'],
       [String(L.reduce((s,o)=>s+(Number(o.participantsCount)||0),0)),'مستفيد'],
-      [ppt2(new Set(L.map(placeOf).filter(Boolean)).size),'عدد أماكن التنفيذ'] ]});
+      [ppt2(new Set(L.map(placeOf).filter(Boolean)).size),'عدد أماكن التنفيذ'] ],
+      inits: [...new Set(L.map(o=>String(o.title||'').trim()).filter(Boolean))].join('، ')});   /* عنوان المبادرة أسفل الشريحة */
   });
   /* روح والرحيق: من تقرير الأنشطة القرآنية للشهر نفسه (بنفس بنوده وطريقة جمعه) */
+  const pptQuranSlides = mm=>{ const out = [];
   const qByP = {};
-  (state.quranActivities||[]).filter(q=>q.month===m).forEach(q=>{ (qByP[q.programName||''] = qByP[q.programName||''] || []).push(q); });
+  (state.quranActivities||[]).filter(q=>q.month===mm).forEach(q=>{ (qByP[q.programName||''] = qByP[q.programName||''] || []).push(q); });
   Object.entries(qByP).forEach(([pn, Q])=>{
     const sum = k=>Q.reduce((s,x)=>s+(Number(x[k])||0),0), mx = k=>Math.max(0,...Q.map(x=>Number(x[k])||0));
     const froms = Q.map(x=>x.dateFrom).filter(Boolean).sort(), tos = Q.map(x=>x.dateTo).filter(Boolean).sort();
@@ -61,8 +63,22 @@ function pptBuild(m){
       [String(sum('memPages')),'صفحات الحفظ'], [String(sum('memParts')),'الأجزاء المحفوظة'],
       [String(sum('revPages')),'صفحات المراجعة'], [String(sum('revParts')),'الأجزاء المراجعة'],
       [pct+'%','نسبة الإنجاز']);
-    slides.push({kind:'data', section:'الأنشطة النوعية', title:pn, rows});
+    out.push({kind:'data', section:'الأنشطة النوعية', title:pn, rows});
   });
+  return out; };
+  /* من يناير إلى مايو: روح والرحيق تتكرر كما في تقرير ديسمبر الأخير (النسخة المحفوظة إن وُجدت) */
+  const isRR = t=>/روح|رحيق/.test(actNorm(String(t||'')));
+  let qs = pptQuranSlides(m);
+  if(mo>=1 && mo<=5){
+    const src = `${y-1}-12`, saved = (state.pptReports||{})[src];
+    const decRR = saved ? saved.filter(s=>s && s.kind==='data' && isRR(s.title))
+      : pptBuild(src).filter(s=>s && s.kind==='data' && isRR(s.title));
+    if(decRR.length){
+      for(let k = slides.length-1; k > 0; k--) if(slides[k].kind==='data' && isRR(slides[k].title)) slides.splice(k,1);
+      qs = qs.filter(s=>!isRR(s.title)).concat(JSON.parse(JSON.stringify(decRR)).map(s=>Object.assign(s, {fromDec:src})));
+    }
+  }
+  qs.forEach(s=>slides.push(s));
   slides.push({kind:'end', title:'معًا نبني', sub:'جيل المستقبل'});
   return slides;
 }
@@ -83,9 +99,11 @@ function pptSlideHtml(s, i, m, edit){
   else body = `<div class="ps-sec"${ce} data-k="section">${escapeHtml(s.section||'')}</div>
       <div class="ps-ttl"${ce} data-k="title">${escapeHtml(s.title||'')}</div>
       <table class="ps-tbl">${(s.rows||[]).map((r,ri)=>`<tr><td class="v"${ce} data-r="${ri}" data-c="0">${escapeHtml(r[0])}</td><td class="l"${ce} data-r="${ri}" data-c="1">${escapeHtml(r[1])}</td>${edit?`<td class="x"><button type="button" data-delrow="${ri}" title="حذف الصف">×</button></td>`:''}</tr>`).join('')}</table>
-      ${edit?`<button type="button" class="ps-add" data-addrow="1">${icon('plus',13)} إضافة صف</button>`:''}`;
+      ${edit?`<button type="button" class="ps-add" data-addrow="1">${icon('plus',13)} إضافة صف</button>`:''}
+      ${s.inits ? `<div class="ps-init"><b>عنوان المبادرة</b><div${ce} data-k="inits">${escapeHtml(s.inits||'')}</div></div>` : ''}`;
   const nr = (s.rows||[]).length;
-  return `<div class="ps${nr>7?' many':''}${nr>9?' xmany':''}" data-i="${i}">${head}${body}${foot}</div>`;
+  const hi = s.kind==='data' && !!s.inits;
+  return `<div class="ps${nr>7?' many':''}${nr>9?' xmany':''}${hi?' has-init':''}" data-i="${i}">${head}${body}${foot}</div>`;
 }
 const PPT_CSS = `
 .ps{position:relative;width:100%;aspect-ratio:7.5/10.83;background:#fff;border:1px solid #E6D7C0;border-radius:6px;overflow:hidden;direction:rtl;font-family:'Tajawal','Cairo',Arial,sans-serif;display:flex;flex-direction:column;container-type:inline-size;}
@@ -105,6 +123,11 @@ const PPT_CSS = `
 .ps-tbl td.l{background:#EFEAE4;color:#2B1A1F;border-radius:0 1cqw 1cqw 0;}
 .ps-tbl td.x{width:0;padding:0;} .ps-tbl td.x button{all:unset;cursor:pointer;color:#B3261E;font-weight:900;padding:0 1.5cqw;font-size:3cqw;line-height:1;}
 .ps-tbl td.v{white-space:nowrap;} .ps-tbl td{line-height:1.35;}
+.ps-init{margin:2.5cqw 9cqw 0;border:.4cqw solid ${PPT_G};border-radius:1.6cqw;padding:1.4cqw 2.4cqw;text-align:center;font-size:2.9cqw;color:#2B1A1F;line-height:1.5;}
+.ps-init b{display:block;color:${PPT_M};font-size:2.6cqw;margin-bottom:.4cqw;}
+.ps.has-init .ps-sec{margin-top:4cqw;} .ps.has-init .ps-ttl{margin-bottom:3cqw;} .ps.has-init .ps-tbl{border-spacing:0 .8cqw;} .ps.has-init .ps-tbl td{padding:1.2cqw 2cqw;}
+.ps.has-init.many .ps-sec{margin-top:2cqw;font-size:6.4cqw;} .ps.has-init.many .ps-ttl{margin-bottom:1.6cqw;font-size:5.4cqw;}
+.ps.xmany .ps-init{margin-top:1.2cqw;font-size:2.4cqw;padding:.8cqw 2cqw;}
 .ps-add{all:unset;cursor:pointer;margin:1cqw auto 0;font-size:2.8cqw;color:${PPT_M};border:1px dashed ${PPT_G};border-radius:99px;padding:.6cqw 3cqw;display:inline-flex;align-items:center;gap:1cqw;align-self:center;}
 .ps-cover{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;text-align:center;}
 .ps-cover .t{font-size:12cqw;font-weight:900;color:${PPT_M};} .ps-cover .m{font-size:9cqw;font-weight:900;color:${PPT_G};line-height:1.2;}
@@ -143,7 +166,9 @@ function drawPptMonthly(box, back){
   const stateTxt = ()=>{ $('pp_state').textContent = state.pptReports[m] ? 'تعرض نسخة معدّلة محفوظة لهذا الشهر' : 'مبنية تلقائيًا من بيانات الشهر'; };
   /* المصلى المتنقل: «مشرف ومتطوع» بدل «مدربين» — حتى في النسخ المعدّلة المحفوظة سابقًا */
   const fixLabels = L=>{ (L||[]).forEach(sl=>{ if(sl && sl.kind==='data' && /مصل/.test(actNorm(String(sl.title||'') + ' ' + String(sl.section||''))) && Array.isArray(sl.rows))
-      sl.rows.forEach(r=>{ if(Array.isArray(r) && /^\s*(مدربين|متدربين|المدربين)\s*$/.test(String(r[1]||''))) r[1] = 'مشرف ومتطوع'; }); }); return L; };
+      sl.rows.forEach(r=>{ if(Array.isArray(r) && /^\s*(مدربين|متدربين|المدربين)\s*$/.test(String(r[1]||''))) r[1] = 'مشرف ومتطوع'; });
+    else if(sl && sl.kind==='data' && /الانشطه النوعيه/.test(actNorm(String(sl.section||''))) && Array.isArray(sl.rows))
+      sl.rows.forEach(r=>{ if(Array.isArray(r) && /^\s*(مدربين|متدربين|المدربين)\s*$/.test(String(r[1]||''))) r[1] = 'مشرفين ومدرسين'; }); }); return L; };
   const load = ()=>{ slides = fixLabels(state.pptReports[m] ? JSON.parse(JSON.stringify(state.pptReports[m])) : pptBuild(m)); draw(); stateTxt(); };
   const collect = ()=>{ $('pp_grid').querySelectorAll('.ps').forEach(el=>{ const s = slides[+el.dataset.i];
       el.querySelectorAll('[data-k]').forEach(x=>{ s[x.dataset.k] = x.innerText.trim(); });
@@ -216,6 +241,9 @@ async function pptDownload(slides, m){
         {text:r[1]||'', options:{fill:{color:'EFEAE4'}, color:'2B1A1F', bold:true, align:'center', valign:'middle', rtlMode:true}} ]);
       if(rows.length) sl.addTable(rows, {x:0.85, y:3.7, w:5.8, colW:[2.2,3.6], fontSize:13, fontFace:F, rowH:0.46,
         border:{type:'solid', pt:3, color:'FFFFFF'}, autoPage:false});
+      if(s.inits){ const yy = Math.min(9.2, 3.7 + rows.length*0.46 + 0.25);
+        sl.addText([{text:'عنوان المبادرة', options:{bold:true, color:M, fontSize:10, breakLine:true}},{text:s.inits, options:{color:'2B1A1F', fontSize:11}}],
+          {x:1.0, y:yy, w:5.5, h:0.85, align:'center', valign:'middle', rtlMode:true, fontFace:F, fit:'shrink', line:{color:G, width:1.5}}); }
     }
   });
   await p.writeFile({fileName:`التقرير الشهري - ${ml.name} ${ml.year}.pptx`});

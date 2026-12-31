@@ -86,8 +86,8 @@ async function actMigrateNames(){
 /* ── صيغة البرنامج: الصيغ المعتمدة لكل مسار (الطلابية) أو برنامج (العامة والنوعية) ── */
 const ACT_FORMATS = {
   student:{
-    'فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة ثقافية','مسابقة مهارية','مسابقة قرآنية'],
-    'بقيمي أسمو':['ورشة تدريبية','مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية'],
+    'فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة ثقافية ومهارية','مسابقة قرآنية'],
+    'بقيمي أسمو':['ورش تدريبية','مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية'],
     'الفعاليات الحركية':['فعاليات حركية / ألعاب تربوية','مسابقة حركية','يوم مفتوح'],
     'دورة تدريبية':['دورة تدريبية','ورشة تدريبية','ورشة مهارية','برنامج تدريبي'],
     'لغتي هويتي':['مسرحية / عرض مسرحي','أمسية ثقافية','معرض','جلسة حوارية / نقاش'],
@@ -117,7 +117,7 @@ const ACT_FMT_FIELD = {
 };
 /* كلمات الاقتراح التلقائي من العنوان */
 const ACT_FMT_KW = [
-  ['مسابقة إلكترونية',/الكترون|اونلاين|رقمي/], ['مسابقة قرآنية',/مسابق.*(قران|حفظ|تلاو)|(قران|حفظ).*مسابق/], ['مسابقة حركية',/مسابق.*حرك|حرك.*مسابق/],
+  ['مسابقة ثقافية ومهارية',/مسابق.*(ثقاف|مهار)/], ['مسابقة قرآنية',/مسابق.*(قران|حفظ|تلاو)|(قران|حفظ).*مسابق/], ['مسابقة حركية',/مسابق.*حرك|حرك.*مسابق/],
   ['تحدي معرفي',/تحدي|تحديات/], ['مسابقات',/مسابق|دوري/],
   ['مخيم / رحلات',/رحله|رحلات|مخيم/], ['زيارة ميدانية',/زياره|زيارات/], ['يوم مفتوح',/يوم مفتوح/],
   ['فعاليات حركية / ألعاب تربوية',/حركي|العاب|لعب/], ['مسرحية / عرض مسرحي',/مسرح/], ['أمسية ثقافية',/امسيه/], ['معرض',/معرض/],
@@ -154,19 +154,30 @@ function fmtDefault(key){
   return ((ACT_FORMATS[t]||{})[k] || []).slice();
 }
 /* تحديث المكتبات المحفوظة مرة واحدة بالتوزيع الجديد (مع إبقاء ما أضافه المستخدم بنفسه) */
-const FMT_LIB_V = 2;
+const FMT_LIB_V = 3;
 function fmtLibUpgrade(){
-  if(!state.fmtLib || (state.fmtLibV||0) >= FMT_LIB_V) return false;
-  const OLD = {'student|فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة إلكترونية','مسابقة قرآنية'],
-    'general|أواصر':['لقاء تربوي','فعاليات حركية / ألعاب تربوية','درس تربوي','لقاء أخوي'],
-    'special|الدورات القرآنية الصيفية والربيعية':['حلقات قرآن','دورة قرآنية مكثفة','برنامج تجويد','مسابقة قرآنية','حفل تكريم'],
-    'student|بقيمي أسمو':['مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية']};
-  Object.keys(OLD).forEach(k=>{ const cur = state.fmtLib[k]; if(!Array.isArray(cur)) return;
-    const mine = cur.filter(x=>!OLD[k].includes(x));
-    state.fmtLib[k] = [...new Set(fmtDefault(k).concat(mine))]; });
+  if((state.fmtLibV||0) >= FMT_LIB_V) return false;
+  const v = state.fmtLibV||0, L = state.fmtLib;
+  if(L && v < 2){
+    const OLD = {'student|فرسان التحدي':['مسابقات','تحدي معرفي','مسابقة إلكترونية','مسابقة قرآنية'],
+      'general|أواصر':['لقاء تربوي','فعاليات حركية / ألعاب تربوية','درس تربوي','لقاء أخوي'],
+      'special|الدورات القرآنية الصيفية والربيعية':['حلقات قرآن','دورة قرآنية مكثفة','برنامج تجويد','مسابقة قرآنية','حفل تكريم'],
+      'student|بقيمي أسمو':['مخيم / رحلات','زيارة ميدانية','خاطرة إيمانية','كلمات إيمانية','لقاء تربوي','مبادرة تطوعية']};
+    Object.keys(OLD).forEach(k=>{ const cur = L[k]; if(!Array.isArray(cur)) return;
+      L[k] = [...new Set(fmtDefault(k).concat(cur.filter(x=>!OLD[k].includes(x))))]; });
+  }
+  /* v3: بقيمي أسمو «ورشة تدريبية» ← «ورش تدريبية»؛ فرسان التحدي: حذف «مسابقة إلكترونية» ودمج الثقافية والمهارية */
+  const REN = {'student|بقيمي أسمو':{'ورشة تدريبية':'ورش تدريبية'},
+               'student|فرسان التحدي':{'مسابقة ثقافية':'مسابقة ثقافية ومهارية','مسابقة مهارية':'مسابقة ثقافية ومهارية'}};
+  const DROP = {'student|فرسان التحدي':['مسابقة إلكترونية']};
+  if(L) Object.keys(REN).forEach(k=>{ if(!Array.isArray(L[k])) return;
+    L[k] = [...new Set(L[k].filter(x=>!(DROP[k]||[]).includes(x)).map(x=>REN[k][x]||x))]; });
+  /* الطلبات المسجّلة بهذه الأسماء تتبع الاسم الجديد */
+  (state.orders||[]).forEach(o=>{ const f = fmtsOf(o); if(!f.length) return; const k = fmtOrderKey(o), R = REN[k]; if(!R) return;
+    const nf = [...new Set(f.map(x=>R[x]||x))]; if(nf.join('|')!==f.join('|')){ o.programFormats = nf; o.programFormat = nf[0]; } });
   state.fmtLibV = FMT_LIB_V; return true;
 }
-function fmtLib(key){ const L = state.fmtLib || {}; return Array.isArray(L[key]) ? L[key].slice() : fmtDefault(key); }
+function fmtLib(key){ fmtLibUpgrade(); const L = state.fmtLib || {}; return Array.isArray(L[key]) ? L[key].slice() : fmtDefault(key); }
 function fmtSetLib(key, arr){ state.fmtLib = Object.assign({}, state.fmtLib||{}, {[key]:[...new Set(arr.filter(Boolean))]}); }
 function fmtsOf(o){ return Array.isArray(o.programFormats) && o.programFormats.length ? o.programFormats : (o.programFormat ? [o.programFormat] : []); }
 function fmtOrderKey(o){ const a = actOf(o); return fmtKey(a.type, a.prog, (state.programTypes.find(p=>p.id===o.programTypeId)||{}).name || ''); }
