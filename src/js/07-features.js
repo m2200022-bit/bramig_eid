@@ -206,14 +206,14 @@ document.addEventListener('keydown', e=>{
 /* الإعدادات: 5 مجموعات، لكل مجموعة أقسام فرعية — إعادة ترتيب للشاشة فقط دون حذف أي قائمة أو صلاحية */
 const SET_GROUPS = [
   {id:'people', l:'الجهات والأشخاص', ic:'users', subs:[['schools','المدارس والمشرفون','school'],['trainers','مقدمو الفعاليات','user'],['users','المستخدمون وحسابات الدخول','shield']]},
-  {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','مسارات المبادرة','activity'],['formats','صيغ البرامج','layoutGrid'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
+  {id:'programs', l:'البرامج والتصنيفات', ic:'layers', subs:[['fields','مجالات المبادرة','layers'],['paths','أسماء الأنشطة / البرامج','activity'],['formats','صيغ البرامج','layoutGrid'],['catalog','كتالوج البرامج والمواعيد','bookOpen'],['admreq','الطلبات الإدارية','clipboard']]},
   {id:'places', l:'الأماكن والموارد', ic:'building', subs:[['venues','أماكن التنفيذ الفعلية','school'],['resources','الموارد التي تُحجز','truck']]},
   {id:'plan', l:'التخطيط', ic:'flag', subs:[['seasons','المواسم الدراسية والمستهدفات','calendar'],['occasions','تقويم المناسبات','calendar']]},
   {id:'system', l:'النظام والبيانات', ic:'settings', subs:[['org','بيانات الجهة وترويسة الطباعة','fileText'],['data','إدارة البيانات','inbox'],['audit','سجل التعديلات','history'],['security','الأمان والعمليات الحساسة','shield']]},
 ];
 /* الأقسام المأخوذة من صفحة «القوائم والبيانات» — تُعرف ببداية عنوان البطاقة */
 const SET_CARD = { schools:'المدارس والمشرفون', trainers:'مقدمو الفعاليات', users:'المستخدمون وحسابات الدخول', fields:'مجالات المبادرة',
-  paths:'مسارات المبادرة', admreq:'الطلبات الإدارية', venues:'أماكن التنفيذ الفعلية', resources:'الموارد التي تُحجز',
+  paths:'أسماء الأنشطة / البرامج', admreq:'الطلبات الإدارية', venues:'أماكن التنفيذ الفعلية', resources:'الموارد التي تُحجز',
   org:'بيانات الجهة والشعار', data:'إدارة البيانات', danger:'النسخ الاحتياطي والاسترجاع' };
 
 /* ══════════════════════════════════════════════════════════════════
@@ -506,7 +506,7 @@ function viewArchiveFile(file){
     const rows = data.orders.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(o=>[
       o.serial, o.title||'', fmtDateRaw(o.date), nm(L.schools,o.schoolId), nm(L.fields,o.fieldId), nm(L.programTypes,o.programTypeId),
       (o.trainerIds||[]).map(id=>nm(L.trainers,id)).filter(Boolean).join('، '), o.participantsCount||'', o.status==='cancelled'?'ملغاة':(o.completionStatus||'—')]);
-    const COLS = ['الرقم','العنوان','التاريخ','الجهة','المجال','المسار','المقدّم','المستهدفون','الإنجاز'];
+    const COLS = ['الرقم','العنوان','التاريخ','الجهة','المجال','اسم النشاط / البرنامج','المقدّم','المستهدفون','الإنجاز'];
     const body = `<div class="helper" style="margin-bottom:8px;">السنة الدراسية <b>${acadYearLabel(data.year)}</b> · ${rows.length} فعالية · أُرشفت ${fmtDateRaw((data.exportedAt||'').slice(0,10))}</div>
       <input id="arv_q" placeholder="ابحث في الأرشيف..." style="width:100%;margin-bottom:8px;">
       <div style="max-height:52vh;overflow:auto;"><table class="set-table arv-tbl"><thead><tr>${COLS.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
@@ -535,7 +535,7 @@ let coworkMode = 'day';
 function placeNameOf(o){ if(o.venue) return o.venue; const sc = state.schools.find(x=>x.id===o.schoolId); return sc ? sc.name : ''; }
 
 /* ══════════════════════════════════════════════════════════════════
-   تصحيح مسارات المبادرة من عناوينها
+   تصحيح أسماء الأنشطة / البرامج من عناوينها
    كلمات دالّة لكل مسار (افتراضية حسب اسم المسار + كلمات تضيفها أنت)،
    ثم الاستئناس بالعناوين المتطابقة. لا يُطبَّق شيء قبل مراجعتك.
    ══════════════════════════════════════════════════════════════════ */
@@ -1061,7 +1061,7 @@ function openPathFixer(){
     const rows = (showAll ? all : diffs).filter(r=>!nq || _pnz(r.o.title).includes(nq) || String(r.o.serial)===q.trim())
       .sort((a,b)=>({high:0,mid:1,low:2}[(a.s||{}).conf]??3) - ({high:0,mid:1,low:2}[(b.s||{}).conf]??3));
     const pName = id => { const p=state.programTypes.find(x=>x.id===id); return p?p.name:'—'; };
-    box.innerHTML = `<h3>${icon('activity',17)} تصحيح مسارات المبادرة من العناوين</h3>
+    box.innerHTML = `<h3>${icon('activity',17)} تصحيح أسماء الأنشطة / البرامج من العناوين</h3>
       <div class="helper" style="margin:6px 0 10px;">قرأ النظام عناوين ${all.length} مبادرة واقترح المسار الأقرب لكل عنوان. <b>${diffs.length}</b> مبادرة مسارها الحالي يختلف عن المقترح. راجع، عدّل الاختيار إن لزم، ثم طبّق المحدد. لا يتغيّر شيء قبل الضغط على «تطبيق».</div>
       <details class="pf-kw"><summary>${icon('edit',14)} الكلمات الدالّة لكل مسار (أضف كلماتك لتحسين الاقتراح)</summary>
         <div class="pf-kwgrid">${state.programTypes.map(p=>`<div class="pf-kwrow"><b>${escapeHtml(p.name)}</b>

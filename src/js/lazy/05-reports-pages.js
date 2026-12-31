@@ -775,7 +775,7 @@ function renderReportsPage(c){
     <button class="tab-btn" id="rt_hours" style="display:none;">تقرير ساعات مقدمي الفعالية</button>
     <button class="tab-btn" id="rt_eval" style="display:none;">النتائج والإنجازات</button>
     <button class="tab-btn" id="rt_general" style="display:none;">تقرير عام</button>
-    <button class="tab-btn" id="rt_bypath" style="display:none;">تقرير حسب مسار المبادرة</button>
+    <button class="tab-btn" id="rt_bypath" style="display:none;">تقرير حسب اسم النشاط / البرنامج</button>
     <button class="tab-btn" id="rt_stats" style="display:none;">الإحصائيات</button>
   </div>
   <div class="rp5"><aside class="rp5-side" id="rpSide"></aside><div class="rp5-pane" id="reportContent"></div></div>`;
@@ -1184,7 +1184,7 @@ function renderReportsPage(c){
     }
     const NUMK = ['events','days','hours','trainers','people','placesN'];
     const NUMC = ['الفعاليات','عدد الأيام','عدد الساعات','عدد المدربين','المستفيدون','عدد الأماكن','الأماكن'];
-    const colsFor = g => g==='path' ? ['المسار',...NUMC] : g==='field' ? ['المجال',...NUMC] : ['المسار','المجال',...NUMC];
+    const colsFor = g => g==='path' ? ['اسم النشاط / البرنامج',...NUMC] : g==='field' ? ['المجال',...NUMC] : ['اسم النشاط / البرنامج','المجال',...NUMC];
     const NUMW = ['19mm','19mm','19mm','21mm','22mm','20mm','auto'];
     const widthsFor = g => g==='pathField' ? ['30mm','38mm',...NUMW] : ['46mm',...NUMW];
     /* الشاشة والطباعة: بلا ذكر الأماكن — في الشاشة أيقونة نسخ بدلها، وفي الطباعة يُحذف العمود */
@@ -1431,8 +1431,8 @@ function renderReportsPage(c){
           <div class="card"><h2>حسب مجال المبادرة</h2>
             <table style="font-size:12.5px;"><thead><tr><th style="text-align:right;">المجال</th><th>النسبة</th><th>العدد</th><th>%</th></tr></thead>
             <tbody>${d.byField.map(x=>barRow(x.name,x.n,maxF,d.total)).join('')}</tbody></table></div>
-          <div class="card"><h2>حسب مسار المبادرة</h2>
-            <table style="font-size:12.5px;"><thead><tr><th style="text-align:right;">المسار</th><th>النسبة</th><th>العدد</th><th>%</th></tr></thead>
+          <div class="card"><h2>حسب اسم النشاط / البرنامج</h2>
+            <table style="font-size:12.5px;"><thead><tr><th style="text-align:right;">اسم النشاط / البرنامج</th><th>النسبة</th><th>العدد</th><th>%</th></tr></thead>
             <tbody>${d.byPath.map(x=>barRow(x.name,x.n,maxP,d.total)).join('')}</tbody></table></div>
         </div>
         <div class="card"><h2>أكثر العناوين طلبًا — بعد دمج المتشابهة</h2>
@@ -1833,7 +1833,7 @@ function renderReportsPage(c){
       return {D, all, from, to};
     }
     const actCells = r => [r.events, r.days, r.hours, r.trainers, r.people, r.places];
-    const ACT_LV = ['نوع النشاط','النشاط','المجال','المسار'];
+    const ACT_LV = ['نوع النشاط','النشاط','المجال','اسم النشاط / البرنامج'];
     function drawAct(){
       const box=document.getElementById('act_result'); if(!box) return;
       const {D, all, from, to} = actRows();
@@ -1997,7 +1997,7 @@ function renderReportsPage(c){
         <span class="helper" id="bp_qHint"></span>
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
-        <label class="checkbox-chip"><input type="checkbox" id="bp_byPath" checked> مسار المبادرة</label>
+        <label class="checkbox-chip"><input type="checkbox" id="bp_byPath" checked> اسم النشاط / البرنامج</label>
         <label class="checkbox-chip"><input type="checkbox" id="bp_byField"> مجال المبادرة</label>
       </div>
       <div id="bp_modeWrap" style="display:none;margin-bottom:10px;">
@@ -2029,7 +2029,7 @@ function renderReportsPage(c){
       const trCell = `<span style="display:inline-flex;align-items:center;gap:8px;justify-content:center">${repTrainers(o)}${mark}</span>`;
       const base = [o.serial, o.title, repPeriodCell(o), fullTimeRange(o.timeFrom,o.timeTo), repPlacePhone(o), trCell];
       const extra = (extraCols||[]).map(c=>{
-        if(c==='مسار المبادرة'){ const pt=state.programTypes.find(p=>p.id===o.programTypeId); return pt?pt.name:''; }
+        if(c==='اسم النشاط / البرنامج'){ const pt=state.programTypes.find(p=>p.id===o.programTypeId); return pt?pt.name:''; }
         if(c==='مجال المبادرة'){ const f=state.fields.find(x=>x.id===o.fieldId); return f?f.name:''; }
         return '';
       });
@@ -2047,7 +2047,7 @@ function renderReportsPage(c){
         && (!q || [o.title, nm(state.programTypes,o.programTypeId), nm(state.fields,o.fieldId)].some(t=>_pnz(t||'').replace(/\s+/g,' ').includes(q))));
 
       if(byPath && byField && mode==='combined'){
-        return { mode:'combined', columns:[...baseCols,'مسار المبادرة','مجال المبادرة'], list: baseList.sort((a,b)=>(a.date||'').localeCompare(b.date||'')) };
+        return { mode:'combined', columns:[...baseCols,'اسم النشاط / البرنامج','مجال المبادرة'], list: baseList.sort((a,b)=>(a.date||'').localeCompare(b.date||'')) };
       }
       // منفصل: نجمّع حسب المسار و/أو المجال كأقسام مستقلة
       let groups = [];
@@ -2087,7 +2087,7 @@ function renderReportsPage(c){
       const from=document.getElementById('bp_from').value, to=document.getElementById('bp_to').value;
       if(data.mode==='combined'){
         if(!data.list.length){ toast('لا توجد بيانات لتصديرها'); return; }
-        exportToExcel('تقرير_حسب_المسار_والمجال.xlsx', data.columns, data.list.map(o=>rowOf(o,['مسار المبادرة','مجال المبادرة'])), `تقرير حسب المسار والمجال (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
+        exportToExcel('تقرير_حسب_المسار_والمجال.xlsx', data.columns, data.list.map(o=>rowOf(o,['اسم النشاط / البرنامج','مجال المبادرة'])), `تقرير حسب المسار والمجال (من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'})`);
       } else {
         if(!data.groups.length){ toast('لا توجد بيانات لتصديرها'); return; }
         const qv = (document.getElementById('bp_q').value||'').trim();
@@ -2109,7 +2109,7 @@ function renderReportsPage(c){
       const data = gen();
       const from=document.getElementById('bp_from').value, to=document.getElementById('bp_to').value;
       if(!(data.mode==='combined' ? data.list.length : data.groups.length)){ toast('لا توجد فعاليات مطابقة'); return; }
-      printFrameReport(bpFrameOpts(data), 'تقرير حسب مسار المبادرة '+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
+      printFrameReport(bpFrameOpts(data), 'تقرير حسب اسم النشاط / البرنامج '+(from?fmtDate(from):'')+(to?' - '+fmtDate(to):''));
     }
     document.getElementById('bp_print').onclick=printIt;
     document.getElementById('bp_pdf').onclick=printIt;
@@ -2641,7 +2641,7 @@ function openStatCfg(after){
    3) تفاصيل: قائمة الفعاليات خلف الرقم المنقور
    + النطاق (الموسم/البرامج العامة/الكل) + الأنشطة القرآنية + المصلى المتنقل + قوالب محفوظة
    ══════════════════════════════════════════════════════════════════ */
-const CR_GROUPS = [['fmt','صيغة البرنامج'],['actfmt','نوع النشاط ← صيغة البرنامج'],['acttype','نوع النشاط'],['actprog','نوع النشاط ← النشاط'],['actfield','نوع النشاط ← المجال'],['actpath','نوع النشاط ← المسار'],['field','المجال (كما في الطلب)'],['path','المسار (كما في الطلب)'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
+const CR_GROUPS = [['fmt','صيغة البرنامج'],['actfmt','نوع النشاط ← صيغة البرنامج'],['acttype','نوع النشاط'],['actprog','نوع النشاط ← النشاط'],['actfield','نوع النشاط ← المجال'],['actpath','نوع النشاط ← اسم النشاط / البرنامج'],['field','المجال (كما في الطلب)'],['path','اسم النشاط / البرنامج (كما في الطلب)'],['place','الجهة'],['ptype','نوع الجهة'],['trainer','مقدّم الفعالية'],['month','الشهر'],['item','بنود الإحصائية (15)']];
 const CR_CMP = [['none','بلا مقارنة'],['prev','الفترة السابقة المماثلة'],['lastYear','نفس الفترة من العام الماضي']];
 function crShiftYear(d, n){ if(!d) return d; const y = Number(d.slice(0,4))+n; let r = y+d.slice(4); if(r.slice(5)==='02-29') r = y+'-02-28'; return r; }
 function crOrders(from, to, scope){
@@ -2690,7 +2690,7 @@ function crTable(list, g, Blist){
   let G = crGroup(list, g);
   const GB = Blist ? new Map(crGroup(Blist, g).map(r=>[r.k, r])) : null;
   const split = /^act(prog|field|path|fmt)$/.test(g);
-  const subL = {actprog:'النشاط', actfield:'المجال', actpath:'المسار', actfmt:'صيغة البرنامج'}[g];
+  const subL = {actprog:'النشاط', actfield:'المجال', actpath:'اسم النشاط / البرنامج', actfmt:'صيغة البرنامج'}[g];
   if(split){
     const tOrd = n => { const i = ACT_TYPES.findIndex(t=>t.name===n); return i<0 ? 99 : i; };
     G.forEach(r=>{ const i = r.k.indexOf(' › '); r.t = i<0 ? r.k : r.k.slice(0,i); r.s = i<0 ? '—' : r.k.slice(i+3); });

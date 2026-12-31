@@ -16,7 +16,7 @@ const SET_LISTS = {
   fields: { key:'fields', title:'مجالات المبادرة', one:'المجال', fieldMeta:true,
     tag: f=>(typeof fPaths==='function'?fPaths(f):[]).map(id=>[(state.programTypes||[]).find(p=>p.id===id)?.name||'', 'nt']).filter(t=>t[0]),
     tagHead:'المسارات المرتبطة', del: id=>deleteField(id) },
-  paths: { key:'programTypes', title:'مسارات المبادرة', one:'المسار',
+  paths: { key:'programTypes', title:'أسماء الأنشطة / البرامج', one:'النشاط / البرنامج',
     tag: p=>(typeof fieldsForPath==='function'?fieldsForPath(p.id):[]).map(f=>[f.name,'adm']), tagHead:'المجال',
     extra: ()=>`<button type="button" class="sn-btn ghost" onclick="openPathFixer()">${icon('sparkles',15)} تصحيح المسارات من العناوين</button>` },
   venues: { key:'venues', title:'أماكن التنفيذ الفعلية', one:'المكان', tag: ()=>[], tagHead:'التصنيف' },

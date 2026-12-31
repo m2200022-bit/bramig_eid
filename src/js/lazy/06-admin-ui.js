@@ -62,7 +62,7 @@ function renderStatsPage(c){
     document.getElementById('pr_field_pdf').onclick=()=>document.getElementById('pr_field').onclick();
 
     const tCard=document.getElementById('st_type_card'); tCard.style.display='block';
-    tCard.innerHTML = `<h2>حسب نوع البرنامج (مسار المبادرة) <button class="icon-btn rect" id="pr_type" title="طباعة">🖨️</button><button class="icon-btn rect" id="pr_type_pdf" title="تنزيل PDF">📄</button></h2>${tableFrom(byType)} ${svgDonutChart(byType.map(x=>({name:x.name, value:x.programs})).filter(x=>x.value>0))} ${svgBarChart(byType.map(x=>({name:x.name, value:x.programs})))}`;
+    tCard.innerHTML = `<h2>حسب نوع البرنامج (اسم النشاط / البرنامج) <button class="icon-btn rect" id="pr_type" title="طباعة">🖨️</button><button class="icon-btn rect" id="pr_type_pdf" title="تنزيل PDF">📄</button></h2>${tableFrom(byType)} ${svgDonutChart(byType.map(x=>({name:x.name, value:x.programs})).filter(x=>x.value>0))} ${svgBarChart(byType.map(x=>({name:x.name, value:x.programs})))}`;
     enhanceReportTable(tCard);
     document.getElementById('pr_type').onclick=()=>doPrintDoc(buildReportDoc({
       titleAr:'تقرير التصنيفيات — حسب نوع البرنامج', subtitle,
@@ -106,7 +106,7 @@ function renderStatsPage(c){
       titleAr:'تقرير التصنيفيات الشامل', subtitle:`من ${from?fmtDate(from):'—'} إلى ${to?fmtDate(to):'—'}`,
       kpis:[{v:byField.reduce((s,x)=>s+x.programs,0),l:'إجمالي البرامج'},{v:byField.reduce((s,x)=>s+x.participants,0),l:'إجمالي الطلاب'},{v:byField.reduce((s,x)=>s+x.hours,0).toFixed(1),l:'إجمالي الساعات'}],
       extraHtml:`<div class="sec-t">حسب مجال المبادرة</div>${sectionTable(byField)}
-        <div class="sec-t">حسب مسار المبادرة (نوع البرنامج)</div>${sectionTable(byType)}
+        <div class="sec-t">حسب اسم النشاط / البرنامج (نوع البرنامج)</div>${sectionTable(byType)}
         <div class="sec-t">حسب المرحلة الدراسية</div>${levelTable}`
     }), true, 'A4');
   };
@@ -530,7 +530,7 @@ function renderTrainerPortalPage(c){
       <h2 class="tp-h">تقديم طلب / ترشيح لتنفيذ مبادرة</h2>
       <div class="grid" style="grid-template-columns:minmax(160px,240px) minmax(160px,240px);">
         <div class="field"><label>مجال المبادرة</label><select id="tr_field">${state.fields.map(f=>`<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>مسار المبادرة</label><select id="tr_ptype">${state.programTypes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>اسم النشاط / البرنامج</label><select id="tr_ptype">${state.programTypes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
       </div>
       <div class="grid" style="grid-template-columns:1fr;"><div class="field"><label>عنوان المبادرة المقترحة</label><input id="tr_title" style="font-size:18px;padding:13px 14px;"></div></div>
       <div class="grid" style="grid-template-columns:repeat(3,1fr);">
@@ -687,7 +687,7 @@ function renderApprovalsPage(c){
             المدرسة المقترحة: <strong>${sch?escapeHtml(sch.name):''}</strong><br>
             التاريخ المقترح: <strong>${r.date||'—'}</strong> — الوقت: <strong>${r.timeFrom||''}${r.timeTo?(' إلى '+r.timeTo):''}</strong>
             ${field?`<br>مجال المبادرة: <strong>${escapeHtml(field.name)}</strong>`:''}
-            ${ptype?` — مسار المبادرة: <strong>${escapeHtml(ptype.name)}</strong>`:''}
+            ${ptype?` — اسم النشاط / البرنامج: <strong>${escapeHtml(ptype.name)}</strong>`:''}
             ${r.participantsCount?`<br>عدد المستهدفين المقترح: <strong>${escapeHtml(String(r.participantsCount))}</strong>`:''}
             ${r.note?`<br>ملاحظات مقدم الطلب: ${escapeHtml(r.note)}`:''}
           </div>
@@ -774,7 +774,7 @@ function renderSettingsPage(c){
 
   <div class="card"><h2>مجالات المبادرة <button class="plus-btn" title="إضافة مجال وربطه بالمسارات" onclick="openFieldEditor(null)">+</button></h2>
     <div class="helper" style="margin-bottom:8px;">لكل مجال: المسارات المرتبطة به (تظهر وحدها عند اختياره في طلب جديد) والأنشطة التي تُقدَّم فيه (تظهر في التقارير).</div>${fieldsMetaTable()}</div>
-  <div class="card"><h2>مسارات المبادرة <span style="display:inline-flex;gap:6px;align-items:center;"><button class="btn btn-outline btn-sm" onclick="openPathFixer()">${icon('sparkles',14)} تصحيح المسارات من العناوين</button><button class="plus-btn" onclick="quickAddPType()">+</button></span></h2>${simpleListTable(state.programTypes, 'programTypes')}</div>
+  <div class="card"><h2>أسماء الأنشطة / البرامج <span style="display:inline-flex;gap:6px;align-items:center;"><button class="btn btn-outline btn-sm" onclick="openPathFixer()">${icon('sparkles',14)} تصحيح المسارات من العناوين</button><button class="plus-btn" onclick="quickAddPType()">+</button></span></h2>${simpleListTable(state.programTypes, 'programTypes')}</div>
   <div class="card"><h2>أماكن التنفيذ الفعلية <button class="plus-btn" onclick="quickAddVenue()">+</button></h2>${simpleListTable(state.venues||[], 'venues')}</div>
   <div class="card"><h2>${icon('truck',15)} الموارد التي تُحجز <button class="plus-btn" onclick="quickAddResource()" title="إضافة مورد">+</button></h2>
     <div class="helper" style="margin-bottom:8px;">مثل المصلى المتنقل أو قاعة أو حافلة — يُمنع حجز المورد لفعاليتين في اليوم نفسه، ويُنبَّه عليه في الطلب والترحيل والتكرار الأسبوعي.</div>

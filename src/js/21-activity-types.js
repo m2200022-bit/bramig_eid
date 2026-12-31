@@ -245,7 +245,8 @@ function actFormWire(editing){
     hint.textContent = '';
   };
   /* الطلابية: النشاط = مجال المبادرة (تزامن في الاتجاهين) */
-  const toField = ()=>{ if(tSel.value!=='student' || !fEl) return; const f = actFieldByName(pSel.value); if(f && fEl.value!==f.id){ syncing=true; fEl.value = f.id; fEl.dispatchEvent(new Event('change')); syncing=false; } };
+  /* المجال صار يُحدَّد من «اسم النشاط / البرنامج» (مجالات الوزارة) — لم يعد النشاط يغيّر المجال */
+  const toField = ()=>{ if(state.goalsV || tSel.value!=='student' || !fEl) return; const f = actFieldByName(pSel.value); if(f && fEl.value!==f.id){ syncing=true; fEl.value = f.id; fEl.dispatchEvent(new Event('change')); syncing=false; } };
   const guess = ()=>{
     if(touched || syncing) return;
     const o = { title:(document.getElementById('f_title')||{}).value, fieldId:fEl?fEl.value:'',
@@ -255,7 +256,7 @@ function actFormWire(editing){
   tSel.addEventListener('change', ()=>{ touched = true; fill(tSel.value, null); });
   pSel.addEventListener('change', ()=>{ touched = true; toField(); });
   if(fEl) fEl.addEventListener('change', ()=>{ if(syncing) return;
-    if(tSel.value==='student'){ const f = state.fields.find(x=>x.id===fEl.value); if(f) fill('student', f.name); } else guess(); });
+    if(tSel.value==='student'){ if(state.goalsV) return; const f = state.fields.find(x=>x.id===fEl.value); if(f) fill('student', f.name); } else guess(); });
   ['f_title','f_ptype','f_school'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', guess); });
   if(editing){ const c = actOf(editing); fill(c.type, c.prog, true); } else fill('', null);
   /* صيغة البرنامج: أزرار تتعلّم — صيغ البرنامج/المسار أولًا (الأكثر استخدامًا)، ثم «صيغ أخرى» */
@@ -404,6 +405,8 @@ function actLocate(list){
   const base = new Map();
   list.forEach(o=>{ const a = actOf(o);
     const b = {type:a.type, prog:actCanonProg(a.type, a.prog), field:(state.fields.find(f=>f.id===o.fieldId)||{}).name || 'بلا مجال', path:actPathName(o)};
+    /* الطلابية: المجال في هذا التقرير هو النشاط نفسه (مجالات الوزارة تُعرض في «ملخص مجال المبادرة») */
+    if(a.type==='student' && ACT_STUDENT_FIELDS.some(x=>actNorm(x)===actNorm(b.prog))) b.field = b.prog;
     if(b.type==='student'){
       if(actIsNabras(b.field)) b.field = 'نبراس الحياة';
       const r = actPathRule(o);
@@ -479,3 +482,58 @@ function renderFmtTab(body){
   if(r) r.onclick = ()=>{ if(!confirm('استعادة صيغ كل البرامج إلى التوزيع المعتمد؟ (الصيغ المضافة يدويًا ستُزال من القوائم، والطلبات لا تتغير)')) return;
     state.fmtLib = {}; saveState(); renderFmtTab(body); };
 }
+
+/* ══ أسماء الأنشطة / البرامج المعتمدة: المجال والهدف من النشاط ══
+   [الأسماء المطابقة (أولها الاسم المعتمد)، المجال، الهدف] */
+const ACT_GOALS = [
+  [['وطني مسؤوليتي'], 'أنشطة الهوية الوطنية', 'تعزيز الهوية الوطنية والانتماء للوطن'],
+  [['لغتي هويتي (جيل يقرأ)','لغتي هويتي','جيل يقرأ'], 'أنشطة المدارك الأدبية', 'غرس وتعزيز حب اللغة العربية والقراءة'],
+  [['جيل المبادرة / التطوع','جيل المبادرة','التطوع'], 'أنشطة العمل التطوعي', 'تعزيز المسؤوليات المجتمعية والمدنية'],
+  [['التعلم باللعب','الفعاليات الحركية'], 'أنشطة القيم التربوية', 'اعتزاز الفرد بنفسه واكتشاف المواهب والطاقات'],
+  [['فرسان التحدي / مسابقات ذهنية','فرسان التحدي','مسابقات ذهنية'], 'أنشطة القيم التربوية', 'خلق جو من التنافس واكتشاف المواهب'],
+  [['رمضان غيرني','رمضاني غير','رمضان غيرني'], 'الأنشطة الدينية', 'تعزيز الروح الإيمانية والاستفادة من مواسم الطاعات'],
+  [['مدرسة بلا تنمر'], 'الأنشطة الاجتماعية', 'تعزيز العلاقات الاجتماعية واحترام الآخرين'],
+  [['بقيمي أسمو'], 'أنشطة القيم التربوية', 'تعزيز القيم الأخلاقية وتمكينها في حياتهم'],
+  [['حفظ النعمة'], 'الأنشطة الاجتماعية', 'غرس وتعزيز الحفاظ على النعم وشكرها'],
+  [['نبراس الحياة - الإبحار الآمن','نبراس الحياة الإبحار الآمن','الإبحار الآمن'], 'الأنشطة الاجتماعية', 'وقاية الطلاب من الانحرافات الفكرية والسلوكية'],
+];
+const goalNorm = n => actNorm(String(n||'')).replace(/[\/\-–()]/g,' ').replace(/\s+/g,' ').trim();
+/* هدف اسم النشاط/البرنامج: المحفوظ عليه، وإلا من الجدول المعتمد */
+function ptGoal(pt){
+  if(!pt) return '';
+  if(pt.goal) return pt.goal;
+  const n = goalNorm(pt.name), r = ACT_GOALS.find(([ns])=>ns.some(x=>goalNorm(x)===n));
+  return r ? r[2] : '';
+}
+/* مرة واحدة (للمدير): إضافة المجالات وربط أسماء الأنشطة/البرامج بها مع الهدف — إضافة وربط فقط، بلا حذف */
+async function actGoalsMigrate(){
+  if(currentRole!=='admin' || (state.goalsV||0) >= 1) return;
+  if(typeof __readFailed!=='undefined' && __readFailed) return;
+  state.fields = state.fields || []; state.programTypes = state.programTypes || [];
+  const log = [];
+  const fieldBy = name=>{ let f = state.fields.find(x=>goalNorm(x.name)===goalNorm(name));
+    if(!f){ f = {id:uid(), name, paths:[]}; state.fields.push(f); log.push(`مجال جديد «${name}»`); }
+    if(!Array.isArray(f.paths)) f.paths = (typeof fPaths==='function' ? fPaths(f).slice() : []);
+    return f; };
+  ACT_GOALS.forEach(([names, fname, goal])=>{
+    const f = fieldBy(fname);
+    let pts = state.programTypes.filter(p=>names.some(x=>goalNorm(x)===goalNorm(p.name)));
+    if(!pts.length){ const p = {id:uid(), name:names[0]}; state.programTypes.push(p); pts = [p]; log.push(`اسم نشاط جديد «${names[0]}»`); }
+    pts.forEach(p=>{
+      p.goal = goal;
+      /* الربط بمجاله فقط: يُزال من قوائم المجالات الأخرى حتى يُختار مجاله تلقائيًا */
+      state.fields.forEach(x=>{ if(x!==f){ const cur = Array.isArray(x.paths) ? x.paths : (typeof fPaths==='function' ? fPaths(x) : []);
+        if(cur.includes(p.id)) x.paths = cur.filter(id=>id!==p.id); } });
+      if(!f.paths.includes(p.id)) f.paths.push(p.id);
+      log.push(`«${p.name}» ← ${fname}`); });
+  });
+  state.goalsV = 1;
+  try{ await saveState(); }catch(e){ console.warn('goals', e); }
+  try{ logAudit('migrate', {id:'', serial:'', title:'أسماء الأنشطة / البرامج'}, 'ربط بالمجالات والأهداف: ' + log.join('، '), true); }catch(e){}
+  try{ if(currentPage==='newOrder' || currentPage==='settings') render(); }catch(e){}
+}
+(function(){
+  if(typeof autoOnLogin!=='function') return;
+  const _a = autoOnLogin;
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actGoalsMigrate(); }, 3500); return r; };
+})();

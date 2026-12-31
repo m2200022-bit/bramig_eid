@@ -75,7 +75,7 @@ function openProgramModal(id){
     <label class="w">اسم البرنامج *<input id="pm_name" value="${escapeHtml(p.name)}" placeholder="مثال: ورشة القيم"></label>
     <label class="w">وصف مختصر (يظهر للجهات)<input id="pm_desc" value="${escapeHtml(p.desc||'')}"></label>
     <label>المجال<select id="pm_field"><option value="">—</option>${(state.fields||[]).map(f=>`<option value="${f.id}" ${f.id===p.fieldId?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select></label>
-    <label>المسار<select id="pm_pt"><option value="">—</option>${(state.programTypes||[]).map(f=>`<option value="${f.id}" ${f.id===p.programTypeId?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select></label>
+    <label>اسم النشاط / البرنامج<select id="pm_pt"><option value="">—</option>${(state.programTypes||[]).map(f=>`<option value="${f.id}" ${f.id===p.programTypeId?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select></label>
     <label>المدة<select id="pm_dur">${DUR_OPTS.map(d=>`<option value="${d}" ${+p.dur===d?'selected':''}>${durTxt(d)}</option>`).join('')}</select></label>
     <label>الفئة المستهدفة<input id="pm_aud" value="${escapeHtml(p.audience||'')}" placeholder="مثال: طلاب المرحلة الإعدادية"></label>
     <label>أقصى عدد مستفيدين<input id="pm_max" type="number" min="0" value="${p.max||''}" placeholder="بلا حد"></label>

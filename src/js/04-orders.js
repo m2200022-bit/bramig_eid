@@ -164,7 +164,7 @@ function renderOrderPage(c){
             <option value="">تصفية حسب…</option>
             <option value="acttype">نوع النشاط</option>
             <option value="actprog">النشاط</option>
-            <option value="path">المسار</option>
+            <option value="path">اسم النشاط / البرنامج</option>
             <option value="fmt">البرامج المقدمة</option>
             <option value="trainer">مقدم المبادرة</option>
             <option value="field">مجال المبادرة</option>
@@ -450,13 +450,13 @@ function renderQuickEditSheet(sub){
       <div class="field"><label>🔎 أمر التكليف</label><input id="qs_serial" type="number" lang="en" placeholder="رقم..."></div>
       <div class="field"><label>🔎 العنوان / المدرسة</label><input id="qs_search" placeholder="اكتب للبحث..."></div>
       <div class="field"><label>مجال المبادرة</label><select id="qs_fFilter"><option value="">الكل</option>${state.fields.map(f=>`<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>مسار المبادرة</label><select id="qs_pFilter"><option value="">الكل</option>${state.programTypes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>اسم النشاط / البرنامج</label><select id="qs_pFilter"><option value="">الكل</option>${state.programTypes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
       <div class="field"><label>مكان التنفيذ</label><select id="qs_placeFilter"><option value="">الكل</option>${state.placeTypes.map(p=>`<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('')}</select></div>
       <div class="field"><label>المرحلة الدراسية</label><select id="qs_levelFilter"><option value="">الكل</option>${LOCATION_TYPES.map(l=>`<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('')}</select></div>
       <div class="field"><label>🔍 بحث عن الفراغات في</label><select id="qs_emptyFilter">
         <option value="">— بدون —</option>
         <option value="fieldId">مجال المبادرة</option>
-        <option value="programTypeId">مسار المبادرة</option>
+        <option value="programTypeId">اسم النشاط / البرنامج</option>
         <option value="date">تاريخ المبادرة من</option>
         <option value="dateTo">تاريخ الانتهاء</option>
         <option value="timeFrom">وقت المبادرة من</option>
@@ -478,7 +478,7 @@ function renderQuickEditSheet(sub){
       <button class="icon-btn rect" id="qs_bulkApply" disabled data-tip="تطبيق المجال" title="تطبيق المجال">✅</button>
       <span style="border-right:1.5px solid var(--line); height:24px; margin:0 4px;"></span>
       <select id="qs_bulkPath" disabled style="width:auto;">
-        <option value="">-- تعديل مسار المبادرة للمحدد --</option>
+        <option value="">-- تعديل اسم النشاط / البرنامج للمحدد --</option>
         ${state.programTypes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}
       </select>
       <button class="icon-btn rect" id="qs_bulkApplyPath" disabled data-tip="تطبيق المسار" title="تطبيق المسار">✅</button>
@@ -604,13 +604,13 @@ function renderQuickEditSheet(sub){
   };
   document.getElementById('qs_bulkApplyPath').onclick = async ()=>{
     const pathId = document.getElementById('qs_bulkPath').value;
-    if(!pathId){ toast('اختر مسار المبادرة أولًا'); return; }
+    if(!pathId){ toast('اختر اسم النشاط / البرنامج أولًا'); return; }
     if(selectedIds.size<1){ toast('حدد فعالية واحدة على الأقل'); return; }
     const pathName = state.programTypes.find(p=>p.id===pathId)?.name || '';
-    const ok = confirm(`سيتم تغيير مسار المبادرة إلى "${pathName}" لعدد ${selectedIds.size} فعالية محددة. متابعة؟`);
+    const ok = confirm(`سيتم تغيير اسم النشاط / البرنامج إلى "${pathName}" لعدد ${selectedIds.size} فعالية محددة. متابعة؟`);
     if(!ok) return;
     selectedIds.forEach(id=>{ const o=state.orders.find(x=>x.id===id); if(o) o.programTypeId=pathId; });
-    await saveState(); toast('تم تحديث مسار المبادرة'); selectedIds.clear(); draw();
+    await saveState(); toast('تم تحديث اسم النشاط / البرنامج'); selectedIds.clear(); draw();
   };
 
   function draw(){
@@ -661,7 +661,7 @@ function renderQuickEditSheet(sub){
         <th><input type="checkbox" id="qs_selectAll" title="تحديد الكل"></th>
         <th>رقم أمر التكليف</th>
         <th style="min-width:150px;">مجال المبادرة</th>
-        <th style="min-width:150px;">مسار المبادرة</th>
+        <th style="min-width:150px;">اسم النشاط / البرنامج</th>
         <th>تاريخ المبادرة من</th>
         <th>تاريخ الانتهاء</th>
         <th>وقت المبادرة من</th>
@@ -862,7 +862,7 @@ function renderOrderForm(sub){
         <td style="width:18%;" title="مجال المبادرة"><label>${icon('layers',13)} المجال</label>
           <select id="f_field" required style="width:100%;">${state.fields.filter(f=>!f.inactive || (editing&&editing.fieldId===f.id)).map(f=>`<option value="${f.id}" ${editing&&editing.fieldId===f.id?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select>
         </td>
-        <td style="width:18%;" title="مسار المبادرة"><label>${icon('activity',13)} المسار</label>
+        <td style="width:18%;" title="اسم النشاط / البرنامج"><label>${icon('activity',13)} اسم النشاط / البرنامج</label>
           <select id="f_ptype" required style="width:100%;">${state.programTypes.filter(p=>!p.inactive || (editing&&editing.programTypeId===p.id)).map(p=>`<option value="${p.id}" ${editing&&editing.programTypeId===p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</select>
         </td>
         <td style="width:16%;" title="مكان التنفيذ"><label>${icon('school',13)} المكان</label>
@@ -1707,7 +1707,7 @@ function renderOrderForm(sub){
       const _F = typeof window.__fmtSel==='function' && document.getElementById('f_fmtBox') && !document.getElementById('f_fmtBox').hidden ? window.__fmtSel() : null;
       if(_F && !_F.list.length && !editing){ toast('يرجى اختيار البرامج المقدمة'); return; } }
     if(!fieldId){ toast('يرجى اختيار مجال المبادرة'); return; }
-    if(!ptypeId){ toast('يرجى اختيار مسار المبادرة'); return; }
+    if(!ptypeId){ toast('يرجى اختيار اسم النشاط / البرنامج'); return; }
     if(!title){ toast('يرجى إدخال عنوان المبادرة'); return; }
     if(!date){ toast('يرجى إدخال تاريخ المبادرة'); return; }
     // تاريخ الانتهاء يُعبَّأ تلقائيًا من تاريخ البداية، فلا حاجة لإلزام المستخدم به
@@ -1814,6 +1814,7 @@ function renderOrderForm(sub){
       adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
       ...((typeof actFormRead==='function' && actFormRead()) || {}),
       ...(document.getElementById('f_extraTr') ? {extraTrainers: Math.max(0, parseInt(document.getElementById('f_extraTr').value,10)||0)} : {}),
+      ...(typeof ptGoal==='function' ? (g=>g ? {goal:g} : {})(ptGoal((state.programTypes||[]).find(p=>p.id===ptypeId))) : {}),
     };
     if(editing){
       if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||'';
@@ -1870,7 +1871,7 @@ function renderOrderForm(sub){
     else if(printMode==='admin') setTimeout(()=>printOrderAdminCopy(savedId), 150);
   }
   { const ff = document.getElementById('f_field'); if(ff) ff.addEventListener('change', ()=>{ try{ refreshTrainerChips(); }catch(e){} }); }
-  /* اقتراح مسار المبادرة من العنوان (للطلب الجديد فقط، ولا يغيّر اختيارك اليدوي) */
+  /* اقتراح اسم النشاط / البرنامج من العنوان (للطلب الجديد فقط، ولا يغيّر اختيارك اليدوي) */
   (function(){
     const t = document.getElementById('f_title'), pt = document.getElementById('f_ptype');
     if(!t || !pt || editing) return;
@@ -2085,18 +2086,27 @@ function wizardizeOrderForm(sub, editing){
       /* نوع النشاط ← النشاط/المجال ← المسار في صف واحد بمربعات على قدر محتواها */
       const ga = grp(0, 'نوع النشاط والتصنيف', 'layoutGrid', 'cols-1'); put(ga, $('f_actCell'));
       const row = $('f_actCell').querySelector('.act-row'), fTd = tdOf('f_field'), pTd = tdOf('f_ptype');
-      [fTd, pTd].forEach(td=>{ if(td && row){ td.classList.add('act-col'); row.appendChild(td); } });
+      [pTd, fTd].forEach(td=>{ if(td && row){ td.classList.add('act-col'); row.appendChild(td); } });   /* اسم النشاط/البرنامج ثم مجاله */
       act(ga, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]'));
       /* الطلابية: النشاط هو المجال نفسه — مربع واحد «النشاط / المجال» */
       const tS = $('f_actType'), pl = $('f_actCell').querySelector('label[for="f_actProg"]');
-      const syncF = ()=>{ const st = tS && tS.value==='student'; if(fTd) fTd.hidden = st;
-        if(pl) pl.innerHTML = `${icon('list',13)} ${st ? 'النشاط / المجال' : 'النشاط'}`; };
+      const syncF = ()=>{ const st = tS && tS.value==='student', sep = !!state.goalsV;   /* بعد ربط المجالات بأسماء الأنشطة: المجال ظاهر ومستقل */
+        if(fTd) fTd.hidden = st && !sep;
+        if(pl) pl.innerHTML = `${icon('list',13)} ${st && !sep ? 'النشاط / المجال' : 'النشاط'}`; };
       if(tS) tS.addEventListener('change', ()=>setTimeout(syncF, 0)); syncF();
     } else {
       const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
       put(g0, tdOf('f_field'), tdOf('f_ptype'));
       act(g0, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]')); }
-    const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-1'); put(g1, tdOf('f_title'));
+    const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-2'); put(g1, tdOf('f_title'));
+    /* الهدف من النشاط: يظهر بجوار العنوان حسب «اسم النشاط / البرنامج» المختار */
+    { const gd = document.createElement('div'); gd.className = 'goal-cell';
+      gd.innerHTML = `<label>${icon('flag',13)} الهدف من النشاط</label><div class="goal-tx" id="f_goalTx"></div>`;
+      g1.querySelector('.wz-grid').appendChild(gd);
+      const upd = ()=>{ const pt = (state.programTypes||[]).find(p=>p.id===($('f_ptype')||{}).value);
+        const g = (typeof ptGoal==='function' && ptGoal(pt)) || (editing && editing.goal) || '';
+        $('f_goalTx').textContent = g || '— يظهر عند اختيار اسم النشاط / البرنامج —'; $('f_goalTx').classList.toggle('empty', !g); };
+      if($('f_ptype')) $('f_ptype').addEventListener('change', ()=>setTimeout(upd,0)); upd(); }
     const info = document.createElement('div'); info.className = 'wz-note';
     info.innerHTML = `${icon('info',15)} <span>أمر التكليف: <b>${editing ? escapeHtml(String(editing.serial)) : 'يُنشأ تلقائيًا عند الحفظ'}</b></span>`;
     body(0).appendChild(info); }
@@ -2173,7 +2183,7 @@ function wizardizeOrderForm(sub, editing){
   const nRq = ()=>sub.querySelectorAll('#reqHiddenChecks input:checked').length;
   const LAST = STEPS.length-1, WORK = Array.from({length:LAST}, (_,i)=>i);
   const REQ = [
-    [['f_field','مجال المبادرة'],['f_ptype','مسار المبادرة'],['f_title','عنوان المبادرة']],
+    [['f_field','مجال المبادرة'],['f_ptype','اسم النشاط / البرنامج'],['f_title','عنوان المبادرة']],
     [['f_date','تاريخ المبادرة'],['f_timeFrom','وقت البداية'],['f_timeTo','وقت النهاية'],['@tr','مقدّم مبادرة واحد على الأقل'],['@rep','تاريخ انتهاء التكرار الأسبوعي']],
     [['f_placeTypeTop','نوع الجهة'],['f_count','العدد المتوقع'],['f_school','الجهة (مكان المبادرة)']],
     [['@rq','طلب إداري واحد على الأقل']],
@@ -3370,7 +3380,7 @@ function qrTextForOrder(o){
   L.push(`أمر تكليف رقم: ${o.serial}`);
   L.push(`عنوان المبادرة: ${o.title||'—'}`);
   if(field) L.push(`مجال المبادرة: ${field.name}`);
-  if(ptype) L.push(`مسار المبادرة: ${ptype.name}`);
+  if(ptype) L.push(`اسم النشاط / البرنامج: ${ptype.name}`);
   L.push(`عدد المستهدفين: ${o.participantsCount||'—'}`);
   L.push(`التاريخ: ${dateTxt}`);
   if(o.postponedFrom) L.push(`مُرحَّلة من: ${clean(fmtDate(o.postponedFrom))}`
@@ -3407,7 +3417,7 @@ async function buildOrderPrintDoc(o, opts, copyLabel){
   const rows = [
     ['bookOpen','عنوان المبادرة', escapeHtml(o.title||'')],
     ['layers','مجال المبادرة', escapeHtml(field?field.name:'—')],
-    ['activity','مسار المبادرة', escapeHtml(ptype?ptype.name:'—')],
+    ['activity','اسم النشاط / البرنامج', escapeHtml(ptype?ptype.name:'—')],
     ['users','عدد المستهدفين', N(o.participantsCount||'—')],
     ['calendar','تاريخ المبادرة', dateTxt],
     ['clock','وقت المبادرة', (o.timeFrom||o.timeTo) ? `من الساعة ${N(o.timeFrom||'—')} إلى الساعة ${N(o.timeTo||'—')}` : '—'],

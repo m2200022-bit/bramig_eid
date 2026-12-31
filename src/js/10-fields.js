@@ -136,7 +136,7 @@ function fieldFormEnhance(){
   }
   /* طلب جديد: يبدأ المجال فارغًا، فتظهر كل المسارات مجمّعة حسب مجالاتها — اختيار المسار يحدّد مجاله */
   if(!ed && !Array.from(fEl.options).some(o=>o.value==='')){
-    fEl.insertAdjacentHTML('afterbegin', '<option value="">— اختر المجال أو المسار —</option>');
+    fEl.insertAdjacentHTML('afterbegin', '<option value="">— اختر المجال أو اسم النشاط —</option>');
     fEl.value = '';
   }
   const opt = o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`;
@@ -146,9 +146,9 @@ function fieldFormEnhance(){
       /* بلا مجال: كل المسارات مجمّعة تحت مجالاتها */
       const groups = (state.fields||[]).map(fx=>({n:fx.name, L:fPaths(fx).map(id=>allP.find(o=>o.v===id)).filter(Boolean)})).filter(g=>g.L.length);
       const rest = allP.filter(o=>!linkedAny.has(o.v));
-      pEl.innerHTML = '<option value="">— اختر المسار —</option>'
+      pEl.innerHTML = '<option value="">— اختر اسم النشاط / البرنامج —</option>'
         + groups.map(g=>`<optgroup label="${escapeHtml(g.n)}">${g.L.map(opt).join('')}</optgroup>`).join('')
-        + (rest.length ? `<optgroup label="مسارات عامة">${rest.map(opt).join('')}</optgroup>` : '');
+        + (rest.length ? `<optgroup label="برامج عامة">${rest.map(opt).join('')}</optgroup>` : '');
       pEl.value = allP.some(o=>o.v===cur) ? cur : '';
       pEl.classList.remove('fm-linked');
       return;

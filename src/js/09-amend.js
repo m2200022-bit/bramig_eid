@@ -12,7 +12,7 @@ const AMEND_FIELDS = [
   ['timeFrom','وقت البداية', v=>v||'—'],
   ['timeTo','وقت النهاية', v=>v||'—'],
   ['fieldId','المجال', v=>{ const f=(state.fields||[]).find(x=>x.id===v); return f?f.name:'—'; }],
-  ['programTypeId','المسار', v=>{ const f=(state.programTypes||[]).find(x=>x.id===v); return f?f.name:'—'; }],
+  ['programTypeId','اسم النشاط / البرنامج', v=>{ const f=(state.programTypes||[]).find(x=>x.id===v); return f?f.name:'—'; }],
   ['schoolId','الجهة الطالبة', v=>{ const s=(state.schools||[]).find(x=>x.id===v); return s?s.name:'—'; }],
   ['supervisorId','المشرف', (v,o)=>{ const s=(state.schools||[]).find(x=>x.id===o.schoolId); const p=s&&(s.supervisors||[]).find(x=>x.id===v); return p?p.name:'—'; }],
   ['trainerIds','مقدّم المبادرة', v=>(v||[]).map(id=>{ const t=(state.trainers||[]).find(x=>x.id===id); return t?t.name:''; }).filter(Boolean).join('، ')||'—'],

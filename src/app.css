@@ -4934,3 +4934,11 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 .qr-prog h3{margin:0 0 8px;font-size:15px;color:#7A1B3A;display:flex;align-items:center;gap:6px;}
 .qr-prog h3 small{color:#8a7a6e;font-weight:500;font-size:12px;}
 #content .qr-prog table{width:100%!important;}
+/* الهدف من النشاط بجوار عنوان المبادرة */
+.goal-cell{display:flex;flex-direction:column;gap:4px;}
+.goal-cell label{font-weight:700;font-size:12.5px;margin:0;}
+.goal-tx{min-height:40px;display:flex;align-items:center;padding:8px 12px;border-radius:10px;background:#FAF4EC;border:1px solid #EAD9C3;color:#7A1B3A;font-weight:700;font-size:13px;line-height:1.5;}
+.goal-tx.empty{color:#a8998c;font-weight:500;background:#faf8f5;}
+/* الكتالوج سطر كامل، ثم العنوان والهدف متجاوران */
+.wz-grid > .cat-pick{grid-column:1/-1;}
+.wz-grid .goal-cell{align-self:end;}

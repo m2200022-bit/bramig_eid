@@ -1196,7 +1196,7 @@ function renderOperationsCenter(c){
       </button>`).join('')}</div>`
     : `<div class="empty-state" style="padding:18px;">لا توجد بيانات كافية</div>`;
 
-  /* أين يتركز العمل؟ — حسب مسار المبادرة */
+  /* أين يتركز العمل؟ — حسب اسم النشاط / البرنامج */
   const byPath = (state.programTypes||[]).map(p=>({
     name:p.name, count:orders.filter(o=>o.programTypeId===p.id).length
   })).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
