@@ -51,6 +51,25 @@ async function actMigrateOnce(){
   try{ await saveState(); }catch(e){ console.warn('act migrate', e); }
   if(n) try{ logAudit('migrate', {id:'', serial:'', title:'نوع النشاط'}, `تصنيف ${n} طلبًا سابقًا ضمن نوع النشاط تلقائيًا`, true); }catch(e){}
 }
+/* مرة واحدة (بطلب المستخدم): شهرا فبراير ومارس 2026 لم يُعمل لهما تقرير — يُستنسخ سجل ديسمبر 2026
+   لبرنامجي روح والرحيق إليهما (لا يُستبدل أي سجل موجود لنفس البرنامج والشهر) */
+async function quranCloneFebMar2026(){
+  if(currentRole!=='admin' || state.qCloneFM26 || !Array.isArray(state.quranActivities)) return;
+  if(typeof __readFailed!=='undefined' && __readFailed) return;
+  const made = []; let anyDec = false;
+  ['روح','الرحيق'].forEach(p=>{
+    const dec = state.quranActivities.find(x=>x.programName===p && x.month==='2026-12'); if(!dec) return; anyDec = true;
+    ['2026-02','2026-03'].forEach(m=>{
+      if(state.quranActivities.some(x=>x.programName===p && x.month===m)) return;
+      const [y,mm] = m.split('-').map(Number), last = new Date(y,mm,0).getDate();
+      state.quranActivities.push(Object.assign({}, dec, {id:uid(), month:m, dateFrom:`${m}-01`, dateTo:`${m}-${String(last).padStart(2,'0')}`, createdAt:Date.now(), clonedFrom:dec.id}));
+      made.push(`${p} — ${monthNameAr(m)}`); }); });
+  if(!anyDec) return;                 /* ننتظر حتى يُدخل سجل ديسمبر */
+  state.qCloneFM26 = 1;
+  try{ await saveState(); }catch(e){ console.warn('quran clone', e); }
+  if(made.length){ try{ logAudit('migrate', {id:'', serial:'', title:'الأنشطة القرآنية'}, 'استنساخ ديسمبر 2026 إلى: ' + made.join('، '), true); }catch(e){}
+    toast('استُنسخت بيانات ديسمبر إلى: ' + made.join('، ')); }
+}
 /* إعادة التسمية المعتمدة في النظام — مرة واحدة (للمدير)، تسمية فقط بلا حذف:
    مجال «حملات» ← «نبراس الحياة»، مسار «حملات» ← «دورة تدريبية»، مسار «التعلم باللعب» ← «الفعاليات الحركية» */
 async function actMigrateNames(){
@@ -79,7 +98,7 @@ async function actMigrateNames(){
 (function(){
   if(typeof autoOnLogin!=='function') return;
   const _a = autoOnLogin;
-  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(async ()=>{ await actMigrateOnce(); await actMigrateNames(); }, 2500); return r; };
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(async ()=>{ await actMigrateOnce(); await actMigrateNames(); await quranCloneFebMar2026(); }, 2500); return r; };
 })();
 
 /* ── خانة نوع النشاط في نموذج الطلب: قائمتان منسدلتان (النوع ← البرنامج) ── */

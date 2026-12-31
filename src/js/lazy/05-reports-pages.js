@@ -593,15 +593,24 @@ function renderQuranReportTab(sub){
   }
   function draw(){
     const list = getList();
-    const t = totalsOf(list);
-    const avgPct = list.length ? (t.pctSum/list.length).toFixed(1) : '0';
     const box = document.getElementById('qr_result');
-    box.innerHTML = `<h2>النتائج (${list.length})</h2>
-      <table><thead><tr><th>اسم البرنامج</th><th>الشهر</th><th>الفترة</th><th>أيام التنفيذ</th><th>آلية التسميع</th><th>المعلمين</th><th>الطلاب</th><th>صفحات الحفظ</th><th>الأجزاء المحفوظة</th><th>صفحات المراجعة</th><th>الأجزاء المراجعة</th><th>نسبة الإنجاز %</th>${currentRole==='admin'?'<th>إجراءات</th>':''}</tr></thead><tbody>
-        ${list.map(x=>`<tr><td>${escapeHtml(x.programName)}</td><td>${monthNameAr(x.month)}</td><td>${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}</td><td>${x.execDays}</td><td>${escapeHtml(x.method)}</td><td>${x.teachersCount}</td><td>${x.studentsCount}</td><td>${x.memPages}</td><td>${x.memParts}</td><td>${x.revPages}</td><td>${x.revParts}</td><td>${x.completionPct}%</td>${currentRole==='admin'?`<td><button class="icon-btn" title="تعديل" aria-label="تعديل" onclick="editQuranRecord('${x.id}')">${icon('edit',16)}</button> <button class="icon-btn" title="استنساخ لشهر آخر" aria-label="استنساخ لشهر آخر" onclick="cloneQuranRecord('${x.id}')">${icon('copy',16)}</button> <button class="icon-btn" title="حذف" aria-label="حذف" onclick="deleteQuranRecord('${x.id}')">${icon('trash',16)}</button></td>`:''}</tr>`).join('') || `<tr><td colspan="13" class="empty-state">لا توجد سجلات مطابقة</td></tr>`}
+    const adm = currentRole==='admin';
+    /* كل برنامج في مربع مستقل بإجماليه */
+    const progs = ['روح','الرحيق'].concat([...new Set(list.map(x=>x.programName))].filter(p=>!['روح','الرحيق'].includes(p)));
+    const tbl = (L, p)=>{ const t = totalsOf(L), avg = L.length ? (t.pctSum/L.length).toFixed(1) : '0';
+      return `<div class="qr-prog"><h3>${icon(p==='روح'?'sparkles':'bookOpen',16)} برنامج ${escapeHtml(p)} <small>(${L.length} ${L.length===1?'شهر':'أشهر'})</small></h3>
+      <table><thead><tr><th>الشهر</th><th>الفترة</th><th>أيام التنفيذ</th><th>آلية التسميع</th><th>المعلمين</th><th>الطلاب</th><th>صفحات الحفظ</th><th>الأجزاء المحفوظة</th><th>صفحات المراجعة</th><th>الأجزاء المراجعة</th><th>نسبة الإنجاز %</th>${adm?'<th>إجراءات</th>':''}</tr></thead><tbody>
+        ${L.map(x=>`<tr><td>${monthNameAr(x.month)}</td><td>${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}</td><td>${x.execDays}</td><td>${escapeHtml(x.method)}</td><td>${x.teachersCount}</td><td>${x.studentsCount}</td><td>${x.memPages}</td><td>${x.memParts}</td><td>${x.revPages}</td><td>${x.revParts}</td><td>${x.completionPct}%</td>${adm?`<td><button class="icon-btn" title="تعديل" aria-label="تعديل" onclick="editQuranRecord('${x.id}')">${icon('edit',16)}</button> <button class="icon-btn" title="استنساخ لشهر آخر" aria-label="استنساخ لشهر آخر" onclick="cloneQuranRecord('${x.id}')">${icon('copy',16)}</button> <button class="icon-btn" title="حذف" aria-label="حذف" onclick="deleteQuranRecord('${x.id}')">${icon('trash',16)}</button></td>`:''}</tr>`).join('')}
       </tbody>
-      ${list.length?`<tfoot><tr style="font-weight:700;background:#F8F5F3;"><td colspan="3">الإجمالي</td><td>${t.execDays}</td><td></td><td>${t.teachersCount}</td><td>${t.studentsCount}</td><td>${t.memPages}</td><td>${t.memParts}</td><td>${t.revPages}</td><td>${t.revParts}</td><td>${avgPct}%</td>${currentRole==='admin'?'<td></td>':''}</tr></tfoot>`:''}
-      </table>`;
+      <tfoot><tr style="font-weight:700;background:#F8F5F3;"><td colspan="2">إجمالي ${escapeHtml(p)}</td><td>${t.execDays}</td><td></td><td>${t.teachersCount}</td><td>${t.studentsCount}</td><td>${t.memPages}</td><td>${t.memParts}</td><td>${t.revPages}</td><td>${t.revParts}</td><td>${avg}%</td>${adm?'<td></td>':''}</tr></tfoot>
+      </table></div>`; };
+    const parts = progs.map(p=>[p, list.filter(x=>x.programName===p)]).filter(([,L])=>L.length);
+    box.innerHTML = `<div class="qr-head"><h2>النتائج (${list.length})</h2>${adm && list.length?`<button class="pk-btn" type="button" id="qr_recalc" title="يعيد حساب نسبة الإنجاز للسجلات المعروضة بطريقة الحساب الحالية">${icon('refresh',14)} إعادة احتساب الإنجاز</button>`:''}</div>`
+      + (parts.map(([p,L])=>tbl(L,p)).join('') || `<div class="empty-state">لا توجد سجلات مطابقة</div>`);
+    const rc = document.getElementById('qr_recalc');
+    if(rc) rc.onclick = async ()=>{ if(!confirm(`إعادة احتساب نسبة الإنجاز لـ ${list.length} سجلًا بطريقة الحساب الحالية (الحفظ والمراجعة مقابل مستهدف الطالب)؟`)) return;
+      let n = 0; list.forEach(x=>{ const v = quranPctOf(x); if(v!==x.completionPct){ x.completionPct = v; n++; } });
+      await saveState(); toast(n ? `حُدّثت نسبة الإنجاز في ${n} سجلًا` : 'كل النسب صحيحة'); draw(); };
     enhanceReportTable(box);
   }
   document.getElementById('qr_go').onclick=draw;
@@ -624,7 +633,12 @@ function renderQuranReportTab(sub){
     const list=getList();
     const t=totalsOf(list);
     const avgPct = list.length ? (t.pctSum/list.length).toFixed(1) : '0';
-    const rows=list.map(x=>[escapeHtml(x.programName),monthNameAr(x.month),`${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}`,x.execDays,escapeHtml(x.method),x.teachersCount,x.studentsCount,x.memPages,x.memParts,x.revPages,x.revParts,x.completionPct+'%']);
+    /* كل برنامج مجموعة مستقلة يليها إجماليه */
+    const rows = [];
+    [...new Set(['روح','الرحيق'].concat(list.map(x=>x.programName)))].forEach(p=>{ const L = list.filter(x=>x.programName===p); if(!L.length) return;
+      L.forEach(x=>rows.push([escapeHtml(x.programName),monthNameAr(x.month),`${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}`,x.execDays,escapeHtml(x.method),x.teachersCount,x.studentsCount,x.memPages,x.memParts,x.revPages,x.revParts,x.completionPct+'%']));
+      const st = totalsOf(L), av = (st.pctSum/L.length).toFixed(1);
+      rows.push(`<tr style="font-weight:700;background:#F3ECE6;"><td colspan="3">إجمالي ${escapeHtml(p)}</td><td>${st.execDays}</td><td></td><td>${st.teachersCount}</td><td>${st.studentsCount}</td><td>${st.memPages}</td><td>${st.memParts}</td><td>${st.revPages}</td><td>${st.revParts}</td><td>${av}%</td></tr>`); });
     doPrintDoc(buildReportDoc({
       titleAr:'تقرير الأنشطة القرآنية — روح والرحيق', subtitle:`${periodLabel()} — عدد السجلات: ${list.length}`, subtitleNumFont:true,
       kpis:[{v:t.teachersCount,l:'\uD83E\uDDD1\u200D\uD83C\uDFEB إجمالي المعلمين'},{v:t.studentsCount,l:'👥 إجمالي الطلاب'},{v:t.memPages,l:'📖 إجمالي صفحات الحفظ'},{v:t.revPages,l:'🔁 إجمالي صفحات المراجعة'},{v:avgPct+'%',l:'📊 متوسط نسبة الإنجاز'}],
@@ -635,6 +649,19 @@ function renderQuranReportTab(sub){
   document.getElementById('qr_print').onclick=printIt;
   document.getElementById('qr_pdf').onclick=printIt;
   draw();
+}
+/* نسبة الإنجاز من 100 = (الحفظ ÷ مستهدفه) × وزن الحفظ + (المراجعة ÷ مستهدفها) × وزن المراجعة، وكل نسبة حدّها 100% */
+function quranPctOf(x){
+  const d = Object.assign({mem:1, rev:1, wMem:60}, (state.quranScoring||{})[x.programName]||{});
+  const tM = x.memPerStudent!=null && x.memPerStudent!=='' ? Number(x.memPerStudent) : d.mem;
+  const tR = x.revPerStudent!=null && x.revPerStudent!=='' ? Number(x.revPerStudent) : d.rev;
+  let wM = x.wMem!=null && x.wMem!=='' ? Number(x.wMem) : d.wMem; wM = Math.min(100, Math.max(0, wM||0)); const wR = 100 - wM;
+  const stu = Number(x.studentsCount)||0; if(!stu) return 0;
+  const parts = p=>Math.round(((Number(p)||0)/20)*4)/4;
+  const mP = x.memParts!=null ? Number(x.memParts)||0 : parts(x.memPages), rP = x.revParts!=null ? Number(x.revParts)||0 : parts(x.revPages);
+  const gM = stu*tM, gR = stu*tR;
+  const rM = gM>0 ? Math.min(1, mP/gM) : (wM ? 0 : 1), rR = gR>0 ? Math.min(1, rP/gR) : (wR ? 0 : 1);
+  return Math.round((rM*wM + rR*wR)*10)/10;
 }
 function editQuranRecord(id){ editingQuranId=id; quranSubTab='entry'; render(); }
 /* استنساخ سجل نشاط قرآني بنفس بياناته مع تغيير الشهر فقط */

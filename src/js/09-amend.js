@@ -143,13 +143,13 @@ function postponeAvailHtml(o, month){
     if(starts.length || origFree) days.push({day, starts, origFree});
   }
   const tn = tids.map(id=>{ const t=state.trainers.find(x=>x.id===id); return t?t.name:''; }).join('، ');
-  return `<div class="pp-h">${icon('calendar',14)} الأيام المتاحة لـ <b>${escapeHtml(tn||'المقدّمين')}</b> في ${escapeHtml(monthNameAr(M))} ${Y} <small>(مدة الفعالية ${durTxt(dur)})</small></div>
+  return `<div class="pp-h">${icon('calendar',14)} الأيام المتاحة لـ <b>${escapeHtml(tn||'المقدّمين')}</b> في ${escapeHtml(ppMonthName(M))} ${Y} <small>(مدة الفعالية ${durTxt(dur)})</small></div>
     ${days.length ? `<div class="pp-days">${days.map(x=>`<div class="pp-d"><b>${escapeHtml(dayNameOf(x.day))} ${Number(x.day.slice(8))}/${Number(x.day.slice(5,7))}</b><span>
         ${x.origFree?`<button type="button" class="orig" data-pd="${x.day}" data-pt="${a}" title="نفس وقت الفعالية الأصلي">${tStr(a)} (الوقت الأصلي)</button>`:''}
         ${x.starts.filter(s=>!(x.origFree && s===a)).slice(0,6).map(s=>`<button type="button" data-pd="${x.day}" data-pt="${s}">${tStr(s)}</button>`).join('')}</span></div>`).join('')}</div>`
       : `<div class="pp-none">${icon('alert',14)} لا توجد أيام متاحة لهذا المقدّم في هذا الشهر — جرّب شهرًا آخر</div>`}`;
 }
-function monthNameAr(m){ return ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][m-1]; }
+function ppMonthName(m){ return ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][m-1]; }
 function isOffDay(d){ const w = new Date(d+'T00:00:00').getDay(); return w===5 || w===6; }
 function injectPostponeAvail(o){
   const dEl = document.getElementById('mf_date'); if(!dEl || document.getElementById('ppAvail')) return;
@@ -159,7 +159,7 @@ function injectPostponeAvail(o){
   const base = (o.date && o.date >= todayStr()) ? o.date : todayStr();
   const months = []; { let [y,m] = base.split('-').map(Number); for(let i=0;i<6;i++){ months.push(`${y}-${String(m).padStart(2,'0')}`); m++; if(m>12){ m=1; y++; } } }
   box.innerHTML = `<div class="pp-top"><span>${icon('sparkles',14)} اختر شهر الترحيل لعرض الأيام المتاحة للمقدّم:</span>
-    <span class="pk-seg">${months.map((mm,i)=>`<button type="button" data-pm="${mm}" class="${i===0?'on':''}">${monthNameAr(+mm.slice(5))}</button>`).join('')}</span></div><div id="ppList"></div>`;
+    <span class="pk-seg">${months.map((mm,i)=>`<button type="button" data-pm="${mm}" class="${i===0?'on':''}">${ppMonthName(+mm.slice(5))}</button>`).join('')}</span></div><div id="ppList"></div>`;
   fc.parentNode.insertBefore(box, fc.nextSibling);
   const draw = mm=>{ box.querySelector('#ppList').innerHTML = postponeAvailHtml(o, mm);
     box.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{
