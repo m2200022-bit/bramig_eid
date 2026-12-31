@@ -361,6 +361,12 @@ function renderQuranEntryForm(sub){
         <label class="qa2-kv tgt"><span>وزن الحفظ من 100</span><input id="qa_wMem" type="number" lang="en" min="0" max="100" step="5" value="${editing&&editing.wMem!=null?editing.wMem:''}"></label>
         <div class="qa2-brk" id="qa_brk"></div>
       </div>
+      <div class="qa2-sc">
+        <div class="qa2-sct">${icon('user',13)} إنجاز المعلم</div>
+        <label class="qa2-kv tgt"><span>صفحات الطالب في اليوم</span><input id="qa_ppd" type="number" lang="en" min="0" step="1" value="${editing&&editing.pagesPerDay!=null?editing.pagesPerDay:''}"></label>
+        <label class="qa2-kv tgt"><span>ساعات اليوم</span><input id="qa_hpd" type="number" lang="en" min="0" step="0.25" value="${editing&&editing.hoursPerDay!=null?editing.hoursPerDay:''}"></label>
+        <div class="qa2-brk" id="qa_tbrk"></div>
+      </div>
       <input id="qa_target" type="number" lang="en" value="${editing?editing.monthlyTarget||'':''}" hidden>
       <input id="qa_pct" type="number" lang="en" value="${_v('completionPct',0)}" readonly hidden>
     </aside>
@@ -400,10 +406,10 @@ function renderQuranEntryForm(sub){
 
   /* إعدادات الحساب لكل برنامج تُحفظ وتُستعمل افتراضيًا في الأشهر التالية */
   state.quranScoring = state.quranScoring || {};
-  const scDef = p => Object.assign({mem:1, rev:1, wMem:60}, state.quranScoring[p]||{});
+  const scDef = p => Object.assign({mem:1, rev:1, wMem:60, ppd:10, hpd:p==='الرحيق'?2:1.5}, state.quranScoring[p]||{});
   function applyScoring(force){
     const d = scDef(document.getElementById('qa_program').value);
-    [['qa_tMem','mem'],['qa_tRev','rev'],['qa_wMem','wMem']].forEach(([id,k])=>{ const e=document.getElementById(id); if(force || e.value==='') e.value = d[k]; });
+    [['qa_tMem','mem'],['qa_tRev','rev'],['qa_wMem','wMem'],['qa_ppd','ppd'],['qa_hpd','hpd']].forEach(([id,k])=>{ const e=document.getElementById(id); if(force || e.value==='') e.value = d[k]; });
   }
   applyScoring(false);
   document.getElementById('qa_program').addEventListener('change', ()=>{ applyProgramDays(); if(!editing) applyScoring(true); recalc(); });
@@ -438,13 +444,24 @@ function renderQuranEntryForm(sub){
         ${Number(document.getElementById('qa_teachers').value)>0?`<div class="m"><span>لكل معلم: ${r1(achieved/Number(document.getElementById('qa_teachers').value))} جزء · ${r1(stu/Number(document.getElementById('qa_teachers').value))} طالب</span></div>`:''}`
       : `<div class="m"><span>أدخل عدد الطلاب ليُحسب الإنجاز.</span></div>`;
     document.getElementById('qa_pct').value = String(pct);
+    /* إنجاز المعلم: ما سمّعه كل معلم ÷ ما كان يُفترض أن يسمّعه في الوقت المتاح */
+    { const T = quranTeacherOf({studentsCount:stu, teachersCount:Number(document.getElementById('qa_teachers').value)||0, memPages, revPages,
+        execDays:Number(document.getElementById('qa_days').value)||0, pagesPerDay:Number(document.getElementById('qa_ppd').value)||0, hoursPerDay:Number(document.getElementById('qa_hpd').value)||0});
+      const tb = document.getElementById('qa_tbrk');
+      if(tb) tb.innerHTML = T ? `<div><span>مستهدف الطالب: ${T.ppd} × ${T.days} يوم</span><b>${T.perStu} ص</b></div>
+          <div><span>طلاب كل معلم</span><b>${r1(T.spt)}</b></div>
+          <div><span>مستهدف المعلم: ${r1(T.spt)} × ${T.perStu}</span><b>${r1(T.target)} ص</b></div>
+          <div><span>سمّعه كل معلم (حفظ + مراجعة)</span><b>${r1(T.done)} ص</b></div>
+          <div class="t"><span>إنجاز المعلم</span><b>${T.pct}%</b></div>
+          ${T.pph!=null?`<div class="m"><span>معدل التسميع: ${T.pph} صفحة/ساعة (المطلوب ${T.needPph})</span></div>`:''}`
+        : `<div class="m"><span>أدخل المعلمين والطلاب وأيام التنفيذ وصفحات الطالب في اليوم.</span></div>`; }
     const tx = (id,v)=>{ const e = document.getElementById(id); if(e) e.textContent = v; };
     tx('qa_memPartsTx', memParts); tx('qa_revPartsTx', revParts); tx('qa_pctTx', pct+'%');
     const fg = document.getElementById('qa_ringFg');
     if(fg){ const C = 2*Math.PI*42; fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C*(1-Math.min(pct,100)/100);
       fg.style.stroke = pct>=100 ? 'var(--ds-ok)' : pct>=60 ? 'var(--ds-teal)' : 'var(--ds-gold)'; }
   }
-  ['qa_memPages','qa_revPages','qa_students','qa_teachers','qa_tMem','qa_tRev','qa_wMem'].forEach(id=>document.getElementById(id).addEventListener('input', recalc));
+  ['qa_memPages','qa_revPages','qa_students','qa_teachers','qa_tMem','qa_tRev','qa_wMem','qa_ppd','qa_hpd','qa_days'].forEach(id=>document.getElementById(id).addEventListener('input', recalc));
   recalc();
 
   if(editing) document.getElementById('qa_cancelEdit').onclick=()=>{editingQuranId=null; render();};
@@ -471,10 +488,13 @@ function renderQuranEntryForm(sub){
       memPerStudent:Number(document.getElementById('qa_tMem').value)||0,
       revPerStudent:Number(document.getElementById('qa_tRev').value)||0,
       wMem:Math.min(100, Number(document.getElementById('qa_wMem').value)||0),
+      pagesPerDay:Number(document.getElementById('qa_ppd').value)||0,
+      hoursPerDay:Number(document.getElementById('qa_hpd').value)||0,
       scoreMode:'weighted',
     };
     state.quranScoring = state.quranScoring || {};
-    state.quranScoring[programName] = {mem:data.memPerStudent, rev:data.revPerStudent, wMem:data.wMem};
+    state.quranScoring[programName] = {mem:data.memPerStudent, rev:data.revPerStudent, wMem:data.wMem, ppd:data.pagesPerDay, hpd:data.hoursPerDay};
+    { const T = quranTeacherOf(data); data.teacherPct = T ? T.pct : 0; }
     if(editing){
       Object.assign(editing, data);
       await saveState(); toast('تم حفظ التعديلات'); editingQuranId=null; render();
@@ -597,12 +617,13 @@ function renderQuranReportTab(sub){
     const adm = currentRole==='admin';
     /* كل برنامج في مربع مستقل بإجماليه */
     const progs = ['روح','الرحيق'].concat([...new Set(list.map(x=>x.programName))].filter(p=>!['روح','الرحيق'].includes(p)));
+    const tAvg = L=>{ const v = L.map(quranTeacherOf).filter(Boolean); return v.length ? (Math.round(v.reduce((a,b)=>a+b.pct,0)/v.length*10)/10)+'%' : '—'; };
     const tbl = (L, p)=>{ const t = totalsOf(L), avg = L.length ? (t.pctSum/L.length).toFixed(1) : '0';
       return `<div class="qr-prog"><h3>${icon(p==='روح'?'sparkles':'bookOpen',16)} برنامج ${escapeHtml(p)} <small>(${L.length} ${L.length===1?'شهر':'أشهر'})</small></h3>
-      <table><thead><tr><th>الشهر</th><th>الفترة</th><th>أيام التنفيذ</th><th>آلية التسميع</th><th>المعلمين</th><th>الطلاب</th><th>صفحات الحفظ</th><th>الأجزاء المحفوظة</th><th>صفحات المراجعة</th><th>الأجزاء المراجعة</th><th>نسبة الإنجاز %</th>${adm?'<th>إجراءات</th>':''}</tr></thead><tbody>
-        ${L.map(x=>`<tr><td>${monthNameAr(x.month)}</td><td>${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}</td><td>${x.execDays}</td><td>${escapeHtml(x.method)}</td><td>${x.teachersCount}</td><td>${x.studentsCount}</td><td>${x.memPages}</td><td>${x.memParts}</td><td>${x.revPages}</td><td>${x.revParts}</td><td>${x.completionPct}%</td>${adm?`<td><button class="icon-btn" title="تعديل" aria-label="تعديل" onclick="editQuranRecord('${x.id}')">${icon('edit',16)}</button> <button class="icon-btn" title="استنساخ لشهر آخر" aria-label="استنساخ لشهر آخر" onclick="cloneQuranRecord('${x.id}')">${icon('copy',16)}</button> <button class="icon-btn" title="حذف" aria-label="حذف" onclick="deleteQuranRecord('${x.id}')">${icon('trash',16)}</button></td>`:''}</tr>`).join('')}
+      <table><thead><tr><th>الشهر</th><th>الفترة</th><th>أيام التنفيذ</th><th>آلية التسميع</th><th>المعلمين</th><th>الطلاب</th><th>صفحات الحفظ</th><th>الأجزاء المحفوظة</th><th>صفحات المراجعة</th><th>الأجزاء المراجعة</th><th>نسبة الإنجاز %</th><th>إنجاز المعلم %</th><th>صفحة/ساعة</th>${adm?'<th>إجراءات</th>':''}</tr></thead><tbody>
+        ${L.map(x=>{ const T = quranTeacherOf(x); return `<tr><td>${monthNameAr(x.month)}</td><td>${fmtDate(x.dateFrom)} — ${fmtDate(x.dateTo)}</td><td>${x.execDays}</td><td>${escapeHtml(x.method)}</td><td>${x.teachersCount}</td><td>${x.studentsCount}</td><td>${x.memPages}</td><td>${x.memParts}</td><td>${x.revPages}</td><td>${x.revParts}</td><td>${x.completionPct}%</td><td>${T?T.pct+'%':'—'}</td><td>${T&&T.pph!=null?T.pph:'—'}</td>${adm?`<td><button class="icon-btn" title="تعديل" aria-label="تعديل" onclick="editQuranRecord('${x.id}')">${icon('edit',16)}</button> <button class="icon-btn" title="استنساخ لشهر آخر" aria-label="استنساخ لشهر آخر" onclick="cloneQuranRecord('${x.id}')">${icon('copy',16)}</button> <button class="icon-btn" title="حذف" aria-label="حذف" onclick="deleteQuranRecord('${x.id}')">${icon('trash',16)}</button></td>`:''}</tr>`; }).join('')}
       </tbody>
-      <tfoot><tr style="font-weight:700;background:#F8F5F3;"><td colspan="2">إجمالي ${escapeHtml(p)}</td><td>${t.execDays}</td><td></td><td>${t.teachersCount}</td><td>${t.studentsCount}</td><td>${t.memPages}</td><td>${t.memParts}</td><td>${t.revPages}</td><td>${t.revParts}</td><td>${avg}%</td>${adm?'<td></td>':''}</tr></tfoot>
+      <tfoot><tr style="font-weight:700;background:#F8F5F3;"><td colspan="2">إجمالي ${escapeHtml(p)}</td><td>${t.execDays}</td><td></td><td>${t.teachersCount}</td><td>${t.studentsCount}</td><td>${t.memPages}</td><td>${t.memParts}</td><td>${t.revPages}</td><td>${t.revParts}</td><td>${avg}%</td><td>${tAvg(L)}</td><td></td>${adm?'<td></td>':''}</tr></tfoot>
       </table></div>`; };
     const parts = progs.map(p=>[p, list.filter(x=>x.programName===p)]).filter(([,L])=>L.length);
     box.innerHTML = `<div class="qr-head"><h2>النتائج (${list.length})</h2>${adm && list.length?`<button class="pk-btn" type="button" id="qr_recalc" title="يعيد حساب نسبة الإنجاز للسجلات المعروضة بطريقة الحساب الحالية">${icon('refresh',14)} إعادة احتساب الإنجاز</button>`:''}</div>`
@@ -651,6 +672,19 @@ function renderQuranReportTab(sub){
   draw();
 }
 /* نسبة الإنجاز من 100 = (الحفظ ÷ مستهدفه) × وزن الحفظ + (المراجعة ÷ مستهدفها) × وزن المراجعة، وكل نسبة حدّها 100% */
+/* إنجاز المعلم: مستهدف الطالب = صفحات اليوم × أيام التنفيذ؛ مستهدف المعلم = طلابه × مستهدف الطالب؛
+   المنجز = (صفحات الحفظ + المراجعة) ÷ عدد المعلمين؛ ومعدل التسميع = المنجز ÷ ساعات المعلم في الشهر */
+function quranTeacherOf(x){
+  const d = Object.assign({ppd:10, hpd:x.programName==='الرحيق'?2:1.5}, (state.quranScoring||{})[x.programName]||{});
+  const ppd = Number(x.pagesPerDay)||Number(d.ppd)||0, hpd = Number(x.hoursPerDay)||Number(d.hpd)||0;
+  const tch = Number(x.teachersCount)||0, stu = Number(x.studentsCount)||0, days = Number(x.execDays)||0;
+  if(!tch || !stu || !days || !ppd) return null;
+  const r1 = v=>Math.round(v*10)/10;
+  const perStu = ppd*days, spt = stu/tch, target = spt*perStu, done = ((Number(x.memPages)||0)+(Number(x.revPages)||0))/tch;
+  const hrs = days*hpd;
+  return {ppd, days, perStu, spt, target, done, pct:r1(target ? done/target*100 : 0),
+    pph: hrs ? r1(done/hrs) : null, needPph: hrs ? r1(target/hrs) : null};
+}
 function quranPctOf(x){
   const d = Object.assign({mem:1, rev:1, wMem:60}, (state.quranScoring||{})[x.programName]||{});
   const tM = x.memPerStudent!=null && x.memPerStudent!=='' ? Number(x.memPerStudent) : d.mem;

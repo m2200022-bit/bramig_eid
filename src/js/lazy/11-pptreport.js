@@ -63,6 +63,8 @@ function pptBuild(m){
       [String(sum('memPages')),'صفحات الحفظ'], [String(sum('memParts')),'الأجزاء المحفوظة'],
       [String(sum('revPages')),'صفحات المراجعة'], [String(sum('revParts')),'الأجزاء المراجعة'],
       [pct+'%','نسبة الإنجاز']);
+    { const Ts = Q.map(x=>typeof quranTeacherOf==='function' ? quranTeacherOf(x) : null).filter(Boolean);
+      if(Ts.length) rows.push([(Math.round(Ts.reduce((a,b)=>a+b.pct,0)/Ts.length*10)/10)+'%','إنجاز المعلم']); }
     out.push({kind:'data', section:'الأنشطة النوعية', title:pn, rows});
   });
   return out; };
