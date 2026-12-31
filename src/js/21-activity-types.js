@@ -490,7 +490,7 @@ const ACT_GOALS = [
   [['لغتي هويتي (جيل يقرأ)','لغتي هويتي','جيل يقرأ'], 'أنشطة المدارك الأدبية', 'غرس وتعزيز حب اللغة العربية والقراءة'],
   [['جيل المبادرة / التطوع','جيل المبادرة','التطوع'], 'أنشطة العمل التطوعي', 'تعزيز المسؤوليات المجتمعية والمدنية'],
   [['التعلم باللعب','الفعاليات الحركية'], 'أنشطة القيم التربوية', 'اعتزاز الفرد بنفسه واكتشاف المواهب والطاقات'],
-  [['فرسان التحدي / مسابقات ذهنية','فرسان التحدي','مسابقات ذهنية'], 'أنشطة القيم التربوية', 'خلق جو من التنافس واكتشاف المواهب'],
+  [['فرسان التحدي','فرسان التحدي / مسابقات ذهنية','مسابقات ذهنية','فرسان التحدي مسابقات ذهنية'], 'أنشطة القيم التربوية', 'خلق جو من التنافس واكتشاف المواهب'],
   [['رمضان غيرني','رمضاني غير','رمضان غيرني'], 'الأنشطة الدينية', 'تعزيز الروح الإيمانية والاستفادة من مواسم الطاعات'],
   [['مدرسة بلا تنمر'], 'الأنشطة الاجتماعية', 'تعزيز العلاقات الاجتماعية واحترام الآخرين'],
   [['بقيمي أسمو'], 'أنشطة القيم التربوية', 'تعزيز القيم الأخلاقية وتمكينها في حياتهم'],
@@ -507,9 +507,11 @@ function ptGoal(pt){
 }
 /* مرة واحدة (للمدير): إضافة المجالات وربط أسماء الأنشطة/البرامج بها مع الهدف — إضافة وربط فقط، بلا حذف */
 async function actGoalsMigrate(){
-  if(currentRole!=='admin' || (state.goalsV||0) >= 1) return;
+  if(currentRole!=='admin' || (state.goalsV||0) >= 2) return;
   if(typeof __readFailed!=='undefined' && __readFailed) return;
   state.fields = state.fields || []; state.programTypes = state.programTypes || [];
+  /* تثبيت روابط كل مجال كقائمة صريحة (لا بالاسم) حتى لا يعود الربط القديم بعد تغيير الأسماء */
+  state.fields.forEach(x=>{ if(!Array.isArray(x.paths)) x.paths = (typeof fPaths==='function' ? fPaths(x) : []).slice(); });
   const log = [];
   const fieldBy = name=>{ let f = state.fields.find(x=>goalNorm(x.name)===goalNorm(name));
     if(!f){ f = {id:uid(), name, paths:[]}; state.fields.push(f); log.push(`مجال جديد «${name}»`); }
@@ -527,7 +529,7 @@ async function actGoalsMigrate(){
       if(!f.paths.includes(p.id)) f.paths.push(p.id);
       log.push(`«${p.name}» ← ${fname}`); });
   });
-  state.goalsV = 1;
+  state.goalsV = 2; state.fieldMetaV = Math.max(1, state.fieldMetaV||0);   /* لا يُعاد ربط المجالات القديمة بالأسماء بعد الآن */
   try{ await saveState(); }catch(e){ console.warn('goals', e); }
   try{ logAudit('migrate', {id:'', serial:'', title:'أسماء الأنشطة / البرامج'}, 'ربط بالمجالات والأهداف: ' + log.join('، '), true); }catch(e){}
   try{ if(currentPage==='newOrder' || currentPage==='settings') render(); }catch(e){}
@@ -536,4 +538,46 @@ async function actGoalsMigrate(){
   if(typeof autoOnLogin!=='function') return;
   const _a = autoOnLogin;
   autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actGoalsMigrate(); }, 3500); return r; };
+})();
+
+/* مرة واحدة (بطلب المستخدم): حذف الأسماء المكررة في «اسم النشاط / البرنامج» — تُنقل طلباتها إلى الاسم الواحد ثم يُحذف المكرر.
+   مثال: «فرسان التحدي / مسابقات ذهنية» و«مسابقات ذهنية» و«فرسان التحدي» ← «فرسان التحدي» */
+async function actPathDedupe(){
+  if(currentRole!=='admin' || !state.goalsV || (state.ptDedupV||0) >= 1) return;
+  if(typeof __readFailed!=='undefined' && __readFailed) return;
+  (state.fields||[]).forEach(x=>{ if(!Array.isArray(x.paths)) x.paths = (typeof fPaths==='function' ? fPaths(x) : []).slice(); });
+  const P = state.programTypes || [], log = [];
+  const groups = [];
+  ACT_GOALS.forEach(([names])=>{ const g = P.filter(p=>names.some(x=>goalNorm(x)===goalNorm(p.name))); if(g.length) groups.push([names[0], g]); });
+  /* أسماء متطابقة تمامًا خارج الجدول */
+  const seen = new Map(); P.forEach(p=>{ if(groups.some(([,g])=>g.includes(p))) return; const k = goalNorm(p.name); (seen.get(k) || seen.set(k, []).get(k)).push(p); });
+  seen.forEach(g=>{ if(g.length>1) groups.push([g[0].name, g]); });
+  const used = id=>(state.orders||[]).filter(o=>o.programTypeId===id).length;
+  groups.forEach(([canon, g])=>{
+    if(g.length<2){ if(g[0].name!==canon){ log.push(`«${g[0].name}» ← «${canon}»`); g[0].name = canon; } return; }
+    const keep = g.slice().sort((a,b)=>(goalNorm(b.name)===goalNorm(canon)) - (goalNorm(a.name)===goalNorm(canon)) || used(b.id)-used(a.id))[0];
+    const goal = g.map(p=>p.goal).find(Boolean);
+    g.filter(p=>p!==keep).forEach(d=>{
+      let n = 0; (state.orders||[]).forEach(o=>{ if(o.programTypeId===d.id){ o.programTypeId = keep.id; n++; } });
+      (state.fields||[]).forEach(f=>{ if(Array.isArray(f.paths) && f.paths.includes(d.id)){ f.paths = f.paths.filter(x=>x!==d.id); if(!f.paths.includes(keep.id)) f.paths.push(keep.id); } });
+      (state.catalog||[]).forEach(c=>{ if(c.programTypeId===d.id) c.programTypeId = keep.id; });
+      log.push(`حُذف «${d.name}» (${n} طلبًا نُقلت إلى «${canon}»)`); });
+    state.programTypes = state.programTypes.filter(p=>p===keep || !g.includes(p));
+    keep.name = canon; if(goal && !keep.goal) keep.goal = goal;
+  });
+  /* كل اسم معتمد مرتبط بمجال الوزارة فقط */
+  ACT_GOALS.forEach(([names, fname, goal])=>{
+    const pt = (state.programTypes||[]).find(p=>names.some(x=>goalNorm(x)===goalNorm(p.name))); if(!pt) return;
+    const mf = (state.fields||[]).find(f=>goalNorm(f.name)===goalNorm(fname)); if(!mf) return;
+    if(!pt.goal) pt.goal = goal;
+    (state.fields||[]).forEach(f=>{ if(f!==mf && Array.isArray(f.paths) && f.paths.includes(pt.id)) f.paths = f.paths.filter(x=>x!==pt.id); });
+    if(!mf.paths.includes(pt.id)) mf.paths.push(pt.id); });
+  state.ptDedupV = 1;
+  try{ await saveState(); }catch(e){ console.warn('dedupe', e); }
+  if(log.length) try{ logAudit('migrate', {id:'', serial:'', title:'أسماء الأنشطة / البرامج'}, 'توحيد المكرر: ' + log.join('، '), true); }catch(e){}
+}
+(function(){
+  if(typeof autoOnLogin!=='function') return;
+  const _a = autoOnLogin;
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(async ()=>{ await actGoalsMigrate(); await actPathDedupe(); try{ if(currentPage==='newOrder') render(); }catch(e){} }, 4200); return r; };
 })();

@@ -38,7 +38,14 @@ function pptBuild(m){
     const days = L.reduce((s,o)=>s+clip(o),0);
     const hrs = Math.round(L.reduce((s,o)=>s+computeHours(o.timeFrom,o.timeTo,o.date,o.date)*clip(o),0)*10)/10;
     const progs = fmtNames(L);
-    slides.push({kind:'data', section:G.section, title:G.title, rows:[
+    /* الطلابية: مجال الوزارة المرتبط باسم النشاط/البرنامج يُثبَّت تحت العنوان */
+    let fieldN = '';
+    if(G.tId==='student' && typeof fieldsForPath==='function'){
+      const ids = [...new Set(L.map(o=>o.programTypeId).filter(Boolean))];
+      const fs = [...new Set(ids.flatMap(id=>fieldsForPath(id).map(f=>f.name)))].filter(n=>typeof ACT_GOALS!=='undefined' && ACT_GOALS.some(g=>goalNorm(g[1])===goalNorm(n)));
+      fieldN = fs.join('، ');
+    }
+    slides.push({kind:'data', section:G.section, title:G.title, field:fieldN, rows:[
       [ppt2(days),'أيام'], [ppt2(hrs),'ساعات'],
       [ppt2(progs.length), progs.length ? `برامج ((${progs.join('، ')}))` : 'برامج'],
       [ppt2(trCount(L)), /مصل/.test(actNorm(G.title)) ? 'مشرف ومتطوع' : G.tId==='special' ? 'مشرفين ومدرسين' : 'مدربين'],
@@ -100,6 +107,7 @@ function pptSlideHtml(s, i, m, edit){
       <div class="t"${ce} data-k="title">${escapeHtml(s.title||'')}</div><div class="s"${ce} data-k="sub">${escapeHtml(s.sub||'')}</div></div>`;
   else body = `<div class="ps-sec"${ce} data-k="section">${escapeHtml(s.section||'')}</div>
       <div class="ps-ttl"${ce} data-k="title">${escapeHtml(s.title||'')}</div>
+      ${s.field?`<div class="ps-fld"${ce} data-k="field">${escapeHtml(s.field)}</div>`:''}
       <table class="ps-tbl">${(s.rows||[]).map((r,ri)=>`<tr><td class="v"${ce} data-r="${ri}" data-c="0">${escapeHtml(r[0])}</td><td class="l"${ce} data-r="${ri}" data-c="1">${escapeHtml(r[1])}</td>${edit?`<td class="x"><button type="button" data-delrow="${ri}" title="حذف الصف">×</button></td>`:''}</tr>`).join('')}</table>
       ${edit?`<button type="button" class="ps-add" data-addrow="1">${icon('plus',13)} إضافة صف</button>`:''}
       ${s.inits ? `<div class="ps-init"${ce} data-k="inits">${escapeHtml(s.inits||'')}</div>` : ''}`;
@@ -129,6 +137,8 @@ const PPT_CSS = `
 .ps.has-init .ps-sec{margin-top:4cqw;} .ps.has-init .ps-ttl{margin-bottom:3cqw;} .ps.has-init .ps-tbl{border-spacing:0 .8cqw;} .ps.has-init .ps-tbl td{padding:1.2cqw 2cqw;}
 .ps.has-init.many .ps-sec{margin-top:2cqw;font-size:6.4cqw;} .ps.has-init.many .ps-ttl{margin-bottom:1.6cqw;font-size:5.4cqw;}
 .ps.xmany .ps-init{margin-top:.6cqw;font-size:2.4cqw;}
+.ps-fld{margin:-4cqw 6cqw 4cqw;text-align:center;font-size:3.2cqw;font-weight:800;color:#1E6B45;}
+.ps.has-init .ps-fld{margin:-2cqw 6cqw 2.4cqw;} .ps.many .ps-fld{margin:-2cqw 6cqw 2cqw;font-size:2.8cqw;}
 .ps-add{all:unset;cursor:pointer;margin:1cqw auto 0;font-size:2.8cqw;color:${PPT_M};border:1px dashed ${PPT_G};border-radius:99px;padding:.6cqw 3cqw;display:inline-flex;align-items:center;gap:1cqw;align-self:center;}
 .ps-cover{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;text-align:center;}
 .ps-cover .t{font-size:12cqw;font-weight:900;color:${PPT_M};} .ps-cover .m{font-size:9cqw;font-weight:900;color:${PPT_G};line-height:1.2;}
@@ -238,6 +248,7 @@ async function pptDownload(slides, m){
       sl.addText(s.sub||'', {x:0.5,y:7.0,w:6.5,h:0.7, fontSize:26, bold:true, color:'2E5E4E', align:'center', rtlMode:true, fontFace:F});
     } else {
       sl.addText(RL(s.section||''), {x:0.4,y:1.5,w:6.7,h:1.1, fontSize:30, bold:true, color:G, align:'center', valign:'middle', rtlMode:true, fontFace:F, fit:'shrink'});
+      if(s.field) sl.addText(RL(s.field), {x:0.4,y:3.36,w:6.7,h:0.3, fontSize:13, bold:true, color:'1E6B45', align:'center', rtlMode:true, fontFace:F, fit:'shrink'});
       sl.addText(RL(s.title||''), {x:0.4,y:2.65,w:6.7,h:0.75, fontSize:24, bold:true, color:M, align:'center', rtlMode:true, fontFace:F, fit:'shrink'});
       const rows = (s.rows||[]).map(r=>[
         {text:r[0]||'', options:{fill:{color:G2}, color:'FFFFFF', bold:true, align:'center', valign:'middle'}},

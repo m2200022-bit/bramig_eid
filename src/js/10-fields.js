@@ -142,7 +142,8 @@ function fieldFormEnhance(){
   const opt = o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`;
   const sync = ()=>{
     const f = fieldOf(fEl.value), cur = pEl.value;
-    if(!f){
+    /* بعد ربط أسماء الأنشطة بمجالات الوزارة: القائمة كاملة دائمًا (مجمّعة حسب المجال) حتى يمكن تغيير الاختيار بحرية */
+    if(!f || state.goalsV){
       /* بلا مجال: كل المسارات مجمّعة تحت مجالاتها */
       const groups = (state.fields||[]).map(fx=>({n:fx.name, L:fPaths(fx).map(id=>allP.find(o=>o.v===id)).filter(Boolean)})).filter(g=>g.L.length);
       const rest = allP.filter(o=>!linkedAny.has(o.v));

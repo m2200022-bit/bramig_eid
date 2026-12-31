@@ -1814,7 +1814,7 @@ function renderOrderForm(sub){
       adminRequests: checkedReqs, resourceIds, benef: benefTxt.benef, gender: benefTxt.gender,
       ...((typeof actFormRead==='function' && actFormRead()) || {}),
       ...(document.getElementById('f_extraTr') ? {extraTrainers: Math.max(0, parseInt(document.getElementById('f_extraTr').value,10)||0)} : {}),
-      ...(typeof ptGoal==='function' ? (g=>g ? {goal:g} : {})(ptGoal((state.programTypes||[]).find(p=>p.id===ptypeId))) : {}),
+      ...(typeof ptGoal==='function' && ((document.getElementById('f_actType')||{}).value||'student')==='student' ? (g=>g ? {goal:g} : {})(ptGoal((state.programTypes||[]).find(p=>p.id===ptypeId))) : {}),
     };
     if(editing){
       if(window.__catProgId!=null) orderData.programId = window.__catProgId||editing.programId||'';
@@ -2061,6 +2061,7 @@ function wizardizeOrderForm(sub, editing){
     <div class="wz-bar">
       <button type="button" class="pk-btn" id="wzCancel">${icon('x',15)} ${editing?'إلغاء التعديل':'إلغاء الطلب'}</button>
       <span class="wz-bar-st" id="wzBarSt"></span>
+      ${editing?'':`<button type="button" class="wz-drdel" id="wzDraftDel" title="حذف المسودة والبدء من جديد" aria-label="حذف المسودة">${icon('trash',15)}</button>`}
       <span class="wz-auto" id="wzAuto" hidden>${icon('refresh',14)}<span></span><button type="button">إلغاء</button></span>
       <span class="sp">
         ${editing?`<button type="button" class="pk-btn pri wz-savenow" id="wzSaveNow" title="حفظ التعديلات مباشرة دون المرور على بقية الخطوات">${icon('checkCircle',15)} حفظ التعديلات</button>`:`<button type="button" class="pk-btn" id="wzDraft">${icon('save2',15)} حفظ كمسودة</button>`}
@@ -2091,6 +2092,7 @@ function wizardizeOrderForm(sub, editing){
       /* الطلابية: النشاط هو المجال نفسه — مربع واحد «النشاط / المجال» */
       const tS = $('f_actType'), pl = $('f_actCell').querySelector('label[for="f_actProg"]');
       const syncF = ()=>{ const st = tS && tS.value==='student', sep = !!state.goalsV;   /* بعد ربط المجالات بأسماء الأنشطة: المجال ظاهر ومستقل */
+        [pTd, fTd].forEach(td=>td && td.classList.toggle('act-stu', !!st));            /* الطلابية: البرنامج والمجال بالأخضر */
         if(fTd) fTd.hidden = st && !sep;
         if(pl) pl.innerHTML = `${icon('list',13)} ${st && !sep ? 'النشاط / المجال' : 'النشاط'}`; };
       if(tS) tS.addEventListener('change', ()=>setTimeout(syncF, 0)); syncF();
@@ -2098,15 +2100,16 @@ function wizardizeOrderForm(sub, editing){
       const g0 = grp(0, 'تصنيف المبادرة', 'layers', 'cols-2');
       put(g0, tdOf('f_field'), tdOf('f_ptype'));
       act(g0, btnBy('[onclick="quickAddField()"]'), btnBy('[onclick="quickAddPType()"]')); }
-    const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-2'); put(g1, tdOf('f_title'));
-    /* الهدف من النشاط: يظهر بجوار العنوان حسب «اسم النشاط / البرنامج» المختار */
-    { const gd = document.createElement('div'); gd.className = 'goal-cell';
-      gd.innerHTML = `<label>${icon('flag',13)} الهدف من النشاط</label><div class="goal-tx" id="f_goalTx"></div>`;
-      g1.querySelector('.wz-grid').appendChild(gd);
-      const upd = ()=>{ const pt = (state.programTypes||[]).find(p=>p.id===($('f_ptype')||{}).value);
-        const g = (typeof ptGoal==='function' && ptGoal(pt)) || (editing && editing.goal) || '';
-        $('f_goalTx').textContent = g || '— يظهر عند اختيار اسم النشاط / البرنامج —'; $('f_goalTx').classList.toggle('empty', !g); };
-      if($('f_ptype')) $('f_ptype').addEventListener('change', ()=>setTimeout(upd,0)); upd(); }
+    const g1 = grp(0, 'عنوان المبادرة', 'fileText', 'cols-1'); put(g1, tdOf('f_title'));
+    /* الهدف من النشاط: نص فقط بجوار «عنوان المبادرة» في نفس سطره (للأنشطة الطلابية والشبابية) */
+    { const lb = tdOf('f_title') && tdOf('f_title').querySelector('label');
+      if(lb){ const gs = document.createElement('span'); gs.className = 'goal-inl'; gs.id = 'f_goalTx'; lb.appendChild(gs); }
+      const upd = ()=>{ const el = $('f_goalTx'); if(!el) return;
+        const st = ($('f_actType')||{}).value;
+        const pt = (state.programTypes||[]).find(p=>p.id===($('f_ptype')||{}).value);
+        const g = (!st || st==='student') ? ((typeof ptGoal==='function' && ptGoal(pt)) || (editing && editing.goal) || '') : '';
+        el.textContent = g; el.hidden = !g; };
+      ['f_ptype','f_actType'].forEach(id=>{ if($(id)) $(id).addEventListener('change', ()=>setTimeout(upd,0)); }); upd(); }
     const info = document.createElement('div'); info.className = 'wz-note';
     info.innerHTML = `${icon('info',15)} <span>أمر التكليف: <b>${editing ? escapeHtml(String(editing.serial)) : 'يُنشأ تلقائيًا عند الحفظ'}</b></span>`;
     body(0).appendChild(info); }
@@ -2438,6 +2441,12 @@ function wizardizeOrderForm(sub, editing){
   if(editing) setSaveSt('التعديلات تُحفظ عند الضغط على «حفظ التعديلات»');
   else setSaveSt('الحفظ التلقائي مفعّل — يبدأ مع أول إدخال');
   const dr = $('wzDraft'); if(dr) dr.onclick = ()=>saveDraft(true);
+  /* حذف المسودة: يمسح الحفظ التلقائي والمسودة المحفوظة ويبدأ طلبًا جديدًا فارغًا */
+  const dd = $('wzDraftDel'); if(dd) dd.onclick = async ()=>{
+    if(!confirm('حذف المسودة وكل البيانات المُدخلة في هذا الطلب والبدء من جديد؟')) return;
+    clearTimeout(tmr); clearOrderDraft();
+    if(window.__draftId){ await removeSavedDraft(window.__draftId, true); window.__draftId = null; }
+    window.__wzLeft = true; editingOrderId = null; window.__wzFresh = true; toast('حُذفت المسودة'); render(); };
   let tmr = null;
   const onEdit = ()=>{ clearTimeout(tmr); tmr = setTimeout(()=>{ refresh(); saveDraft(false); }, 900);
     REQ.forEach((rs,i)=>rs.forEach(r=>{ const el = r[0][0]!=='@' && $(r[0]); if(el && el.classList.contains('wz-err') && ok(r)) el.classList.remove('wz-err'); })); };

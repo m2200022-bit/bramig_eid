@@ -4942,3 +4942,12 @@ table.act-tbl tr.act-r2 td{ font-size:12.5px; } table.act-tbl tr.act-r3 td{ font
 /* الكتالوج سطر كامل، ثم العنوان والهدف متجاوران */
 .wz-grid > .cat-pick{grid-column:1/-1;}
 .wz-grid .goal-cell{align-self:end;}
+/* الهدف من النشاط: نص بجوار عنوان المبادرة */
+.goal-inl{margin-inline-start:10px;padding:1px 10px;border-radius:999px;background:#EAF5EE;color:#1E6B45;font-weight:700;font-size:12px;}
+.goal-inl[hidden]{display:none;}
+/* حذف المسودة */
+.wz-drdel{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid #E7CFCF;background:#fff;color:#B3261E;cursor:pointer;margin-inline-start:6px;}
+.wz-drdel:hover{background:#FDECEC;}
+/* الأنشطة الطلابية والشبابية: اسم النشاط/البرنامج والمجال بالأخضر */
+.act-row > .act-col.act-stu select{border-color:#3C9A6A!important;background:#F1FAF4!important;color:#1E6B45!important;font-weight:700;}
+.act-row > .act-col.act-stu label{color:#1E6B45!important;}
