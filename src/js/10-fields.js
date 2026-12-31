@@ -139,7 +139,9 @@ function fieldFormEnhance(){
     fEl.insertAdjacentHTML('afterbegin', '<option value="">— اختر المجال أو اسم النشاط —</option>');
     fEl.value = '';
   }
-  const opt = o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`;
+  /* أسماء الأنشطة المعتمدة للأنشطة الطلابية والشبابية بالأخضر */
+  const isMin = t=>typeof ACT_GOALS!=='undefined' && ACT_GOALS.some(([ns])=>ns.some(x=>goalNorm(x)===goalNorm(t)));
+  const opt = o=>`<option value="${o.v}"${isMin(o.t)?' style="color:#1E6B45;font-weight:700"':''}>${escapeHtml(o.t)}</option>`;
   const sync = ()=>{
     const f = fieldOf(fEl.value), cur = pEl.value;
     /* بعد ربط أسماء الأنشطة بمجالات الوزارة: القائمة كاملة دائمًا (مجمّعة حسب المجال) حتى يمكن تغيير الاختيار بحرية */

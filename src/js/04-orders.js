@@ -2109,7 +2109,17 @@ function wizardizeOrderForm(sub, editing){
         const pt = (state.programTypes||[]).find(p=>p.id===($('f_ptype')||{}).value);
         const g = (!st || st==='student') ? ((typeof ptGoal==='function' && ptGoal(pt)) || (editing && editing.goal) || '') : '';
         el.textContent = g; el.hidden = !g; };
-      ['f_ptype','f_actType'].forEach(id=>{ if($(id)) $(id).addEventListener('change', ()=>setTimeout(upd,0)); }); upd(); }
+      ['f_ptype','f_actType'].forEach(id=>{ if($(id)) $(id).addEventListener('change', ()=>setTimeout(upd,0)); }); upd();
+      /* أسماء الأنشطة المعتمدة (الوزارة) مربوطة بالأنشطة الطلابية والشبابية وبمجالها: اختيار الاسم يضبط النوع والمجال والهدف */
+      if($('f_ptype')) $('f_ptype').addEventListener('change', ()=>setTimeout(()=>{
+        const pt = (state.programTypes||[]).find(p=>p.id===$('f_ptype').value); if(!pt || typeof ACT_GOALS==='undefined') return;
+        const row = ACT_GOALS.find(([ns])=>ns.some(x=>goalNorm(x)===goalNorm(pt.name))); if(!row) return;
+        const tS = $('f_actType');
+        if(tS && tS.value!=='student'){ tS.value = 'student'; tS.dispatchEvent(new Event('change', {bubbles:true})); }
+        const mf = (state.fields||[]).find(f=>goalNorm(f.name)===goalNorm(row[1])), fE = $('f_field');
+        if(mf && fE && fE.value!==mf.id){ fE.value = mf.id; fE.dispatchEvent(new Event('change', {bubbles:true})); }
+        if($('f_ptype').value!==pt.id) $('f_ptype').value = pt.id;
+        upd(); }, 30)); }
     const info = document.createElement('div'); info.className = 'wz-note';
     info.innerHTML = `${icon('info',15)} <span>أمر التكليف: <b>${editing ? escapeHtml(String(editing.serial)) : 'يُنشأ تلقائيًا عند الحفظ'}</b></span>`;
     body(0).appendChild(info); }
@@ -3102,9 +3112,22 @@ function doPrintDoc(htmlStr, landscape, pageSize, fileName){
     const m = htmlStr.match(/class="title-ar">([^<]*)</);
     if(m) derivedTitle = m[1];
   }
+  /* اسم الملف = عنوان التقرير + الفترة الموجودة في أسفله (مثل: تقرير الطلبات الإدارية 03-01-2027 - 09-01-2027) */
+  if(!derivedTitle){ const t0 = htmlStr.match(/<title>([^<]*)<\/title>/); if(t0) derivedTitle = t0[1]; }
+  if(derivedTitle){
+    const seg = (htmlStr.match(/class="p">[\s\S]{0,400}/) || htmlStr.match(/class="idh-p">[\s\S]{0,400}/) || [''])[0];
+    const ds = seg.match(/\d{1,2}\/\d{1,2}\/\d{4}/g);
+    if(ds && ds.length>=2){ const f = d=>d.replace(/\//g,'-'); const per = ds[0]===ds[1] ? f(ds[0]) : `${f(ds[0])} - ${f(ds[1])}`;
+      if(derivedTitle.indexOf(f(ds[0]))<0) derivedTitle = `${derivedTitle} ${per}`; }
+    derivedTitle = derivedTitle.replace(/_/g,' ').replace(/[\\\/:*?"<>|]/g,'-').trim();
+  }
   const titleTag = derivedTitle ? `<title>${escapeHtml(derivedTitle)}</title>` : '';
+  /* صفحة واحدة قدر الاستطاعة: إذا زاد المحتوى قليلًا عن صفحة (حتى 45%) يُصغَّر ليتسع لصفحة واحدة عند الطباعة */
+  const pageHmm = (landscape ? 210 : 297) - (frp ? 18 : idp ? 20 : 8);
+  const fitJs = `<script>(function(){var H=${pageHmm}*3.7795;function fit(){var d=document.querySelector('.doc');if(!d)return;d.style.zoom='';var h=d.getBoundingClientRect().height,T=H*0.95;if(h>T&&h<=H*1.45){d.style.zoom=Math.max(0.68,T/h).toFixed(3);}}
+    window.addEventListener('beforeprint',function(){setTimeout(fit,0);fit();});window.addEventListener('afterprint',function(){var d=document.querySelector('.doc');if(d)d.style.zoom='';});})();<\/script>`;
   const printCss = titleTag+'<style>'+pCSS+'@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print{display:none !important;}}</style>';
-  let full = htmlStr.replace('</head>', printCss+'</head>');
+  let full = htmlStr.replace(/<title>[^<]*<\/title>/, '').replace('</head>', printCss+'</head>').replace(/<\/body>(?![\s\S]*<\/body>)/, fitJs+'</body>');
   // التقارير تستخدم class="doc rep-doc"، لذا نطابق أي صيغة حتى يظهر الشريط في كل المستندات
   full = full.replace(/<body>\s*<div class="doc/, '<body>'+toolbar+'<div class="doc');
   const blob = new Blob([full], {type:'text/html;charset=utf-8'});
