@@ -154,8 +154,8 @@ function renderOrderPage(c){
         </div>
         <div class="field ord-per"><label for="ord_per">${icon('calendar',13)} الفترة</label>
           <select id="ord_per" title="الفترة">
-            <option value="">كل التواريخ</option><option value="today">اليوم</option><option value="week">هذا الأسبوع</option>
-            <option value="month">هذا الشهر</option><option value="lastMonth">الشهر الماضي</option><option value="acad">العام الدراسي الحالي</option>
+            <option value="">كل التواريخ</option><option value="today">اليوم</option><option value="week">الأسبوع</option>
+            <option value="month">الشهر</option><option value="lastMonth">الشهر الماضي</option><option value="year">السنة</option><option value="acad">العام الدراسي الحالي</option>
             <option value="custom">فترة مخصصة…</option>
           </select></div>
         <div class="ord-range" role="group" aria-label="من تاريخ إلى تاريخ"><span>من</span><input type="date" id="ord_from" data-nohint="1" title="من تاريخ" value="${window.__ordFrom||''}"><span>إلى</span><input type="date" id="ord_to" data-nohint="1" title="إلى تاريخ" value="${window.__ordTo||''}"></div>
@@ -209,7 +209,7 @@ function renderOrderPage(c){
       const lbl = (card.querySelector('.l')||{}).textContent || 'الطلبات';
       const pop = document.createElement('div'); pop.id = 'ordPerPop'; pop.className = 'ord-pop'; pop.setAttribute('role','dialog');
       pop.innerHTML = `<div class="ord-pop-h">${icon('calendar',14)} <b>${escapeHtml(lbl)}</b> — اختر الفترة<button type="button" class="ord-pop-x" aria-label="إغلاق">×</button></div>
-        <div class="ord-pop-q">${[['month','هذا الشهر'],['lastMonth','الشهر الماضي'],['week','هذا الأسبوع'],['acad','العام الدراسي'],['','كل التواريخ']].map(([k,l])=>`<button type="button" data-pq="${k}">${l}</button>`).join('')}</div>
+        <div class="ord-pop-q">${[['today','اليوم'],['week','الأسبوع'],['month','الشهر'],['lastMonth','الشهر الماضي'],['year','السنة'],['acad','العام الدراسي'],['','كل التواريخ']].map(([k,l])=>`<button type="button" data-pq="${k}">${l}</button>`).join('')}</div>
         <div class="ord-pop-r"><label>من <input type="date" id="op_from" data-nohint="1" value="${window.__ordFrom||''}"></label><label>إلى <input type="date" id="op_to" data-nohint="1" value="${window.__ordTo||''}"></label></div>
         <div class="ord-pop-f"><button type="button" class="pk-btn pri" id="op_go">${icon('search',14)} عرض الفعاليات</button><span class="ord-pop-n" id="op_n"></span></div>`;
       document.body.appendChild(pop);
@@ -225,13 +225,16 @@ function renderOrderPage(c){
           return k==='off' ? (st==='hold'||st==='draft') : st===k; }).length;
         nEl.textContent = `${n} ${eventWord(n)}`; };
       const apply = ()=>{ let F = fi.value, T = ti.value; if(F && T && T < F){ const x = F; F = T; T = x; }
-        window.__ordFrom = F; window.__ordTo = T; window.__ordPerK = (F||T) ? 'custom' : '';
+        window.__ordFrom = F; window.__ordTo = T; window.__ordPerK = (F||T) ? (popK || 'custom') : '';
         const tf = document.getElementById('ord_from'), tt = document.getElementById('ord_to'), tp = document.getElementById('ord_per');
         if(tf){ tf.value = F; tf.dispatchEvent(new Event('input')); } if(tt){ tt.value = T; tt.dispatchEvent(new Event('input')); } if(tp) tp.value = window.__ordPerK;
         ordClosePop(); drawFiltered();
         const cd = document.getElementById('ordListCard'); if(cd) cd.scrollIntoView({block:'start', behavior:'smooth'}); };
-      pop.querySelectorAll('[data-pq]').forEach(q=>q.onclick = ()=>{ const rr = q.dataset.pq ? ordPerRange(q.dataset.pq) : null; fi.value = rr ? rr[0] : ''; ti.value = rr ? rr[1] : ''; preview(); });
-      [fi, ti].forEach(el=>el.addEventListener('change', preview));
+      let popG = PER_GRAN[window.__ordPerK] || '', popK = popG ? window.__ordPerK : '';
+      pop.querySelectorAll('[data-pq]').forEach(q=>q.onclick = ()=>{ const rr = q.dataset.pq ? ordPerRange(q.dataset.pq) : null; fi.value = rr ? rr[0] : ''; ti.value = rr ? rr[1] : ''; popG = PER_GRAN[q.dataset.pq] || ''; popK = q.dataset.pq;
+        pop.querySelectorAll('[data-pq]').forEach(x=>x.classList.toggle('on', x===q)); preview(); });
+      fi.addEventListener('change', ()=>{ if(popG && fi.value) ti.value = perAutoTo(popG, fi.value); preview(); });
+      ti.addEventListener('change', ()=>{ popG = ''; popK = ''; preview(); });
       pop.querySelector('#op_go').onclick = apply;
       pop.querySelector('.ord-pop-x').onclick = ordClosePop;
       pop.addEventListener('keydown', e=>{ if(e.key==='Escape') ordClosePop(); if(e.key==='Enter') apply(); });
@@ -311,6 +314,7 @@ function renderOrderPage(c){
       if(k==='week'){ const s0 = new Date(d); s0.setDate(d.getDate() - d.getDay()); const e0 = new Date(s0); e0.setDate(s0.getDate()+6); return [loc(s0), loc(e0)]; }
       if(k==='month') return [loc(new Date(y,m,1)), loc(new Date(y,m+1,0))];
       if(k==='lastMonth') return [loc(new Date(y,m-1,1)), loc(new Date(y,m,0))];
+      if(k==='year') return [`${y}-01-01`, `${y}-12-31`];
       if(k==='acad'){ const a = m>=7 ? y : y-1; return [`${a}-08-01`, `${a+1}-07-31`]; }
       return null;
     };
@@ -322,6 +326,10 @@ function renderOrderPage(c){
         [fi, ti].forEach(el=>el.dispatchEvent(new Event('input')));      /* تحديث عرض التاريخ */
         window.__ordFrom = fi.value; window.__ordTo = ti.value; drawFiltered(); });
       [fi, ti].forEach(el=>el.addEventListener('change', ()=>{
+        /* مع فترة يوم/أسبوع/شهر/سنة: اختيار «من» يحسب «إلى» تلقائيًا ويبقى نوع الفترة */
+        const g = PER_GRAN[window.__ordPerK];
+        if(el===fi && g && fi.value){ ti.value = perAutoTo(g, fi.value); ti.dispatchEvent(new Event('input'));
+          window.__ordFrom = fi.value; window.__ordTo = ti.value; drawFiltered(); return; }
         if(fi.value && ti.value && ti.value < fi.value){ const x = fi.value; fi.value = ti.value; ti.value = x; [fi, ti].forEach(el=>el.dispatchEvent(new Event('input'))); }
         window.__ordFrom = fi.value; window.__ordTo = ti.value; window.__ordPerK = (fi.value||ti.value) ? 'custom' : ''; ps.value = window.__ordPerK; drawFiltered(); })); }
     const inPer = o=>{ const F = window.__ordFrom, T = window.__ordTo; if(!F && !T) return true;

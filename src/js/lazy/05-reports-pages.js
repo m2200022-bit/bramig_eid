@@ -821,6 +821,7 @@ function renderReportsPage(c){
     const t = todayStr(), y = Number(t.slice(0,4)), m = Number(t.slice(5,7));
     const mEnd = (yy,mm)=>`${yy}-${String(mm).padStart(2,'0')}-${String(new Date(yy,mm,0).getDate()).padStart(2,'0')}`;
     const mStart = (yy,mm)=>`${yy}-${String(mm).padStart(2,'0')}-01`;
+    if(k==='today') return {from:t, to:t};
     if(k==='week'){ const d = new Date(t+'T00:00:00'); const st = addDaysISO(t, -d.getDay()); return {from:st, to:addDaysISO(st, 6)}; }
     if(k==='month') return {from:mStart(y,m), to:mEnd(y,m)};
     if(k==='prev'){ const d = new Date(y, m-2, 1); return {from:mStart(d.getFullYear(), d.getMonth()+1), to:mEnd(d.getFullYear(), d.getMonth()+1)}; }
@@ -831,7 +832,7 @@ function renderReportsPage(c){
     if(k.startsWith('ssn:')){ const s = seasonsList().find(x=>x.id===k.slice(4)); return s ? {from:s.from, to:s.to} : null; }
     return null;
   }
-  const REP_PRESETS = [['week','الأسبوع الحالي'],['month','الشهر الحالي'],['prev','الشهر الماضي'],['quarter','الربع الحالي'],['year','السنة الحالية'],['acad','الموسم الدراسي الحالي'],
+  const REP_PRESETS = [['today','اليوم'],['week','الأسبوع'],['month','الشهر'],['prev','الشهر الماضي'],['quarter','الربع'],['year','السنة'],['acad','الموسم الدراسي الحالي'],
     ...(typeof seasonsList==='function' ? seasonsList().slice().sort((a,b)=>(b.from||'').localeCompare(a.from||'')).map(s=>['ssn:'+s.id, 'موسم '+s.name+(s.status==='closed'?' (مغلق)':'')]) : []),
     ['custom','مخصّصة']];
   const repUsage = ()=>{ try{ return JSON.parse(localStorage.getItem('rep_usage')||'{}')||{}; }catch(e){ return {}; } };
@@ -888,6 +889,11 @@ function renderReportsPage(c){
     function reopenCur(){ const k = window.__repCur; if(!k || ['adminReq','quran'].includes(k)) return; const sel = document.getElementById('rl_type'); if(sel){ sel.value = k; sel.onchange(); } }
     document.getElementById('rl_preset').onchange = e=>setPreset(e.target.value);
     [fEl,tEl].forEach(el=>el.addEventListener('change', ()=>{
+      /* اختيار «من» مع فترة يوم/أسبوع/شهر/سنة يحسب «إلى» تلقائيًا (شهر: 1 يناير ← 31 يناير؛ سنة: ← 31 ديسمبر) */
+      const g = PER_GRAN[preset];
+      if(el===fEl && g && fEl.value){ tEl.value = perAutoTo(g, fEl.value); try{ refreshDateView(tEl); }catch(e){}
+        try{ localStorage.setItem('rep_custom', JSON.stringify({from:fEl.value, to:tEl.value})); }catch(e){}
+        drawSummary(); reopenCur(); return; }
       if(fEl.value && tEl.value && fEl.value > tEl.value){ const x = fEl.value; fEl.value = tEl.value; tEl.value = x; }
       preset = 'custom'; try{ localStorage.setItem('rep_preset','custom'); localStorage.setItem('rep_custom', JSON.stringify({from:fEl.value, to:tEl.value})); }catch(e){}
       document.getElementById('rl_preset').value = 'custom';

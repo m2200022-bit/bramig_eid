@@ -581,3 +581,51 @@ async function actPathDedupe(){
   const _a = autoOnLogin;
   autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(async ()=>{ await actGoalsMigrate(); await actPathDedupe(); try{ if(currentPage==='newOrder') render(); }catch(e){} }, 4200); return r; };
 })();
+
+/* ══ الفترات: من الأصغر إلى الأكبر (يوم ← أسبوع ← شهر ← سنة)، و«إلى» تُحسب تلقائيًا من «من» حسب نوع الفترة ══ */
+function perIso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function perAutoTo(g, from){
+  if(!from) return '';
+  const d = new Date(from+'T00:00:00'), y = d.getFullYear(), m = d.getMonth();
+  if(g==='day') return from;
+  if(g==='week'){ const e = new Date(d); e.setDate(d.getDate()+6); return perIso(e); }
+  if(g==='month') return perIso(new Date(y, m+1, 0));
+  if(g==='quarter') return perIso(new Date(y, Math.floor(m/3)*3+3, 0));
+  if(g==='year') return `${y}-12-31`;
+  return '';
+}
+/* نوع الفترة لكل اختيار جاهز */
+const PER_GRAN = {today:'day', week:'week', month:'month', prev:'month', lastMonth:'month', quarter:'quarter', year:'year'};
+
+/* مرة واحدة (بطلب المستخدم): الطلبات الطلابية السابقة المرتبطة بـ«البرامج القيمية» ← «بقيمي أسمو»،
+   وبـ«ثقافي تنافسي» ← «فرسان التحدي»، مع مجال الاسم المعتمد (لا تُمس الطلبات التي لها اسم نشاط معتمد) */
+async function actLegacyToMinistry(){
+  if(currentRole!=='admin' || !state.goalsV || (state.legacyMinV||0) >= 1) return;
+  if(typeof __readFailed!=='undefined' && __readFailed) return;
+  const P = state.programTypes||[], F = state.fields||[];
+  const ptBy = n=>P.find(p=>goalNorm(p.name)===goalNorm(n));
+  const mfOf = pt=>{ const r = ACT_GOALS.find(([ns])=>ns.some(x=>goalNorm(x)===goalNorm(pt.name))); return r ? F.find(f=>goalNorm(f.name)===goalNorm(r[1])) : null; };
+  const isMin = id=>{ const p = P.find(x=>x.id===id); return !!(p && ACT_GOALS.some(([ns])=>ns.some(x=>goalNorm(x)===goalNorm(p.name)))); };
+  const MAP = [['البرامج القيمية', 'بقيمي أسمو'], ['ثقافي تنافسي', 'فرسان التحدي']];
+  const cnt = {};
+  (state.orders||[]).forEach(o=>{
+    if(isMin(o.programTypeId)) return;
+    const a = actOf(o); if(a.type!=='student') return;
+    const fn = (F.find(f=>f.id===o.fieldId)||{}).name || '';
+    const row = MAP.find(([src])=>goalNorm(a.prog)===goalNorm(src) || goalNorm(o.actProgram||'')===goalNorm(src) || goalNorm(fn)===goalNorm(src));
+    if(!row) return;
+    const pt = ptBy(row[1]); if(!pt) return;
+    const mf = mfOf(pt);
+    o.programTypeId = pt.id; if(mf) o.fieldId = mf.id; if(!o.goal && pt.goal) o.goal = pt.goal;
+    cnt[row[1]] = (cnt[row[1]]||0) + 1;
+  });
+  state.legacyMinV = 1;
+  try{ await saveState(); }catch(e){ console.warn('legacy', e); }
+  const msg = Object.entries(cnt).map(([k,n])=>`${n} طلبًا ← «${k}»`).join('، ');
+  if(msg){ try{ logAudit('migrate', {id:'', serial:'', title:'أسماء الأنشطة / البرامج'}, 'ربط الطلبات السابقة: ' + msg, true); }catch(e){} toast('رُبطت الطلبات السابقة: ' + msg); }
+}
+(function(){
+  if(typeof autoOnLogin!=='function') return;
+  const _a = autoOnLogin;
+  autoOnLogin = async function(){ const r = await _a.apply(this, arguments); setTimeout(()=>{ actLegacyToMinistry(); }, 6000); return r; };
+})();
