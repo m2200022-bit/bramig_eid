@@ -142,8 +142,47 @@ function fieldFormEnhance(){
   /* أسماء الأنشطة المعتمدة للأنشطة الطلابية والشبابية بالأخضر */
   const isMin = t=>typeof ACT_GOALS!=='undefined' && ACT_GOALS.some(([ns])=>ns.some(x=>goalNorm(x)===goalNorm(t)));
   const opt = o=>`<option value="${o.v}"${isMin(o.t)?' style="color:#1E6B45;font-weight:700"':''}>${escapeHtml(o.t)}</option>`;
+  /* ── الأنشطة الطلابية والشبابية: قائمة أسماء الأنشطة المعتمدة فقط (بترتيبها)، والمجال = مجال الاسم المختار فقط.
+        الأنواع الأخرى: لا تظهر فيها أسماء الأنشطة الطلابية ولا مجالاتها ── */
+  const allF = Array.from(fEl.options).filter(o=>o.value).map(o=>({v:o.value, t:o.textContent}));
+  const tpNow = ()=>((document.getElementById('f_actType')||{}).value || '');
+  const minRows = ()=> typeof ACT_GOALS==='undefined' ? [] : ACT_GOALS.map(([ns, fn])=>{
+      const o = allP.find(x=>x.v && ns.some(n=>goalNorm(n)===goalNorm(x.t)));
+      const fo = allF.find(x=>goalNorm(x.t)===goalNorm(fn));
+      return o ? {p:o, f:fo} : null; }).filter(Boolean);
+  const syncField = ()=>{
+    if(!state.goalsV) return;
+    const tp = tpNow(), M = minRows(), curF = fEl.value;
+    const minF = new Set(M.map(r=>r.f && r.f.v).filter(Boolean));
+    let L;
+    if(tp==='student'){ const r = M.find(x=>x.p.v===pEl.value); L = r && r.f ? [r.f] : allF.filter(x=>minF.has(x.v)); }
+    else if(tp) L = allF.filter(x=>!minF.has(x.v));
+    else L = allF;
+    if(ed && ed.fieldId && !L.some(x=>x.v===ed.fieldId) && curF===ed.fieldId){ const o = allF.find(x=>x.v===ed.fieldId); if(o) L = L.concat([o]); }
+    fEl.innerHTML = (L.length===1 ? '' : '<option value="">— اختر المجال —</option>') + L.map(o=>`<option value="${o.v}">${escapeHtml(o.t)}</option>`).join('');
+    fEl.value = L.some(x=>x.v===curF) ? curF : (L.length===1 ? L[0].v : '');
+  };
   const sync = ()=>{
     const f = fieldOf(fEl.value), cur = pEl.value;
+    const tp = tpNow();
+    if(state.goalsV && tp){
+      const M = minRows(), minIds = new Set(M.map(r=>r.p.v));
+      if(tp==='student'){
+        const L = M.map(r=>r.p).concat(cur && cur===orig && !minIds.has(cur) ? allP.filter(o=>o.v===cur) : []);
+        pEl.innerHTML = '<option value="">— اختر اسم النشاط / البرنامج —</option>' + L.map(opt).join('');
+      } else {
+        const groups = (state.fields||[]).map(fx=>({n:fx.name, L:fPaths(fx).map(id=>allP.find(o=>o.v===id)).filter(o=>o && !minIds.has(o.v))})).filter(g=>g.L.length);
+        const rest = allP.filter(o=>o.v && !linkedAny.has(o.v) && !minIds.has(o.v));
+        const keep = cur && cur===orig && minIds.has(cur) ? allP.filter(o=>o.v===cur) : [];
+        pEl.innerHTML = '<option value="">— اختر اسم النشاط / البرنامج —</option>'
+          + groups.map(g=>`<optgroup label="${escapeHtml(g.n)}">${g.L.map(opt).join('')}</optgroup>`).join('')
+          + (rest.length ? `<optgroup label="برامج عامة">${rest.map(opt).join('')}</optgroup>` : '') + keep.map(opt).join('');
+      }
+      desc.set.call(pEl, Array.from(pEl.options).some(o=>o.value===cur) ? cur : '');
+      pEl.classList.remove('fm-linked');
+      syncField();
+      return;
+    }
     /* بعد ربط أسماء الأنشطة بمجالات الوزارة: القائمة كاملة دائمًا (مجمّعة حسب المجال) حتى يمكن تغيير الاختيار بحرية */
     if(!f || state.goalsV){
       /* بلا مجال: كل المسارات مجمّعة تحت مجالاتها */
@@ -167,9 +206,12 @@ function fieldFormEnhance(){
   /* المسار يحدّد مجاله — يعمل أيضًا عند تعبئة المسار تلقائيًا من العنوان */
   const fromPath = ()=>{
     if(mute) return;
+    syncField();
     const fs = fieldsForPath(pEl.value);
-    if(fs.length && !fs.some(f=>f.id===fEl.value)){ fEl.value = fs[0].id; mute = true; fEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; }
+    if(fs.length && !fs.some(f=>f.id===fEl.value) && Array.from(fEl.options).some(o=>o.value===fs[0].id)){ fEl.value = fs[0].id; mute = true; fEl.dispatchEvent(new Event('change',{bubbles:true})); mute = false; }
   };
+  /* تغيير نوع النشاط يعيد بناء القائمتين */
+  { const tS = document.getElementById('f_actType'); if(tS) tS.addEventListener('change', ()=>setTimeout(sync, 0)); }
   pEl.addEventListener('change', fromPath);
   /* لو غُيّرت قيمة المسار برمجيًا (اقتراح من العنوان/الكتالوج) نعيد إظهار كل المسارات لحظة الاختيار */
   const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
